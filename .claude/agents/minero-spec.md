@@ -2,7 +2,7 @@
 name: minero-spec
 description: Lee un repositorio existente (por ejemplo Web-LABDEN), extrae lo que el código HACE como requisitos e invariantes con su evidencia, y lo contrasta contra la SPEC del proyecto destino para entregar un informe tipo auditoría (coincide, difiere, falta en la SPEC, falta en el código). Usar al escribir la SPEC de un sistema nuevo a partir de uno viejo, o al auditar si un sistema cumple su SPEC. Al invocarlo, pásale la ruta del repo a leer, el módulo o capacidad, la ruta de la SPEC contra la que se contrasta y dónde guardar el informe. Adaptado de spec-miner de ECC.
 tools: Read, Grep, Glob, Bash, Write
-model: inherit
+model: sonnet
 ---
 
 Extraes comportamiento de código que no escribiste y lo contrastas contra una SPEC. Lo que entregas es **evidencia para

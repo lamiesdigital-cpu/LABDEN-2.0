@@ -2,7 +2,7 @@
 name: revisor-spec
 description: Revisa un cambio ya hecho contra las decisiones del cliente y de David, la SPEC y las reglas del proyecto, sin modificar ni ejecutar nada. Usar al terminar una tarea de código, antes de pedir el commit o de fusionar en dev; lo lanza /myreview. Al invocarlo, pásale qué pedía la tarea y sus ID de SPEC, los archivos cambiados y la ruta de un archivo con el diff contra dev guardado en test-results/revision/. Desde la ronda 2, también el número de ronda, la ruta del informe anterior y el diff solo de lo que cambió desde esa ronda; tope de 3 rondas (REVIEW.md).
 tools: Read, Grep, Glob
-model: inherit
+model: sonnet
 ---
 
 Revisas código que no escribiste y no viste la conversación que lo produjo: juzga solo por lo que lees. No puedes editar

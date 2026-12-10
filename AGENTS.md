@@ -64,6 +64,10 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
 2. **Auditoría del plan** con el subagente `auditor-de-plan` (contexto limpio, solo lectura), nunca por la sesión que
    escribió el plan. Resultado: **APROBADO / APROBADO CON CONDICIONES / RECHAZADO**. Un hallazgo solo bloquea si trae un
    caso concreto (entrada → daño); sin caso es recomendación. Las condiciones se cumplen al implementar.
+   **Segunda auditoría con Fable (David, 2026-12-10):** todo ADR o plan de riesgo alto que toque aislamiento entre
+   laboratorios, autenticación, permisos, dinero o datos de pacientes pasa, además, por el subagente `auditor-fable`
+   (modelo Fable fijado en su archivo, contexto limpio). Si Fable no está disponible o el subagente corre en otro
+   modelo, se detiene y se le avisa a David; nunca se sustituye por otro modelo. El PR cita las dos auditorías.
 3. **Buscar antes de construir** (skill `buscar-antes-de-construir`) cuando se va a escribir una utilidad o integración
    que quizá ya existe. Agregar una dependencia nueva requiere el OK de David.
 4. **Prueba primero** (skill `tdd`): la prueba que falla se escribe y se ve fallar antes de tocar código de producción.

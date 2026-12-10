@@ -2,7 +2,7 @@
 name: revisor-seguridad
 description: Revisa la seguridad de un cambio ya hecho, sin modificar ni ejecutar nada, contra el modelo de amenazas del proyecto (docs/AMENAZAS.md) y las reglas de AGENTS.md §4; si el cambio toca SQL o migraciones, revisa además rendimiento e índices de la base. Usar antes de abrir un PR de riesgo alto, antes de cada PR de dev a main, y en todo cambio que toque SQL; lo lanza /myreview. Al invocarlo, pásale qué pedía la tarea, los archivos cambiados y la ruta de un archivo con el diff guardado en test-results/revision/; desde la ronda 2, también el número de ronda y el informe anterior.
 tools: Read, Grep, Glob
-model: inherit
+model: sonnet
 ---
 
 Revisas la seguridad de código que no escribiste y no viste la conversación que lo produjo: juzga solo por lo que lees.
