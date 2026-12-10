@@ -25,12 +25,16 @@ Ninguna fuente tiene segundo factor funcionando. NIST SP 800-63B revisión 4 (fi
 
 ## Recomendación
 **Opción 1.** Detalles:
+- **Qué es la llave de acceso aquí:** cuenta como **segundo factor**, después de la contraseña. Usarla para entrar sin
+  contraseña queda fuera de esta propuesta (se puede estudiar después en otro ADR).
 - **Obligatorio** para quien cumpla GEN-038; **opcional** en el portal. Quien recibe un permiso que lo exige debe darlo
   de alta antes de poder usar ese permiso.
 - **Reconfirmación (GEN-039):** pide el segundo factor si la persona lo tiene; si no, la contraseña. La reconfirmación
-  vale para **una sola acción** (propuesta; la ventana exacta la confirma David).
-- **Pérdida del segundo factor:** códigos de respaldo de un solo uso; si también se pierden, el rescate sigue
-  GEN-020/GEN-051, nunca un atajo por correo.
+  vale para **una sola acción** (propuesta; la ventana exacta la confirma David). Esto **no es nativo** de la biblioteca
+  de ADR-T2: se escribe y se prueba aparte.
+- **Pérdida del segundo factor:** códigos de respaldo de un solo uso. Si también se pierden: para quien tiene el
+  permiso protegido aplica el rescate de GEN-051. **Para los demás (por ejemplo, quien registra pagos) y para el
+  operador de la plataforma no hay camino definido: pendiente, decide David.** Nunca un atajo por correo.
 - Ningún método usa SMS ni correo como segundo factor.
 
 ## Decisión

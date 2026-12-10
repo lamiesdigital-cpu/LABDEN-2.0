@@ -32,7 +32,12 @@ Lo que dicen las guías (consultadas 2026-12-10):
      tiene. Al entrar con éxito, se rehace como `argon2id(contraseña)` sin capas.
    - Fundamento: cumple GEN-035 y GEN-203 desde el día de la migración, sin pedir nada al usuario.
    - Riesgo: OWASP advierte que envolver puede facilitar romper hashes débiles si se filtra la tabla; se mitiga porque
-     las capas desaparecen al primer inicio, y porque las cuentas sin inicio en mucho tiempo se pueden avisar.
+     las capas desaparecen al primer inicio. El daño real está fuera de LABDEN 2.0: los SHA-256 sin sal que ya existen
+     en WL y en sus respaldos se pueden romper sin límite. Por eso la migración **no copia** el valor original (solo el
+     envuelto) y el retiro o la rotación de los respaldos de WL que lo contienen va en la SPEC de MIG. Las contraseñas
+     viejas de bcrypt conservan su truncado a 72 bytes hasta que se rehacen.
+   - Para no revelar qué cuentas vienen de WL ni si existen (GEN-032): el hash de relleno y la verificación de cuentas
+     nuevas igualan el tiempo de las cuentas con capas.
    - Costo: memoria de servidor por inicio de sesión (19–46 MiB por intento).
 2. **Argon2id para nuevas; las de WL se piden restablecer.** Riesgo: contradice GEN-203 («ningún usuario tuvo que
    cambiarla») y la decisión de David. Se descarta.
@@ -44,16 +49,26 @@ equivalentes de OWASP), medidos en el servidor real antes de fijarlos.
 
 **Contraseñas filtradas (GEN-034):** consulta k-anónima a Have I Been Pwned con relleno, más una lista local de
 contraseñas comunes. Si el servicio no responde, se usa solo la lista local y se registra el hecho (no se bloquea el
-alta). *Propuesta: David confirma este comportamiento ante falla.*
+alta). *Propuesta: David confirma este comportamiento ante falla.* Consecuencia: mientras el servicio está caído, GEN-034
+(«se rechazan las filtradas») se cumple solo en parte; fallar cerrado bloquearía en cambio las recuperaciones (GEN-036).
+
+**Carga del servidor:** con 46 MiB por intento, 50 inicios simultáneos son unos 2,3 GiB; se pone un tope de cálculos de
+hash simultáneos y los demás esperan su turno.
 
 ### B. Sesiones
 1. **Sesiones en el servidor (en Postgres) con un identificador opaco en cookie `__Host-`, `Secure`, `HttpOnly`,
-   `SameSite=Lax`.** El servidor guarda por sesión: persona, laboratorio (GEN-102), creación, último uso. Expira a los
-   30 minutos sin uso y a las 12 horas como máximo (o menos si el laboratorio lo endurece). El identificador se renueva
-   al entrar, al cambiar de laboratorio y al cambiar privilegios; si llega un identificador ya renovado (señal de
-   robo), se cierran todas las sesiones de la persona (GEN-042). Cerrar en todos lados, quitar permisos o cambiar la
-   contraseña borra las filas (GEN-014, GEN-041). Si la base no responde, se niega (GEN-045).
-   Fundamento: revocar es inmediato y simple; cumple todo GEN-037 a GEN-045. Costo: una lectura por petición.
+   `SameSite=Lax`.** El servidor guarda por sesión: persona, laboratorio (GEN-102), **momento de la autenticación
+   original**, último uso. Expira a los 30 minutos sin uso y a las 12 horas **contadas desde la autenticación original**
+   (renovar el identificador o cambiar de laboratorio no reinicia ese reloj); al entrar a un laboratorio que lo
+   endureció, aplica su límite. El identificador se renueva al entrar, al cambiar de laboratorio y al cambiar
+   privilegios. Si llega un identificador ya retirado fuera de una **breve ventana de gracia** (para no castigar dos
+   pestañas legítimas justo después de la renovación; el valor se propone al implementar), se cierran todas las sesiones
+   de la persona (GEN-042); los identificadores retirados se guardan hasta que vencería su sesión. Quitar el acceso,
+   cambiar el estado de la persona o cambiar su contraseña borra sus sesiones; un cambio de permisos vale desde la
+   siguiente petición porque se consultan en cada una (GEN-014). Cerrar en todos lados borra las filas (GEN-041). Si la
+   base no responde, se niega (GEN-045).
+   Fundamento: revocar es inmediato y simple; cumple GEN-037, GEN-041, GEN-042 y GEN-045 (GEN-043 y GEN-044 están en
+   ADR-T6). Costo: una lectura por petición.
 2. **JWT de corta vida + renovación rotativa (como WL).** Riesgo: revocar al instante exige una lista de revocados en
    el servidor de todos modos; más piezas para lo mismo.
 3. **Sesión delegada a un proveedor externo (si ADR-T2 eligiera uno).** Riesgo: GEN-037 por laboratorio y GEN-102

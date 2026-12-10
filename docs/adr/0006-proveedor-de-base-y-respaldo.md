@@ -3,10 +3,10 @@
 - **Estado:** propuesto
 - **Fecha:** 2026-12-10
 - **Decide:** David
-- **Cumple:** GEN-170 (perder como máximo 15 minutos; volver en 4 horas), GEN-171 (restaurar un solo laboratorio),
-  GEN-172 (respaldos cifrados y aparte), GEN-173 (revisión diaria con aviso y prueba real mensual), GEN-174 (si el
+- **Cumple:** GEN-170 (perder como máximo 15 minutos; volver en 4 horas), GEN-172 (respaldos cifrados y aparte), GEN-173 (revisión diaria con aviso y prueba real mensual), GEN-174 (si el
   proveedor no puede, se detiene y se consulta a David), GEN-175 (prueba completa antes de migrar clientes de WL),
-  GEN-132 (conexión cifrada y verificada).
+  GEN-132 (conexión cifrada y verificada). **GEN-171 (restaurar un solo laboratorio): cumplimiento pendiente** (ver
+  abajo).
 - **Depende de:** ADR-0001 (proveedor y PostgreSQL 18), ADR-T1 (roles sin `BYPASSRLS`).
 
 ## Contexto
@@ -32,15 +32,26 @@ ambiente aparte y se copia solo lo de ese laboratorio (por `laboratorio_id`, ADR
      punto en el tiempo (registro cada 2 minutos); Neon con historial de hasta 7 o 30 días según el plan, por consumo.
    - Riesgo: datos en EE. UU.; en Supabase los roles de sistema traen `BYPASSRLS`; la documentación revisada no habla
      del cifrado de los respaldos.
-   - Costo: del orden de 125–200 USD al mes con la recuperación incluida.
+   - Costo: del orden de 125–200 USD al mes con la recuperación incluida (consultado 2026-12-10, por confirmar).
 
 ## Recomendación
 **Opción 1** si se confirma lo pendiente; si no, **opción 2**. En cualquiera:
-- **GEN-170:** recuperación a un punto en el tiempo activa; meta de 4 horas medida en las pruebas reales.
-- **GEN-171:** procedimiento escrito y probado: restaurar en una instancia aislada y copiar solo las filas de ese
-  `laboratorio_id` (con su bitácora). Se detalla en la SPEC de LAB.
+- **GEN-170:** recuperación a un punto en el tiempo activa. Las 4 horas son un **requisito**, no una meta: si una prueba
+  real las supera, aplica GEN-174. **Escenario que cubre:** errores de datos y fallas de la instancia dentro del mismo
+  proyecto. **Hueco declarado:** si se borra la instancia o se compromete el proyecto entero, los respaldos automáticos
+  pueden perderse con ella y queda la copia lógica externa; con una copia diaria, la pérdida sería de hasta 24 horas,
+  no 15 minutos. Para cerrarlo hace falta enviar también el registro continuo de cambios fuera del proyecto, o copias
+  externas más frecuentes; se decide al aceptar (consultar a David, GEN-174).
+- **GEN-171 (pendiente):** el camino propuesto es restaurar en una instancia aislada y copiar solo las filas de ese
+  `laboratorio_id`. Falta decidir si se reemplazan o se combinan las filas actuales, y qué pasa con las tablas globales
+  (cuentas, ADR-T1). No se da por cumplido hasta su primera prueba real; el detalle va en la SPEC de LAB.
 - **GEN-172:** respaldos cifrados y además una copia lógica diaria cifrada en otro proyecto o cuenta, con acceso
-  separado.
+  separado. **Con qué cuenta se hace:** `pg_dump` con una cuenta sujeta a seguridad por filas forzada falla o devuelve
+  datos parciales; tampoco se le da `BYPASSRLS` a la cuenta de la aplicación. Se usa una cuenta de respaldo exclusiva
+  (de la plataforma, ADR-T1), de solo lectura, cuyas credenciales viven solo en la tarea de respaldo; si el proveedor
+  no permite eso sin `BYPASSRLS`, se le consulta a David antes de seguir.
+- **GEN-132:** toda conexión a la base con TLS verificado (modo `verify-full`, con el certificado del proveedor), con una
+  prueba que demuestre que una conexión sin verificación es rechazada.
 - **GEN-173:** una tarea diaria verifica el último respaldo y avisa si falla; una vez al mes se restaura de verdad en
   un ambiente aislado (alternando completo y un solo laboratorio) y se registra resultado y duración.
 - **GEN-175:** prueba completa antes de la migración, con su registro.

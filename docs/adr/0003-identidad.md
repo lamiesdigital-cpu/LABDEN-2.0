@@ -17,12 +17,18 @@ envueltas sin pedirle nada al usuario (GEN-035).
 
 ## Opciones consideradas
 1. **Cuentas propias con una biblioteca madura, en nuestra base: Better Auth.**
-   - Fundamento: código abierto (MIT), versión 1.7.x, con complementos de organizaciones (miembros, invitaciones,
+   - Fundamento: código abierto (MIT), versión 1.7.x según el registro npm consultado el 2026-12-10 (por confirmar), con
+     complementos de organizaciones (miembros, invitaciones,
      roles), segundo factor (TOTP y códigos de respaldo) y llaves de acceso (passkeys); los datos se quedan en nuestra
      Postgres (región elegida en ADR-0001). Desde 2025-09-22 el equipo de Better Auth mantiene también Auth.js y lo
      recomienda para proyectos nuevos. Lucia está descontinuada (marzo de 2025).
-   - Riesgo: la seguridad depende de configurarla bien y de seguir sus versiones; las reglas propias (freno, sesión por
-     laboratorio, contraseñas de WL) se escriben y prueban encima de ella.
+   - Riesgo: la seguridad depende de configurarla bien y de seguir sus versiones. **No cubre de forma nativa (por
+     confirmar en su documentación al introducirla), así que se escribe y prueba encima:** la sesión nueva por
+     laboratorio (GEN-006, GEN-102); la detección de reutilización de credencial de sesión (GEN-042); los plazos de la
+     SPEC (invitación de 72 h, GEN-031; enlace de recuperación de 15 min, GEN-036), que difieren de sus valores por
+     defecto; el freno de GEN-033; las contraseñas envueltas de WL (GEN-035). Su caché de sesión en cookie, si existe,
+     queda **desactivado** porque rompería la revocación inmediata (GEN-014); se prueba. Las tablas de su complemento
+     de organizaciones usan `laboratorio_id` y seguridad por filas (ADR-T1).
    - Costo: sin licencia; solo nuestro trabajo.
 2. **Proveedor autohospedado: Keycloak 26.x** (lo que usa LID).
    - Fundamento: muy completo (organizaciones, TOTP, passkeys), probado en LID.
@@ -31,8 +37,8 @@ envueltas sin pedirle nada al usuario (GEN-035).
 3. **Servicio externo (Auth0, Clerk, WorkOS).**
    - Fundamento: menos que operar; passkeys y segundo factor listos.
    - Riesgo: datos personales en EE. UU. con un tercero más (GEN-131 pendiente de asesor); precios que crecen por
-     usuario (Auth0 Essentials desde 150 USD al mes; Clerk Pro 25 USD al mes, con el segundo factor solo en planes de
-     pago); importar contraseñas de WL envueltas puede no ser posible; la sesión por laboratorio y el freno quedan
+     usuario (consultado 2026-12-10, por confirmar: Auth0 Essentials desde 150 USD al mes; Clerk Pro 25 USD al mes, con
+     el segundo factor solo en planes de pago); importar contraseñas de WL envueltas puede no ser posible; la sesión por laboratorio y el freno quedan
      fuera de nuestro control.
 
 ## Recomendación
@@ -42,6 +48,9 @@ introduzca. Si en ese PR aparece algo que no se pueda cumplir, se vuelve con Dav
 ## Cómo se cumple el freno de GEN-033 (lo que la SPEC dejó a este ADR)
 - **Origen:** la dirección que agrega el intermediario de confianza del proveedor. Se cuentan los saltos de confianza
   desde la derecha de `X-Forwarded-For`; lo que está a la izquierda lo puede inventar el cliente y no se usa (MDN).
+  **El número de saltos se fija por topología** y se prueba en staging. Si el inicio de sesión pasa por el servidor de
+  Next.js hacia la API (ADR-0001), ese salto también es de confianza y debe reenviar la dirección original; si no, todos
+  los usuarios compartirían un solo origen y un atacante agotaría el tope para todos.
 - **IPv6:** se agrupa por prefijo /64.
 - **Contadores:** en Postgres, por identificador normalizado (exista o no la cuenta) y por origen, **separados por
   acción** (inicio de sesión, pedir enlace de recuperación, usar invitación).
@@ -57,7 +66,8 @@ Pendiente de David.
 - Las tablas de cuentas son globales (una persona, varios laboratorios); la relación persona–laboratorio y los permisos
   llevan `laboratorio_id` con seguridad por filas (ADR-T1).
 - Pruebas obligatorias: no revelar cuentas (forma y tiempo), freno por cuenta y por origen, cabecera falsificada que no
-  cambia el origen, sesión que no cambia de laboratorio.
+  cambia el origen, sesión que no cambia de laboratorio, y **al invitar, la misma respuesta exista o no la cuenta y sea
+  o no ya miembro de otro laboratorio** (GEN-006).
 - Para cambiar de opinión: pasar después a un proveedor externo exige migrar cuentas; es más fácil ahora que con
   clientes.
 

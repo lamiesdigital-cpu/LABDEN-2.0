@@ -28,9 +28,14 @@ inyección de scripts. Guías consultadas el 2026-12-10:
 
 ## Recomendación
 **Opción 1**, con este conjunto de cabeceras en toda respuesta de la aplicación y de la API:
-- `Content-Security-Policy: default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; object-src 'none';
-  base-uri 'none'; frame-ancestors 'none'; form-action 'self'` (los orígenes extra — archivos, pagos — se añaden uno por
-  uno con su justificación).
+- **Topología primero:** el navegador ve **un solo origen**. La API se publica detrás del mismo dominio que las
+  pantallas (por ejemplo, `/api` por un intermediario inverso). Así la cookie `__Host-` de ADR-T4 la ven las dos
+  partes y no hace falta CORS. Si se eligiera otra topología (API en otro dominio), habría que añadir `connect-src`
+  explícito, CORS con credenciales y comprobación de `Origin`, y revisar la cookie; eso exige actualizar este ADR.
+- `Content-Security-Policy: default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';
+  img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none';
+  frame-ancestors 'none'; form-action 'self'` (los orígenes extra — archivos, pagos — se añaden uno por uno con su
+  justificación). La lista exacta se ajusta en la fase de «solo reportar».
 - `Cache-Control: no-store` en toda respuesta con datos privados.
 - `Strict-Transport-Security` con un año, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (para no
   filtrar direcciones con identificadores).

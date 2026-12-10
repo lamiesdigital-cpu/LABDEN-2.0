@@ -32,21 +32,24 @@ que el ERP llegue a producción: queda descartado.
 ## Opciones consideradas
 
 ### A. Versión de Node
-1. **Node 24.** Fundamento: es la que usa WL hoy, con todo el ecosistema probado (Next.js 16 pide ≥ 20.9; Hono 5 y
-   Vite 8 piden ≥ 22.12). Mantenimiento hasta abril de 2028. Riesgo: obliga a subir a 26 en 2027, con su prueba.
+1. **Node 24.** Fundamento: es la que usa WL hoy, con todo el ecosistema probado (según el registro npm consultado el
+   2026-12-10, por confirmar: Next.js 16 pide ≥ 20.9; Hono 5 y Vite 8 piden ≥ 22.12). Mantenimiento hasta abril de 2028. Riesgo: obliga a subir a 26 en 2027, con su prueba.
    Costo: ninguno.
 2. **Node 26.** Fundamento: es el LTS activo, con vida hasta abril de 2029. Riesgo: entró a LTS hace seis semanas; no
    se verificó que el proveedor de alojamiento y todas las dependencias lo declaren soportado. Costo: ninguno.
 
-**Recomendación: Node 24 ahora**, y una tarea fechada para pasar a 26 durante 2027 (antes de octubre de 2027, cuando 24
-lleva un año en mantenimiento). Se cambia `kit.config.json` y el CI de `"22"` a `"24"` en el PR que traiga
+**Recomendación: Node 24 ahora**, porque es lo probado con WL y el riesgo de compatibilidad de 26 aún no está medido.
+*Propuesta (decide David):* pasar a 26 durante 2027, antes del fin de vida de 24 (2028-04-30). **Criterio para
+adelantarlo:** si al crear `package.json` el proveedor elegido y todas las dependencias declaran soporte de Node 26, se
+empieza directamente en 26. Se cambia `kit.config.json` y el CI de `"22"` a `"24"` en el PR que traiga
 `package.json`, con su `engines` y un `.nvmrc`.
 
 ### B. Framework
 1. **API separada con Hono + pantallas con Next.js (monorepo como WL).** Fundamento: es la forma que hereda
    `docs/reglas/estilo.md` (rutas → servicio → repositorio → lógica, manejador central de errores, TanStack Query);
    la API se prueba sola (definición de terminado, `AGENTS.md` §6) y es el único lugar que habla con la base, lo que
-   simplifica fijar el laboratorio por transacción (ADR-T1). Hono 5.0.1 (Node ≥ 22.12), Next.js 16.5.1.
+   simplifica fijar el laboratorio por transacción (ADR-T1). Versiones vistas en el registro npm el 2026-12-10, **por
+   confirmar** al crear `package.json`: Hono 5.0.1 (Node ≥ 22.12), Next.js 16.5.1 (Node ≥ 20.9).
    Riesgo: dos aplicaciones que desplegar. Costo: dos servicios en el proveedor.
 2. **Todo en Next.js (pantallas y API en el mismo proyecto).** Fundamento: un solo despliegue. Riesgo: la lógica de
    datos queda repartida entre componentes de servidor, acciones y rutas; más difícil de aislar, probar y revisar
@@ -63,7 +66,8 @@ primer esquema, con su propio análisis.
 1. **PostgreSQL 18** (soporte hasta 2030-11-14). Fundamento: tiene la seguridad por filas que exige GEN-100
    (`FORCE ROW LEVEL SECURITY`, roles sin `BYPASSRLS`), es lo que usan WL y LID, y la versión 18 ya está madura en los
    proveedores gestionados. Riesgo: ninguno relevante.
-2. **PostgreSQL 19** (publicada 2026-11-19). Riesgo: tiene tres semanas; los proveedores tardan en ofrecerla.
+2. **PostgreSQL 19** (según postgresql.org consultado el 2026-12-10 figura como publicada el 2026-11-19; por confirmar).
+   Riesgo: es muy reciente; los proveedores tardan en ofrecerla.
 3. Otra base (MySQL, documentos). Riesgo: no tiene el mismo modelo de seguridad por filas; rompe ADR-T1.
 
 **Recomendación: PostgreSQL 18**, la versión mayor más nueva que el proveedor elegido ofrezca con recuperación a un
@@ -80,12 +84,15 @@ La base y su respaldo se deciden en ADR-T5; aquí va el resto, que conviene que 
 2. **AWS: App Runner o ECS + RDS (ADR-T5), región México (`mx-central-1`).** Fundamento: región en México, RDS maduro.
    Riesgo: el más complejo de operar de las tres; precios no confirmados. Costo: parecido a la opción 1, por confirmar.
 3. **Plataformas administradas como hoy (Railway o Vercel para las aplicaciones + Supabase o Neon para la base).**
-   Fundamento: lo que WL ya conoce; arranque más rápido; Supabase Pro desde 25 USD al mes y PITR desde 100 USD al mes.
+   Fundamento: lo que WL ya conoce; arranque más rápido; Supabase Pro desde 25 USD al mes y PITR desde 100 USD al mes
+   (consultado 2026-12-10, por confirmar).
    Riesgo: **sin región en México** (las más cercanas están en EE. UU.); en Supabase los roles de sistema tienen
-   `BYPASSRLS` y hay que crear y probar un rol propio sin él (ADR-T1). Costo: del orden de 50–200 USD al mes.
+   `BYPASSRLS` y hay que crear y probar un rol propio sin él (ADR-T1). Costo: del orden de 50–200 USD al mes (por
+   confirmar).
 
 **Recomendación: opción 1 (Google Cloud, región México)**, condicionada a que ADR-T5 confirme que Cloud SQL en esa
-región cumple GEN-170 a GEN-175. Si no se confirma, opción 2. La ley mexicana de datos personales vigente (DOF
+región cumple GEN-170 a GEN-175. Si no se confirma, **se detiene y se consulta a David** (GEN-174); la opción 2 es la
+alternativa que se le propondría. La ley mexicana de datos personales vigente (DOF
 2025-03-20) **no** exige, en lo que se revisó, que los datos estén en México; la preferencia es de latencia y de
 prudencia mientras el asesor legal está pendiente (GEN-131).
 
