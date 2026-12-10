@@ -307,5 +307,5 @@ P-SPEC-09 (GEN-204), P-SPEC-10 (GEN-050), P-SPEC-11 (SUS en 1b), P-SPEC-12 (EXO 
 ola 2) y la frecuencia de las pruebas de respaldo (GEN-173, GEN-175). También: plazos (GEN-031, GEN-033, GEN-036, GEN-105), qué ve el operador
 (GEN-011), el permiso protegido (GEN-020, GEN-051), el respaldo (GEN-170 a GEN-174) y las olas (sección 5).
 
-Fuera de esta SPEC, en un PR aparte: actualizar `AGENTS.md` §0 («Clientes y aislamiento») con el modelo multi-cliente
-(GEN-001). El nombre de la columna que separa a los clientes lo decide el ADR-T1.
+Fuera de esta SPEC: `AGENTS.md` §0 («Clientes y aislamiento») ya dice el modelo multi-cliente (GEN-001), desde la rama
+`documenta/agents-multicliente` (2026-12-10). El nombre de la columna que separa a los clientes lo decide el ADR-T1.
