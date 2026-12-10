@@ -6,7 +6,7 @@ description: Mide una línea base de rendimiento (carga de pantallas, latencia d
 # Rendimiento: línea base y comparación
 
 Las mediciones corren en local o en el ambiente aislado del proyecto, nunca contra producción con carga. En proyectos con
-reglas propias de rendimiento (por ejemplo, Inovatech: sin tope de memoria ni CPU, se mide por tiempos de respuesta),
+reglas propias de rendimiento (por ejemplo, LID: sin tope de memoria ni CPU, se mide por tiempos de respuesta),
 mandan las del proyecto.
 
 ## Qué se mide

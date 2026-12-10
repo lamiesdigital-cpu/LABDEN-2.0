@@ -1,7 +1,7 @@
 # Reglas de código (tomadas de ECC y recortadas)
 
 Vienen de las reglas `common` y `typescript` de Everything Claude Code (ECC). Se quitó todo lo que choca con las reglas
-de Inovatech, LABDEN o Mi-espacio (decisión de David, matriz E02). Si alguna de estas reglas llega a chocar con
+de LABDEN instalación dedicada (LID), LABDEN o Mi-espacio (decisión de David, matriz E02). Si alguna de estas reglas llega a chocar con
 `AGENTS.md`, manda `AGENTS.md` y esta línea se borra.
 
 **Se quitaron por chocar:** commits «conventional» en inglés (aquí todo va en español); commits de control en cada paso

@@ -26,7 +26,7 @@ y tarda. Si Semgrep no está instalado, se reporta como no ejecutada y no se ins
 
 - **Comando del proyecto** (se fija una vez; siempre con `--metrics=off`):
   `semgrep scan --metrics=off --config <paquetes de reglas> <carpetas de código>`
-  <!-- Ejemplo de Inovatech: --config p/javascript --config p/nodejsscan --config p/sql-injection apps/api/src apps/web/src deploy -->
+  <!-- Ejemplo de LABDEN instalación dedicada (LID): --config p/javascript --config p/nodejsscan --config p/sql-injection apps/api/src apps/web/src deploy -->
 - **Cada corrida se anota aquí:** fecha, versión de Semgrep, commit de `dev`, total de hallazgos y cuáles son nuevos.
 - **Cobertura incompleta:** si Semgrep agotó el tiempo en algún archivo, se listan los archivos; no se da por revisado
   lo que no se analizó.

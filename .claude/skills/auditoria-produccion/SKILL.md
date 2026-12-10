@@ -1,6 +1,6 @@
 ---
 name: auditoria-produccion
-description: Auditoría de «¿está listo para producción?» con evidencia local del repositorio, sin mandar código ni datos a terceros - seguridad y permisos, integridad de datos, pagos y webhooks, operación, experiencia del usuario y forma de deshacer. Usar antes de un lanzamiento (Inovatech a Google Cloud, LABDEN 2.0) o antes de un pase grande de dev a main. Adaptada de ECC (production-audit).
+description: Auditoría de «¿está listo para producción?» con evidencia local del repositorio, sin mandar código ni datos a terceros - seguridad y permisos, integridad de datos, pagos y webhooks, operación, experiencia del usuario y forma de deshacer. Usar antes de un lanzamiento (LID a Google Cloud, LABDEN 2.0) o antes de un pase grande de dev a main. Adaptada de ECC (production-audit).
 ---
 
 # Auditoría de preparación para producción
