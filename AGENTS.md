@@ -13,6 +13,8 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
   (SPEC GEN-007). Sin instalaciones dedicadas por laboratorio ni modo híbrido. Reglas de aislamiento en la SPEC:
   GEN-002 a GEN-004 y GEN-100 a GEN-104. Nombre de la columna que separa a los laboratorios: pendiente, lo decide
   el ADR-T1.
+  En este archivo, «cliente» a secas es el laboratorio (el cliente de LABDEN 2.0, tenant); los dentistas y las
+  clínicas son «clientes del laboratorio», como en el glosario de la SPEC.
 - **Stack:** TypeScript estricto; paquetes con npm; pruebas con Vitest. Framework, base de datos y proveedor: pendiente: decide David.
 - **Ambiente de prueba antes de producción:** staging (obligatorio).
 - **Dónde se despliega:** pendiente: decide David (el detalle vivirá en la skill my-deploy).
