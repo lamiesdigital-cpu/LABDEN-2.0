@@ -96,7 +96,9 @@ Pendiente de David.
 
 ## Pendiente para aceptar
 - Diseño y prueba de la variante reforzada (que la cuenta de la aplicación no pueda fijar el laboratorio sin la prueba
-  firmada).
+  firmada). La firma debe ser **asimétrica**: la llave privada vive solo en la API y la base guarda solo la pública;
+  una firma con clave compartida obligaría a guardar la clave en la base. Debe resolver también cómo se impide que la
+  cuenta de la aplicación escriba la variable directamente.
 - Probar en el proveedor elegido (ADR-T5) que se puede crear la cuenta de la aplicación **sin `BYPASSRLS`** y con un
   dueño de tablas distinto, y que `FORCE` aplica al dueño.
 - Revisión adicional por otra persona o modelo con experiencia en seguridad de PostgreSQL (recomendación del

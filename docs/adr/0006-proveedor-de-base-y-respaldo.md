@@ -35,7 +35,8 @@ ambiente aparte y se copia solo lo de ese laboratorio (por `laboratorio_id`, ADR
    - Costo: del orden de 125–200 USD al mes con la recuperación incluida (consultado 2026-12-10, por confirmar).
 
 ## Recomendación
-**Opción 1** si se confirma lo pendiente; si no, **opción 2**. En cualquiera:
+**Opción 1** si se confirma lo pendiente; si no, **se detiene y se consulta a David** (GEN-174), con la opción 2 como
+alternativa propuesta. En cualquiera:
 - **GEN-170:** recuperación a un punto en el tiempo activa. Las 4 horas son un **requisito**, no una meta: si una prueba
   real las supera, aplica GEN-174. **Escenario que cubre:** errores de datos y fallas de la instancia dentro del mismo
   proyecto. **Hueco declarado:** si se borra la instancia o se compromete el proyecto entero, los respaldos automáticos
