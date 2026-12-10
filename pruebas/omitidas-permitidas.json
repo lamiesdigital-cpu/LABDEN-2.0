@@ -1,0 +1,4 @@
+{
+  "_comentario": "Únicas pruebas que pueden omitirse (AGENTS.md §6). Cada entrada: archivo exacto, nombre completo de la prueba tal como lo reporta el corredor, motivo, quién la autorizó y cuándo se revisó. Agregar una entrada reduce cobertura: se justifica en el PR, myreview la marca y necesita el OK de David. scripts/kit/revisar-omitidas.mjs falla si una entrada queda vieja o es ambigua.",
+  "entradas": []
+}

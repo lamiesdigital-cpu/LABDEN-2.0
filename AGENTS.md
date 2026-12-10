@@ -1,0 +1,231 @@
+# Reglas de trabajo con agentes
+
+Reglas comunes para cualquier agente (Claude Code, Codex u otro) y para las personas que trabajan en este repositorio.
+Claude las carga desde `CLAUDE.md` (`@AGENTS.md`); Codex lee este archivo directamente. Es la única fuente: `CLAUDE.md`
+solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-ORIGEN.md` dice de dónde sale cada regla).
+
+## 0. Datos del proyecto (llenar al crear el proyecto)
+
+<!-- Todo lo que está entre comentarios lo llena David al copiar el kit. Mientras esté vacío, el agente lo pregunta. -->
+- **Qué es:** LABDEN 2.0, el ERP nuevo para laboratorios dentales que sustituirá a Web-LABDEN.
+- **Clientes y aislamiento:** pendiente: decide David (modelo de clientes y nombre de la columna que los separa).
+- **Stack:** TypeScript estricto; paquetes con npm; pruebas con Vitest. Framework, base de datos y proveedor: pendiente: decide David.
+- **Ambiente de prueba antes de producción:** staging (obligatorio).
+- **Dónde se despliega:** pendiente: decide David (el detalle vivirá en la skill my-deploy).
+- **SPEC:** `docs/specs/` (empieza por `SPEC-GENERAL.md`).
+- **Comandos:** los de `kit.config.json` (lint, tipos, build, pruebas, verificación).
+
+## 1. Ramas y flujo de un cambio
+
+- Siempre existen `main` (producción) y `dev` (integración). Todo cambio sale de una rama corta desde `origin/dev`:
+  `<tipo>/<tema>`, con los mismos tipos del commit (`docs/reglas/tipos-commit.json`, §8): `agrega/<tema>`,
+  `corrige/<tema>`, `cambia/<tema>`, `reestructura/<tema>`, `documenta/<tema>`, `prueba/<tema>` o
+  `mantenimiento/<tema>`; el tema en minúsculas y con guiones. Un PR, un tema.
+- **Primero en local** (David): todo cambio que se vea en pantalla se le muestra a David en su ambiente local antes de
+  abrir el PR. Si le gusta, se abre el PR a `dev`; los ajustes que pida se hacen en la misma rama y se le vuelven a
+  mostrar. Después, `dev` pasa a `main` con su OK.
+- **A `dev`:** por PR, fusionado con **squash**, después de la verificación local y de los revisores (§5).
+- **A `main`:** solo por PR de `dev` a `main`, con el OK explícito de David para ese pase, fusionado con **merge commit**
+  (nunca squash ni rebase) y sin borrar `dev`. Un OK para una entrega no autoriza las siguientes.
+- Como máximo **un pase de `dev` a `main` por día** (hora de México). Un segundo pase el mismo día solo con OK explícito.
+- Cada característica trabaja en su rama o worktree; al terminarla se fusiona en `dev` y se elimina.
+- **Sesiones en paralelo:** hasta 5 si la tarea lo permite, cada una con su área y su rama, y **nunca más de una sobre el
+  mismo archivo** ni sobre la misma migración.
+- **Nunca:** push directo a `main` o `dev`, `--force`, `reset --hard` o rebase de ramas compartidas, `--no-verify`,
+  borrar `dev`, ni saltar revisiones con `--admin`.
+- No se cambian propiedad, visibilidad ni licencias del repositorio.
+
+## 2. Cómo se trabaja
+
+1. **Plan escrito antes de programar** en los cambios de riesgo: tocan producción, seguridad, permisos o autenticación,
+   la base de datos (migraciones, RLS, roles, grants), dinero, datos personales, o borran datos. Los cambios pequeños y
+   de bajo riesgo no lo necesitan. El plan es corto y verificable: archivos, orden, pruebas y criterios de aceptación,
+   riesgos, cómo se deshace y decisiones abiertas.
+2. **Auditoría del plan** con el subagente `auditor-de-plan` (contexto limpio, solo lectura), nunca por la sesión que
+   escribió el plan. Resultado: **APROBADO / APROBADO CON CONDICIONES / RECHAZADO**. Un hallazgo solo bloquea si trae un
+   caso concreto (entrada → daño); sin caso es recomendación. Las condiciones se cumplen al implementar.
+3. **Buscar antes de construir** (skill `buscar-antes-de-construir`) cuando se va a escribir una utilidad o integración
+   que quizá ya existe. Agregar una dependencia nueva requiere el OK de David.
+4. **Prueba primero** (skill `tdd`): la prueba que falla se escribe y se ve fallar antes de tocar código de producción.
+5. **Implementación** en la rama corta, con la verificación de §6.
+6. **Revisión** con la skill `myreview` antes de fusionar (§5).
+7. **Verifica, no supongas:** un verde no prueba nada si no se lee el log. Lo que toca SQL se prueba contra Postgres real.
+8. **Trabajo por olas** (módulo por módulo): cada ola se planea con la skill `plan-por-pasos`. **Antes de empezar la
+   siguiente ola**, un subagente en contexto limpio audita lo ya construido contra su SPEC (el agente `minero-spec` en
+   modo auditoría sirve para esto); lo que encuentre se resuelve o se anota antes de seguir.
+9. **Casos dorados:** los módulos con reglas de dinero o de negocio tienen casos reales con su resultado confirmado
+   (skill `casos-dorados`); todo cambio que toque esas reglas los corre.
+10. **Qué modelo usar** (para cuidar la cuota): el ligero para cambios mecánicos y de bajo riesgo (renombres, textos,
+   formato); el intermedio para implementar y refactorizar; el más fuerte solo para arquitectura, auditorías, planes de
+   riesgo y requisitos ambiguos. Si el primero falla dos veces en la misma tarea, se sube un nivel.
+11. Antes de usar una biblioteca o cambiar una integración, se identifica la versión instalada y se lee su documentación
+   (Context7, o la que trae el paquete en `node_modules`). Si no hay, documentación oficial y se señala la duda. A
+   Context7 solo van consultas públicas, sin código, rutas, datos ni secretos del proyecto.
+12. **Pantallas nuevas: primero el diseño** (M03). Una pantalla nueva o un rediseño se prototipa en Claude Design (en
+   una conversación de Claude, o con `/design` desde Claude Code) partiendo del sistema de diseño del proyecto
+   (`/design-sync` lo trae desde el código). David aprueba el prototipo. Después se pasa a Claude Code con la
+   exportación «Handoff to Claude Code» (agente local o Claude Code Web) o importándolo con `/design`, en la rama
+   corta del cambio. El prototipo no sustituye nada de lo demás: la pantalla sigue pasando por SPEC, `tdd`, `myreview`
+   y «primero en local». Detalle y fuentes en `docs/proceso-pantallas.md`.
+
+## 3. Autoridad: quién manda sobre qué
+
+Precedencia: **decisiones del cliente y de David → SPEC → código.**
+
+- Las decisiones anotadas mandan: `docs/decisiones/DECISIONES-CLIENTE-*.md` (respuestas del cliente) y
+  `docs/DECISIONES-DISCREPANCIAS-SPEC.md` (respuestas de David), con la misma autoridad. Lo que las contradiga en SPEC,
+  código, semillas o pruebas se modifica.
+- La autoridad funcional es la SPEC en `docs/specs/`. Todo cambio funcional cita los ID de requisito que cumple.
+- **Ausencia no es permiso:** si las fuentes callan, la regla no se inventa. No se crean reglas fiscales, comerciales,
+  clínicas ni de negocio sin información confirmada: lo que falta queda como configuración sin valor de fábrica o como
+  decisión pendiente. Cada configuración sin valor de fábrica que el cliente debe llenar antes de operar lleva su fila
+  en `docs/LISTA-ARRANQUE.md`, que dice qué hace el sistema si falta: rechaza o sigue en silencio.
+- **Contradicción = alto:** se detiene esa parte y se le reporta a David; el resto del trabajo sigue.
+- La autoridad técnica, después de la SPEC, son los ADR aceptados de `docs/adr/`. Un cambio que contradiga un ADR
+  aceptado se detiene y se propone un ADR nuevo que lo sustituya; no se ignora en silencio.
+
+### Discrepancias SPEC–código
+Si la SPEC y el código se contradicen y ninguna decisión anotada lo resuelve, es una **discrepancia SPEC–código**
+(`REVIEW.md`): nadie corrige el código ni la SPEC por su cuenta. Antes de preguntar se busca en
+`docs/DECISIONES-DISCREPANCIAS-SPEC.md`. Si no está, cada PR le presenta a David **una sola tabla** con sus
+discrepancias y tres salidas: prevalece la SPEC; prevalece el código y se actualiza la SPEC; o manda el cliente (si ya
+se sabe la respuesta, David la dicta; si no, va una fila a `docs/PREGUNTAS-CLIENTE.md` y el punto queda pendiente sin
+tocar SPEC ni código). Cada respuesta de David se anota en ese archivo con fecha, PR, qué chocaba, salida y regla, y si
+cambia la SPEC se actualiza en el mismo PR.
+
+### Preguntas al cliente
+`docs/PREGUNTAS-CLIENTE.md` es el registro único: ninguna pregunta nueva sin fila ahí. Las dudas las contesta el
+cliente, nadie más: ninguna sesión las resuelve ni toma la opción «propuesta» como respuesta. Lo que depende de una duda
+abierta no se construye: queda «en espera» o como configuración sin valor de fábrica. Lo que el cliente escribe en un
+comentario prevalece sobre la opción que marcó. Cuando contesta: la respuesta va a `docs/decisiones/`, su fila se borra
+de `PREGUNTAS-CLIENTE.md`, se agrega la fila en `DECISIONES-DISCREPANCIAS-SPEC.md` si aplica, y SPEC y código se ajustan
+en un PR.
+
+## 4. Datos, base de datos y seguridad
+
+### Aislamiento entre clientes
+- El cliente (tenant, laboratorio, colegio…) **sale del token o de la configuración del servidor, nunca del body, la URL
+  ni el navegador.** No se quitan filtros por cliente para simplificar. `UPDATE` y `DELETE` llevan el predicado del
+  cliente en el `WHERE`.
+- Cada ruta nueva con datos de un cliente trae una prueba contra base real que demuestra que **otro cliente recibe 404**
+  (un recurso ajeno responde igual que uno inexistente). Plantilla: `pruebas/plantillas/`.
+
+### Migraciones
+- **Inmutables:** una migración ya fusionada en `dev` o `main` no se edita, borra ni renombra; se corrige con una nueva.
+- Número siguiente libre al crearla, una por tema.
+- **Compatibles hacia atrás:** primero se publica la versión de la app que funciona con el esquema viejo y el nuevo;
+  solo entonces se aplica la migración. Toda migración es aditiva y compatible con la versión anterior.
+- Ningún dato de ejemplo dentro de una migración: los ejemplos viven en las semillas.
+- **Desde cero, por dos caminos**, deben pasar siempre: la base de desarrollo (base nueva → migraciones → semillas) y
+  la instalación real (base nueva → migraciones → instalación, **sin** datos de ejemplo).
+- Las migraciones en producción nunca corren solas al desplegar: siguen la skill `my-deploy` con OK de David.
+
+### Revisión de seguridad de BD en cada cambio grande
+Es un cambio grande: migración nueva; tabla, columna, vista, función o trigger nuevos; cambios de roles,
+`GRANT`/`REVOKE`, RLS o políticas; cambios en la conexión; una ruta, script o worker que lea o escriba datos de varios
+clientes; cualquier integración nueva con almacenamiento u otro proveedor. Lleva, **antes de fusionar a `dev`**, la
+evidencia pegada en el PR (si un punto no aplica, se dice por qué):
+- Toda tabla nueva con columna de cliente nace en su misma migración con `ENABLE ROW LEVEL SECURITY`
+  (y `FORCE` si el proyecto usa Postgres propio) y políticas `USING` y `WITH CHECK`. Ninguna migración desactiva RLS ni
+  borra políticas sin justificarlo en el PR y el OK de David.
+- `REVOKE ALL ... FROM PUBLIC` (y de `anon`/`authenticated` en Supabase) y `GRANT` mínimo y explícito al rol de la app,
+  en la misma migración. Nunca `GRANT` a `PUBLIC`. Revisar que los default privileges no amplíen permisos.
+- El rol de la app no es superusuario ni tiene `BYPASSRLS`.
+- Funciones: `SECURITY INVOKER` por defecto. Si es `SECURITY DEFINER`, lleva `SET search_path` fijo y
+  `REVOKE EXECUTE ... FROM PUBLIC`. Toda función nueva fija su `search_path`.
+- Conexión con TLS verificado; nunca `rejectUnauthorized: false` fuera de desarrollo local.
+- Consultas de solo lectura para la evidencia: `docs/plantillas/EVIDENCIA-BD.sql`.
+
+### Secretos y datos sensibles
+- Nunca se versionan ni se muestran datos reales, credenciales, llaves, certificados ni `.env`. Desarrollo y pruebas usan
+  datos de ejemplo. Todo secreto entra por variables de entorno y se valida al arrancar.
+- Sin datos personales en logs, mensajes de error, URLs ni analítica.
+- gitleaks bloquea secretos al escribir (gancho de Claude), al hacer commit (`.githooks/pre-commit`) y en el CI.
+- Dinero y cantidades: nunca en flotante; los importes los decide el servidor.
+
+## 5. Revisión antes de fusionar
+
+`/myreview` es el único comando: aplica el checklist y lanza a los revisores en subagentes con contexto limpio (nunca
+revisa la misma sesión que escribió el cambio):
+- `revisor-spec` (obligatorio antes de fusionar en `dev`): el diff contra decisiones, SPEC y estas reglas.
+- `verificador` (obligatorio si el cambio toca pantallas o la API de un módulo): corre en aislamiento las pruebas del
+  módulo tocado y entrega la tabla. Máximo 12 suites o 15 minutos; si son más, decide David.
+- `revisor-seguridad` (obligatorio si el «Riesgo» del PR es alto, y antes de cada PR de `dev` a `main`).
+- Ninguno edita, corrige ni integra.
+
+Rondas: tope de 3 por revisor. Si tras la ronda 3 queda un hallazgo importante abierto, se replantea el enfoque con David
+y no hay ronda 4 sin su OK. Las rondas se cierran **antes** de abrir el PR; si hay que corregir con el PR abierto, las
+correcciones se juntan en un solo push (cada push vuelve a correr el CI). El PR dice cuántas rondas hubo. Detalle en
+`REVIEW.md`.
+
+## 6. Verificación
+
+- **Definición de terminado.** Una función está terminada solo si: (1) su operación tiene prueba de API (éxito,
+  rechazo sin permiso y entradas inválidas); (2) se ejercitó desde la pantalla contra una base real y el dato persiste
+  al recargar; (3) los roles sin permiso no ven o no pueden ejecutar la acción, y el servidor la rechaza si se intenta;
+  (4) si trae migración, aplica sobre una base nueva. Lo que no se pudo verificar se reporta como pendiente, nunca
+  como hecho.
+- Leer los scripts antes de ejecutarlos. Las suites con base de datos o navegador corren solo en un entorno aislado;
+  nunca contra la base de trabajo ni contra producción.
+- Antes de abrir un PR corren en local, en verde, los comandos de `kit.config.json`: lint, tipos, build y pruebas.
+- Se registran **aprobadas, fallidas, omitidas y no ejecutadas**. No se desactivan pruebas ni se rebajan reglas para
+  obtener verde. Una prueba solo se puede omitir si está en `pruebas/omitidas-permitidas.json` con el OK de David.
+- Gancho Stop de Claude (`.claude/hooks/verificar-al-terminar.mjs`): al terminar cada turno corre lint, tipos, build y
+  pruebas si el código cambió; avisa una sola vez por versión del código. Si avisó de un fallo que no se corrigió, la
+  entrega lo declara como fallido o no ejecutado. No se desactiva sin el OK de David.
+- Gancho `.githooks/pre-push`: corre la verificación antes de subir. No se salta con `--no-verify` ni se desactiva sin el
+  OK de David. Si falla, se corrige la causa o se le informa.
+
+## 7. CI y minutos de GitHub (los minutos se pagan)
+
+- En cada PR corre **solo el job barato**: instalar, lint, tipos, build, pruebas sin base y secretos.
+- Las pruebas de navegador del módulo se corren en local con el `verificador`, no en GitHub.
+- **Antes de cada PR de `dev` a `main`** se corre a mano el CI completo sobre `dev`
+  (`gh workflow run ci.yml --ref dev -f completo=true`) y el PR lo enlaza.
+- **Una corrida completa ya hecha vale como «CI completo sobre `dev`»** si el contenido es el mismo: el árbol del
+  commit probado es igual a `git rev-parse origin/dev^{tree}`, o entre ese commit y `origin/dev` solo cambiaron
+  archivos `.md` (`git diff --name-only <commit probado> origin/dev`), ninguno bajo `.github/`, `.githooks/`,
+  `.claude/hooks/` ni la carpeta de migraciones, y el job barato de cada PR que los trajo salió en verde. Si cambió
+  cualquier otro archivo, se corre la completa. El PR a `main` muestra los dos árboles o esa lista de archivos.
+- Tras un rojo: primero se lee el registro y se dice si parece intermitente o real. Si es intermitente, se reintenta una
+  vez solo el job fallido (`gh run rerun <id> --failed`); si vuelve a fallar, se trata como real. Si es real, el arreglo
+  va por su rama y su PR a `dev`. Después, si el proyecto puede correr solo una parte del CI completo, se corre solo lo
+  que falló sobre el `dev` nuevo, y el PR a `main` puede enlazar la completa original más esa corrida dirigida si: todo
+  lo demás de la original terminó en verde; `dev` solo recibió el arreglo de ese rojo y documentos; y el arreglo no tocó
+  el núcleo. Si falla alguna condición, se corre la completa otra vez. Las corridas a mano nunca se lanzan dos a la vez.
+- **Revisión estática antes de cada PR de `dev` a `main`:** se corre Semgrep como dice `docs/AMENAZAS.md` y se compara
+  con su tabla de hallazgos ya revisados; un hallazgo que no esté en ella se le presenta a David antes de abrir el PR.
+  Si Semgrep no está instalado, se reporta como no ejecutada y no se instala sin su OK.
+- Despliegues, tareas programadas, servicios pagados o recursos de nube requieren autorización explícita de David.
+
+## 8. Commits, PR e idioma
+
+- **Todo en español**: commits, PR, documentos y nombres en el código.
+- **Formato de commits y títulos de PR** (David, 2026-12-10): `tipo(ámbito): descripción`, con el ámbito opcional y
+  `!` antes de los dos puntos si el cambio rompe compatibilidad. Ejemplo: `corrige(ordenes): evita guardar la orden dos
+  veces`. Los tipos y su equivalente para herramientas viven solo en `docs/reglas/tipos-commit.json`. El gancho
+  `.githooks/commit-msg` rechaza el commit mal formado y el CI revisa el título del PR (con squash, ese título es el
+  commit que llega a `dev`). Cualquier herramienta futura de versiones o notas de cambios se configura leyendo esa
+  tabla, y agregarla requiere el OK de David.
+- Un commit solicitado incluye solo los archivos o fragmentos de la tarea, revisados (skill `commit-seguro`). Se conserva
+  el índice y el trabajo de otras sesiones. No se hace push ni se abre PR sin petición explícita.
+- Toda descripción de PR sigue `.github/pull_request_template.md` (qué cambia, cómo se probó, riesgo, cómo se deshace),
+  también cuando el PR se abre con `gh`.
+
+## 9. Continuidad entre sesiones
+
+- Al retomar, leer `docs/CONTINUIDAD-IA.md` y confirmar con Git la rama, el commit y el diff. **El estado sale de Git y de
+  las pruebas, no de las notas**: una nota vieja no acredita el estado actual ni amplía una autorización. Una
+  autorización dada para una sesión o una tarea no se vuelve permanente.
+- Lecciones: al cerrar un trabajo en el que algo salió mal o se aprendió algo, se agrega una fila a `docs/LESSONS.md`
+  (fecha absoluta, sin datos personales). Los incidentes de producción van a `docs/INCIDENTS.md`.
+- Las propuestas no se registran como decisiones aprobadas.
+- **Trabajo largo de varias sesiones** (una ola, un módulo): lleva un registro propio en `docs/tareas/<TEMA>-ACTIVA.md`
+  (plantilla en `docs/tareas/`), que es la única fuente de su estado. Se lee solo el corte más reciente, al final. Hay
+  una sola tarea en curso a la vez, y otra sesión solo toma el relevo si el último corte dice «disponible». Los cortes
+  de una sesión suelta siguen en `.sesiones/` (skill `guardar-sesion`).
+
+## 10. Skills externas
+
+Las skills de terceros se registran en `skills-lock.json` y en `docs/SKILLS-EXTERNAS.md`; cada proyecto activa solo las
+de su proveedor. Ninguna skill externa sustituye a `my-deploy` ni concede autorizaciones.

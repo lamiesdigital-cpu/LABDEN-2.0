@@ -1,0 +1,8 @@
+# Reglas por defecto de gitleaks más las excepciones de este proyecto. Una excepción nueva se justifica en el PR.
+[extend]
+useDefault = true
+
+# [[allowlists]]
+# description = "Qué es y por qué no es un secreto"
+# regexTarget = "match"
+# regexes = ['''texto-que-no-es-secreto''']

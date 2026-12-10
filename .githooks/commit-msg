@@ -1,0 +1,8 @@
+#!/bin/sh
+# Rechaza el commit si su encabezado no sigue «tipo(ámbito): descripción» en español (AGENTS.md §8).
+# La lista de tipos vive en docs/reglas/tipos-commit.json. Instalación, una vez por clon: git config core.hooksPath .githooks
+if ! command -v node >/dev/null 2>&1; then
+  echo "commit-msg: falta Node; no se pudo validar el mensaje. Commit bloqueado." >&2
+  exit 1
+fi
+exec node "$(git rev-parse --show-toplevel)/scripts/kit/validar-commit.mjs" --archivo "$1"

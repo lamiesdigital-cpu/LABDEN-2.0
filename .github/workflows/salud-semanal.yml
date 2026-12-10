@@ -1,0 +1,28 @@
+# PLANTILLA OPCIONAL (matriz C05): reporte semanal de salud de producción. Solo tiene sentido con clientes en producción.
+# Viene apagada: solo corre a mano. Para activarla, David quita el comentario de `schedule` (cada corrida gasta minutos)
+# y el proyecto define comandos.salud en kit.config.json (por ejemplo, un script que consulta /health, errores recientes
+# del monitoreo y la fecha del último respaldo, y publica un resumen).
+name: Salud semanal
+
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '17 14 * * 1'   # lunes 08:17 en Ciudad de México
+
+permissions:
+  contents: read
+
+jobs:
+  salud:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Reporte de salud
+        run: |
+          comando=$(node -e 'const c=require("./kit.config.json");process.stdout.write((c.comandos&&c.comandos.salud)||"")')
+          if [ -z "$comando" ]; then echo "kit.config.json no define comandos.salud." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          sh -c "$comando" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,46 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verificar-al-terminar.mjs\"",
+            "timeout": 600,
+            "statusMessage": "Verificando lint, tipos, build y pruebas"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/vigilar-mapas.mjs\"",
+            "timeout": 30,
+            "statusMessage": "Revisando si los mapas siguen al día"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/bloquear-secretos.mjs\"",
+            "timeout": 15,
+            "statusMessage": "Buscando secretos"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hechos-antes-de-editar.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Reuniendo hechos del archivo"
+          }
+        ]
+      }
+    ]
+  }
+}

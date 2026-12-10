@@ -1,0 +1,69 @@
+{
+  "_comentario": "Configuración del kit para este proyecto. La leen los ganchos y los scripts de scripts/kit/. Cada comando corre desde 'directorio'. Un comando vacío ('') se salta y se reporta como no configurado.",
+  "proyecto": "labden-2.0",
+  "directorio": ".",
+  "node": "22",
+  "comandos": {
+    "lint": "",
+    "tipos": "",
+    "build": "",
+    "pruebas": "",
+    "verificar": "",
+    "pruebasNavegador": "",
+    "ciCompleto": "",
+    "salud": "",
+    "_ciCompleto": "Lo que corre el CI completo a mano antes de pasar dev a main (base de datos real, navegador). Obligatorio llenarlo.",
+    "_pendiente": "lint, tipos, build, pruebas, verificar y pruebasNavegador quedan vacíos porque aún no hay package.json; se llenan en el mismo PR que lo traiga.",
+    "_salud": "Opcional (salud-semanal.yml). Solo con clientes en producción."
+  },
+  "rutasDeCodigo": [
+    "src",
+    "apps",
+    "packages",
+    "pruebas",
+    "tests",
+    "package.json",
+    "package-lock.json",
+    ".github/workflows",
+    ".githooks"
+  ],
+  "rutasIgnoradas": [
+    "docs"
+  ],
+  "spec": {
+    "carpeta": "docs/specs",
+    "patronId": "\\b[A-Z]{2,5}-\\d{3}\\b",
+    "carpetasDePruebas": [
+      "pruebas",
+      "tests",
+      "e2e"
+    ]
+  },
+  "suitesPorCambio": [
+    {
+      "_ejemplo": "Si cambia algo dentro de estas rutas, el verificador corre estas suites de navegador.",
+      "rutas": [
+        "src/modulos/ordenes/"
+      ],
+      "suites": [
+        "pruebas/navegador/ordenes.spec.ts"
+      ]
+    }
+  ],
+  "suitesDelNucleo": {
+    "rutas": [
+      "src/nucleo/",
+      "package.json",
+      "package-lock.json"
+    ],
+    "suites": [
+      "pruebas/navegador/humo.spec.ts"
+    ]
+  },
+  "limitesVerificador": {
+    "suites": 12,
+    "minutos": 15
+  },
+  "arnesAislado": "",
+  "_arnesAislado": "Comando que envuelve una suite para correrla con su propia base desechable. Si queda vacío, el verificador solo corre pruebas que no usan base ni navegador."
+}

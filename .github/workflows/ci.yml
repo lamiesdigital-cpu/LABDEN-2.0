@@ -1,0 +1,118 @@
+# CI del kit (AGENTS.md §7; decisión de David del 2026-12-10, matriz K03 opción 3). En un repositorio privado cada minuto
+# se paga. En cada PR a dev o main corre solo el job barato `barato` (unos 3 minutos): instalar, lint, tipos, build,
+# pruebas sin base y secretos. Las pruebas de navegador del módulo se corren en local con el subagente verificador.
+# El CI completo (`completo`) corre solo a mano, antes de cada PR de dev a main:
+#   gh workflow run ci.yml --ref dev -f completo=true
+# Los comandos salen de kit.config.json: un comando vacío se salta y queda anotado en el resumen.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+    inputs:
+      completo:
+        description: 'Correr además el CI completo (comandos.ciCompleto de kit.config.json): base de datos y navegador'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  barato:
+    name: Lint, tipos, build, pruebas sin base y secretos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Título del PR (tipo(ámbito) en español; con squash es el commit que llega a dev)
+        if: github.event_name == 'pull_request'
+        env:
+          TITULO: ${{ github.event.pull_request.title }}
+        run: node scripts/kit/validar-commit.mjs --texto "$TITULO"
+      - name: Pruebas de los scripts del kit
+        run: node --test "scripts/kit/*.test.mjs"
+      - name: Leer kit.config.json
+        id: config
+        run: |
+          node -e '
+            const c = require("./kit.config.json");
+            const out = require("fs").createWriteStream(process.env.GITHUB_OUTPUT, { flags: "a" });
+            const k = c.comandos || {};
+            for (const [nombre, valor] of Object.entries({ directorio: c.directorio || ".", node: c.node || "22",
+              lint: k.lint || "", tipos: k.tipos || "", build: k.build || "", pruebas: k.pruebas || "" })) {
+              out.write(`${nombre}<<FIN\n${valor}\nFIN\n`);
+            }'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ steps.config.outputs.node }}
+      - name: Instalar dependencias
+        working-directory: ${{ steps.config.outputs.directorio }}
+        run: |
+          if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile
+          elif [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit --no-fund
+          elif [ -f package.json ]; then echo "Falta el lockfile: no se instala sin versiones fijadas." && exit 1
+          else echo "Sin package.json: nada que instalar."; fi
+      - name: Lint, tipos, build y pruebas sin base
+        working-directory: ${{ steps.config.outputs.directorio }}
+        env:
+          LINT: ${{ steps.config.outputs.lint }}
+          TIPOS: ${{ steps.config.outputs.tipos }}
+          BUILD: ${{ steps.config.outputs.build }}
+          PRUEBAS: ${{ steps.config.outputs.pruebas }}
+        run: |
+          fallo=0
+          for paso in LINT TIPOS BUILD PRUEBAS; do
+            eval "comando=\${$paso}"
+            if [ -z "$comando" ]; then echo "- $paso: no configurado" >> "$GITHUB_STEP_SUMMARY"; continue; fi
+            echo "::group::$paso: $comando"
+            if sh -c "$comando"; then echo "- $paso: aprobado" >> "$GITHUB_STEP_SUMMARY"
+            else echo "- $paso: FALLIDO" >> "$GITHUB_STEP_SUMMARY"; fallo=1; fi
+            echo "::endgroup::"
+          done
+          exit $fallo
+      - name: Secretos en todo el historial (gitleaks)
+        # Imagen fijada por su huella (sha256), no solo por la etiqueta: es la misma línea que corre el CI de Inovatech.
+        run: >-
+          docker run --rm -v "$PWD:/repo" -w /repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner --config /repo/.gitleaks.toml
+      - name: Manifiesto de aceptación (informe; no bloquea)
+        run: node scripts/kit/manifiesto-aceptacion.mjs >> "$GITHUB_STEP_SUMMARY" || true
+
+  completo:
+    name: CI completo (a mano, antes de pasar dev a main)
+    if: github.event_name == 'workflow_dispatch' && inputs.completo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: Leer kit.config.json
+        id: config
+        run: |
+          node -e '
+            const c = require("./kit.config.json");
+            const out = require("fs").createWriteStream(process.env.GITHUB_OUTPUT, { flags: "a" });
+            out.write(`directorio<<FIN\n${c.directorio || "."}\nFIN\n`);
+            out.write(`node<<FIN\n${c.node || "22"}\nFIN\n`);
+            out.write(`completo<<FIN\n${(c.comandos && c.comandos.ciCompleto) || ""}\nFIN\n`);'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ steps.config.outputs.node }}
+      - name: CI completo del proyecto
+        working-directory: ${{ steps.config.outputs.directorio }}
+        env:
+          COMPLETO: ${{ steps.config.outputs.completo }}
+        run: |
+          if [ -z "$COMPLETO" ]; then
+            echo "kit.config.json no define comandos.ciCompleto: el proyecto debe declarar cómo se corre su CI completo."
+            exit 1
+          fi
+          sh -c "$COMPLETO"

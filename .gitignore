@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+.DS_Store
+# Árboles de skills externas: se instalan por proyecto desde skills-lock.json
+.agents/skills/
+# Cortes de sesión locales (skill guardar-sesion)
+.sesiones/

@@ -1,0 +1,25 @@
+# Continuidad del trabajo con IA
+
+Orienta el arranque de Claude y Codex al retomar. No concede autorizaciones de infraestructura ni decide reglas de
+negocio.
+
+## Al retomar
+1. Leer `AGENTS.md` y las instrucciones del área. Confirmar con Git la rama, `HEAD`, el diff de trabajo y lo que está en
+   stage antes de atribuirse cambios. No mover ni limpiar cambios de otras sesiones.
+2. Leer la SPEC y el plan de la tarea (`docs/specs/`), y las decisiones del área (`docs/decisiones/`,
+   `docs/DECISIONES-DISCREPANCIAS-SPEC.md`).
+3. Tomar como decisión vigente solo la confirmada por David, con su fuente y fecha. Una autorización limitada a una
+   sesión, una noche o una tarea no se vuelve permiso permanente. Si hay contradicción, aislar esa parte y reportarla.
+4. Derivar el estado actual de Git, de los archivos y de evidencia reciente (pruebas ejecutadas). Las notas son ayudas;
+   no sustituyen esa comprobación. Registrar resultados como aprobados, fallidos, omitidos o no ejecutados.
+
+## Decisiones vigentes que corrigen informes anteriores
+<!-- Una entrada por decisión: **Título (David, AAAA-MM-DD).** Qué se decidió, qué sustituye y dónde está el detalle. -->
+
+## Antecedentes
+| Fuente | Cómo usarla |
+|---|---|
+| <!-- archivo o nota --> | <!-- antecedente, decisión vigente o histórico --> |
+
+## Estado comprobado al actualizar
+<!-- Fecha, rama, commit y qué se comprobó (comandos y resultado). Se reescribe cada vez; no es un historial. -->

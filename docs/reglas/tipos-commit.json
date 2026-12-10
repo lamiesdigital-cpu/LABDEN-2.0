@@ -1,0 +1,17 @@
+{
+  "_descripcion": "Fuente única de los tipos de commit y de título de PR (AGENTS.md §8, decisión de David del 2026-12-10). Formato: tipo(ámbito): descripción, todo en español; el ámbito es opcional y un ! después del tipo o del ámbito marca un cambio que rompe compatibilidad. La columna equivalente y version sirven para configurar cualquier herramienta futura de versiones o notas de cambios (semantic-release, git-cliff…): se configura leyendo esta tabla, nunca con otra lista.",
+  "longitudMaxima": 72,
+  "tipos": [
+    { "tipo": "agrega", "equivalente": "feat", "version": "menor", "uso": "capacidad nueva" },
+    { "tipo": "corrige", "equivalente": "fix", "version": "parche", "uso": "algo estaba roto o daba un resultado equivocado" },
+    { "tipo": "cambia", "equivalente": "feat", "version": "menor", "uso": "funcionaba, pero ahora debe comportarse distinto" },
+    { "tipo": "reestructura", "equivalente": "refactor", "version": "ninguna", "uso": "mismo comportamiento, mejor estructura" },
+    { "tipo": "documenta", "equivalente": "docs", "version": "ninguna", "uso": "solo documentación" },
+    { "tipo": "prueba", "equivalente": "test", "version": "ninguna", "uso": "solo pruebas" },
+    { "tipo": "mantenimiento", "equivalente": "chore", "version": "ninguna", "uso": "dependencias, configuración, CI, herramientas" },
+    { "tipo": "publica", "equivalente": "release", "version": "ninguna", "uso": "PR de dev a main" },
+    { "tipo": "revierte", "equivalente": "revert", "version": "parche", "uso": "deshace un commit anterior" }
+  ],
+  "rompeCompatibilidad": { "marca": "!", "version": "mayor" },
+  "permitidosSinFormato": ["Merge ", "Revert \"", "fixup! ", "squash! ", "amend! "]
+}
