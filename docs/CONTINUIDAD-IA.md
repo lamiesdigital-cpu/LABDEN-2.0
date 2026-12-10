@@ -23,7 +23,8 @@ negocio.
 | Fuente | Cómo usarla |
 |---|---|
 | <!-- archivo o nota --> | <!-- antecedente, decisión vigente o histórico --> |
-| Instalación del kit de agentes (2026-12-10, commit `a3e1046` en `main` y `dev`) | Antecedente: el kit quedó instalado hoy. Pendientes de David: AGENTS.md §0, comandos de `kit.config.json`, skill `my-deploy`, `docs/AMENAZAS.md` y SPEC general. |
+| Instalación del kit de agentes (2026-12-10, commit `a3e1046` en `main` y `dev`) | Antecedente: el kit quedó instalado hoy. Pendientes de David: AGENTS.md §0, comandos de `kit.config.json`, skill `my-deploy` y `docs/AMENAZAS.md`. |
+| SPEC general de LABDEN 2.0 fusionada (2026-12-10, `cc0fd1f` en `dev`) | Fuente de los requisitos GEN (`docs/specs/SPEC-GENERAL.md`). Lo que queda pendiente está en su sección 7. |
 
 ## Estado comprobado al actualizar
 <!-- Fecha, rama, commit y qué se comprobó (comandos y resultado). Se reescribe cada vez; no es un historial. -->
