@@ -1,6 +1,6 @@
 # ADR-0005 (ADR-T4): Cómo se guardan contraseñas y sesiones
 
-- **Estado:** propuesto — **pendiente de segunda opinión** (ver «Decisión»: David debe aclarar si se acepta ya)
+- **Estado:** aceptado (David, 2026-12-10)
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple:** GEN-034 (regla de contraseña), GEN-035 y GEN-203 (ninguna contraseña de WL queda solo con el método débil,
@@ -78,9 +78,8 @@ hash simultáneos y los demás esperan su turno.
 **Recomendación: opción B1.**
 
 ## Decisión
-David (2026-12-10) acepta **Argon2id (A1)** y el comportamiento ante falla del servicio de contraseñas filtradas.
-Sobre el estado hay dos instrucciones distintas de David en el mismo mensaje (dejarlo «pendiente de segunda opinión»
-y marcarlo «aceptado»); mientras él lo aclara, queda en el estado más prudente.
+David (2026-12-10) acepta **Argon2id (A1)** y el comportamiento ante falla del servicio de contraseñas filtradas
+(lista local de comunes, aceptar y volver a revisar en el siguiente inicio de sesión), y lo marca «aceptado».
 
 ## Consecuencias
 - Pruebas obligatorias: inicio con hash envuelto de WL (bcrypt y SHA-256) y su conversión; rechazo de contraseñas
