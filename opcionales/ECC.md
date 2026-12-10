@@ -10,7 +10,7 @@ Origen fijo: `affaan-m/everything-claude-code`, commit `4adeee6732a12d1540f49a4d
 ## Cómo se activa una en un proyecto
 1. Copiar `skills/<nombre>/SKILL.md` de ese commit a `.claude/skills/<nombre>/SKILL.md` del proyecto.
 2. Recortarla igual que las reglas de ECC (matriz E02): se quita todo lo que choque con `AGENTS.md` del kit, de
-   Inovatech, de LABDEN o de Mi-espacio (por ejemplo, commits «conventional» en inglés, cobertura obligatoria del 80%,
+   LABDEN instalación dedicada (LID), de LABDEN o de Mi-espacio (por ejemplo, commits «conventional» en inglés, cobertura obligatoria del 80%,
    pruebas en cuarentena con `skip`). En la cabecera se anota qué se quitó.
 3. Registrarla en `skills-lock.json` y `docs/SKILLS-EXTERNAS.md` con el commit de origen.
 

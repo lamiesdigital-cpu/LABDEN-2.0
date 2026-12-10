@@ -1,7 +1,7 @@
 # Kit de agentes de David
 
 Plantilla para arrancar cualquier proyecto con las mismas reglas, subagentes, skills y ganchos de Claude Code. Junta lo
-que ya funcionaba en inovatech-erp, admisioncrm, Web-LABDEN y Mi-espacio, más piezas elegidas de Everything Claude Code
+que ya funcionaba en LABDEN instalación dedicada (LID), admisioncrm, Web-LABDEN y Mi-espacio, más piezas elegidas de Everything Claude Code
 (ECC). Qué entró y de dónde sale cada pieza: `docs/KIT-ORIGEN.md`.
 
 ## Qué trae
@@ -19,7 +19,7 @@ que ya funcionaba en inovatech-erp, admisioncrm, Web-LABDEN y Mi-espacio, más p
 | `scripts/kit/` | Pruebas según archivos cambiados, revisión de pruebas omitidas, manifiesto de aceptación. |
 | `pruebas/` | Lista de omitidas permitidas y plantillas de pruebas constitucionales. |
 | `opcionales/ECC.md` | Catálogo de skills de ECC (stack y dominio) que cada proyecto activa si las necesita. |
-| `opcionales/inovatech.md` | Herramientas ya probadas en Inovatech (verificación previa al PR, entorno aislado, vista previa, respaldo) para adaptar en la primera ola de un proyecto nuevo. |
+| `opcionales/lid.md` | Herramientas ya probadas en LID (verificación previa al PR, entorno aislado, vista previa, respaldo) para adaptar en la primera ola de un proyecto nuevo. |
 | `opcionales/labden-2.0/` | Solo para LABDEN 2.0: estilo heredado de Web-LABDEN (`docs/reglas/estilo.md`), se copia al crear su repo. |
 | `docs/` | Continuidad, lecciones, incidentes, preguntas al cliente, decisiones, ADR, SPEC, amenazas, reglas de código. |
 

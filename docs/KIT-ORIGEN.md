@@ -6,21 +6,21 @@ quedó. Las que eligió «Solo en su proyecto» o «Descartar» no están en el 
 ## Reglas de trabajo
 | ID | Pieza | Decisión | Dónde quedó | Origen |
 |---|---|---|---|---|
-| R01 | Ramas main/dev, OK de David para main (nota: primero en local, luego dev, luego main) | Entra | `AGENTS.md` §1 | inovatech, admisioncrm, Web-LABDEN |
+| R01 | Ramas main/dev, OK de David para main (nota: primero en local, luego dev, luego main) | Entra | `AGENTS.md` §1 | LABDEN instalación dedicada (LID), admisioncrm, Web-LABDEN |
 | R02 | Plan y auditoría por subagente limpio | Entra | `AGENTS.md` §2, `.claude/agents/auditor-de-plan.md` | admisioncrm, Web-LABDEN |
-| R03 | La SPEC manda; ausencia no es permiso | Entra | `AGENTS.md` §3 | admisioncrm, inovatech |
-| R04 | Discrepancias SPEC–código con tres salidas | Entra | `AGENTS.md` §3, `REVIEW.md`, `docs/DECISIONES-DISCREPANCIAS-SPEC.md` | inovatech |
-| R05 | Registro único de preguntas y decisiones fechadas | Entra | `docs/PREGUNTAS-CLIENTE.md`, `docs/decisiones/` | inovatech, admisioncrm |
+| R03 | La SPEC manda; ausencia no es permiso | Entra | `AGENTS.md` §3 | admisioncrm, LID |
+| R04 | Discrepancias SPEC–código con tres salidas | Entra | `AGENTS.md` §3, `REVIEW.md`, `docs/DECISIONES-DISCREPANCIAS-SPEC.md` | LID |
+| R05 | Registro único de preguntas y decisiones fechadas | Entra | `docs/PREGUNTAS-CLIENTE.md`, `docs/decisiones/` | LID, admisioncrm |
 | R06 | Revisión de seguridad de BD con evidencia SQL | Entra | `AGENTS.md` §4, `docs/plantillas/EVIDENCIA-BD.sql` | admisioncrm, Web-LABDEN |
 | R07 | Aislamiento entre clientes | Entra | `AGENTS.md` §4, `pruebas/plantillas/` | los cuatro repos |
-| R08 | Migraciones inmutables | Entra | `AGENTS.md` §4 | inovatech, admisioncrm |
+| R08 | Migraciones inmutables | Entra | `AGENTS.md` §4 | LID, admisioncrm |
 | R09 | Migraciones compatibles: primero la app | Entra | `AGENTS.md` §4 | Mi-espacio, admisioncrm |
-| R10 | Primero en local | Entra | `AGENTS.md` §1 | inovatech |
-| R11 | Sesiones en paralelo (nota: hasta 5, nunca dos sobre el mismo archivo) | Entra | `AGENTS.md` §1 | inovatech |
-| R12 | El estado sale de Git, no de las notas | Entra | `AGENTS.md` §9, `docs/CONTINUIDAD-IA.md` | inovatech, Web-LABDEN |
-| R13 | Documentación de la versión instalada | Entra | `AGENTS.md` §2 | inovatech |
-| R14 | Control de minutos de GitHub Actions | Entra | `AGENTS.md` §1 y §7, `.github/workflows/ci.yml` | inovatech, admisioncrm |
-| R15 | Reportar aprobadas/fallidas/omitidas/no ejecutadas | Entra | `AGENTS.md` §6 | inovatech, admisioncrm |
+| R10 | Primero en local | Entra | `AGENTS.md` §1 | LID |
+| R11 | Sesiones en paralelo (nota: hasta 5, nunca dos sobre el mismo archivo) | Entra | `AGENTS.md` §1 | LID |
+| R12 | El estado sale de Git, no de las notas | Entra | `AGENTS.md` §9, `docs/CONTINUIDAD-IA.md` | LID, Web-LABDEN |
+| R13 | Documentación de la versión instalada | Entra | `AGENTS.md` §2 | LID |
+| R14 | Control de minutos de GitHub Actions | Entra | `AGENTS.md` §1 y §7, `.github/workflows/ci.yml` | LID, admisioncrm |
+| R15 | Reportar aprobadas/fallidas/omitidas/no ejecutadas | Entra | `AGENTS.md` §6 | LID, admisioncrm |
 
 ## Subagentes
 | ID | Pieza | Decisión | Dónde quedó |
@@ -135,9 +135,9 @@ quedó. Las que eligió «Solo en su proyecto» o «Descartar» no están en el 
 | K12 | Nombres de ramas | Los mismos tipos del commit: `<tipo>/<tema>` (David, 2026-12-10) | `AGENTS.md` §1, `my-deploy` |
 | K13 | Manejo de errores en la API | Un solo manejador central con errores de negocio con código, para proyectos nuevos (David, 2026-12-10) | `docs/reglas/codigo.md` («Errores y entradas»); referencias de Web-LABDEN en `opcionales/labden-2.0/docs/reglas/estilo.md` |
 
-## Enriquecimiento desde Inovatech (David, 2026-12-10, opción 1)
+## Enriquecimiento desde LID (David, 2026-12-10, opción 1)
 
-Comparación del kit contra `inovatech-erp` `dev` 90dc605. Las reglas y plantillas generales entran; las herramientas
+Comparación del kit contra el repo de LID `dev` 90dc605. Las reglas y plantillas generales entran; las herramientas
 quedan como referencia hasta que exista un proyecto donde probarlas.
 
 | ID | Qué | Dónde quedó |
@@ -150,7 +150,7 @@ quedan como referencia hasta que exista un proyecto donde probarlas.
 | I06 | Pruebas de carga con días, horarios y datos ficticios | skill `rendimiento` |
 | I07 | Registro de tarea activa con relevo (`docs/tareas/CAPTURA-ACTIVA.md`) | `AGENTS.md` §9, `docs/tareas/PLANTILLA-ACTIVA.md` |
 | I08 | Lista de arranque del cliente (`ERP-LISTA-ARRANQUE.md`) | `AGENTS.md` §3, `docs/LISTA-ARRANQUE.md` |
-| I09–I13 | Verificación previa al PR, entorno aislado, clúster desechable, sincronizar y vista previa, respaldo | Referencia en `opcionales/inovatech.md` |
+| I09–I13 | Verificación previa al PR, entorno aislado, clúster desechable, sincronizar y vista previa, respaldo | Referencia en `opcionales/lid.md` |
 
 No entran: las reglas propias del laboratorio (carga de su información, Captura, sin tope de memoria) ni lo que David
 ya decidió distinto para el kit (sesiones en paralelo, forma de fusionar a `dev`).
