@@ -31,6 +31,20 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
   abrir el PR. Si le gusta, se abre el PR a `dev`; los ajustes que pida se hacen en la misma rama y se le vuelven a
   mostrar. Después, `dev` pasa a `main` con su OK.
 - **A `dev`:** por PR, fusionado con **squash**, después de la verificación local y de los revisores (§5).
+- **Niveles de riesgo** (David, 2026-12-10). Cada PR declara su nivel en la plantilla. **Si hay duda, se toma el más
+  alto.**
+  - **Bajo:** solo documentos `.md`, fuera de `.github/`, `.githooks/`, `.claude/hooks/` y de las migraciones; sin
+    código. El agente hace push, abre el PR y lo fusiona a `dev` con squash por su cuenta **si** el CI sale en verde
+    (leído completo) y el `revisor-spec` no tiene hallazgos importantes. Después le avisa a David con el resumen.
+  - **Medio:** código que no entra en «alto». El agente hace push y abre el PR por su cuenta; para fusionar a `dev`
+    hace falta **un OK de David**, que recibe el resumen de los revisores y del CI.
+  - **Alto:** toca dinero, permisos o autenticación, migraciones, datos personales, despliegue o infraestructura,
+    `.github/workflows`, `.githooks` o `.claude/hooks`, o cambia las reglas de autorización (como esta). Como siempre:
+    **OK de David por acción** (push, PR y fusión).
+  - **Siempre con OK de David, sin excepción:** pases de `dev` a `main`, producción, despliegues, migraciones en
+    cualquier ambiente real, servicios pagados y cambios de ajustes del repositorio.
+  - Ningún nivel quita gitleaks, los ganchos, los revisores en contexto limpio (§5) ni leer el CI completo antes de
+    decir «verde».
 - **A `main`:** solo por PR de `dev` a `main`, con el OK explícito de David para ese pase, fusionado con **merge commit**
   (nunca squash ni rebase) y sin borrar `dev`. Un OK para una entrega no autoriza las siguientes.
 - Como máximo **un pase de `dev` a `main` por día** (hora de México). Un segundo pase el mismo día solo con OK explícito.
@@ -214,7 +228,8 @@ correcciones se juntan en un solo push (cada push vuelve a correr el CI). El PR 
   commit que llega a `dev`). Cualquier herramienta futura de versiones o notas de cambios se configura leyendo esa
   tabla, y agregarla requiere el OK de David.
 - Un commit solicitado incluye solo los archivos o fragmentos de la tarea, revisados (skill `commit-seguro`). Se conserva
-  el índice y el trabajo de otras sesiones. No se hace push ni se abre PR sin petición explícita.
+  el índice y el trabajo de otras sesiones. Push, PR y fusión siguen los niveles de riesgo de §1; fuera de lo que su
+  nivel permite, no se hace push ni se abre PR sin petición explícita.
 - Toda descripción de PR sigue `.github/pull_request_template.md` (qué cambia, cómo se probó, riesgo, cómo se deshace),
   también cuando el PR se abre con `gh`.
 

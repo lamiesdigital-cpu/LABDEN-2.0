@@ -23,8 +23,12 @@
 <!-- La tabla de revisor-spec con las tres salidas para que elija David, o «ninguna». -->
 
 ## Riesgo
-<!-- Bajo, medio o alto, y por qué. Alto si toca dinero, permisos o autenticación, migraciones, datos personales,
-     despliegue o infraestructura, .github/workflows, .githooks o .claude/hooks. -->
+<!-- Nivel: bajo, medio o alto (AGENTS.md §1, «Niveles de riesgo»), y por qué. Si hay duda, el más alto.
+     Bajo: solo .md fuera de .github/, .githooks/, .claude/hooks/ y migraciones; sin código.
+     Alto: dinero, permisos o autenticación, migraciones, datos personales, despliegue o infraestructura,
+     .github/workflows, .githooks, .claude/hooks, o cambia las reglas de autorización.
+     Medio: código que no entra en «alto». -->
+**Nivel:** 
 
 ## Cómo se deshace
 <!-- Pasos concretos. Una migración no se revierte editándola, sino con una nueva (decir cuál). Si ya llegó a main: qué

@@ -134,6 +134,7 @@ quedó. Las que eligió «Solo en su proyecto» o «Descartar» no están en el 
 | K11 | Formato de commits y títulos de PR | `tipo(ámbito): descripción` en español (David, 2026-12-10, opción 1). Para que las herramientas de versiones no sean riesgo: tabla única con equivalencias y validador propio sin dependencias (David, 2026-12-10, opción 1). Ninguno de sus cuatro repos usa hoy esas herramientas (revisado el 2026-12-10) | `AGENTS.md` §8, `docs/reglas/tipos-commit.json`, `scripts/kit/validar-commit.mjs` y sus pruebas, `.githooks/commit-msg`, `ci.yml` (título del PR), `commit-seguro`, `orquestar` |
 | K12 | Nombres de ramas | Los mismos tipos del commit: `<tipo>/<tema>` (David, 2026-12-10) | `AGENTS.md` §1, `my-deploy` |
 | K13 | Manejo de errores en la API | Un solo manejador central con errores de negocio con código, para proyectos nuevos (David, 2026-12-10) | `docs/reglas/codigo.md` («Errores y entradas»); referencias de Web-LABDEN en `opcionales/labden-2.0/docs/reglas/estilo.md` |
+| K14 | Niveles de riesgo | Bajo, medio y alto, con distinta autorización para push, PR y fusión a `dev`; si hay duda, el más alto. Pases de `dev` a `main`, producción, despliegues, migraciones en ambientes reales, servicios pagados y ajustes del repositorio, siempre con OK de David (David, 2026-12-10) | `AGENTS.md` §1 y §8, `.github/pull_request_template.md`, skills `commit-seguro` y `orquestar` |
 
 ## Enriquecimiento desde LID (David, 2026-12-10, opción 1)
 
