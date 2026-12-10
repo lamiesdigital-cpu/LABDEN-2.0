@@ -15,6 +15,9 @@ negocio.
 
 ## Decisiones vigentes que corrigen informes anteriores
 <!-- Una entrada por decisión: **Título (David, AAAA-MM-DD).** Qué se decidió, qué sustituye y dónde está el detalle. -->
+- **Plan de GitHub (David, 2026-12-10).** Seguir en Free; pasar a Pro antes del primer pase de código real del ERP a
+  `main` o antes de migrar clientes, lo que ocurra primero, para proteger `main`. No sustituye ninguna decisión
+  anterior. El detalle está en esta entrada.
 
 ## Antecedentes
 | Fuente | Cómo usarla |
