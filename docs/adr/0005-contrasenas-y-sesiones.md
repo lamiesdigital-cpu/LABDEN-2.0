@@ -1,6 +1,6 @@
 # ADR-0005 (ADR-T4): Cómo se guardan contraseñas y sesiones
 
-- **Estado:** propuesto
+- **Estado:** propuesto — **pendiente de segunda opinión** (ver «Decisión»: David debe aclarar si se acepta ya)
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple:** GEN-034 (regla de contraseña), GEN-035 y GEN-203 (ninguna contraseña de WL queda solo con el método débil,
@@ -48,8 +48,9 @@ Lo que dicen las guías (consultadas 2026-12-10):
 equivalentes de OWASP), medidos en el servidor real antes de fijarlos.
 
 **Contraseñas filtradas (GEN-034):** consulta k-anónima a Have I Been Pwned con relleno, más una lista local de
-contraseñas comunes. Si el servicio no responde, se usa solo la lista local y se registra el hecho (no se bloquea el
-alta). *Propuesta: David confirma este comportamiento ante falla.* Consecuencia: mientras el servicio está caído, GEN-034
+contraseñas comunes. **Si el servicio no responde (David, 2026-12-10):** se revisa contra la lista local de comunes,
+se acepta la contraseña y se vuelve a revisar contra el servicio en el siguiente inicio de sesión. Qué pasa si en esa
+revisión aparece filtrada (por ejemplo, pedir cambiarla al entrar): *propuesta, confirma David*. Consecuencia: mientras el servicio está caído, GEN-034
 («se rechazan las filtradas») se cumple solo en parte; fallar cerrado bloquearía en cambio las recuperaciones (GEN-036).
 
 **Carga del servidor:** con 46 MiB por intento, 50 inicios simultáneos son unos 2,3 GiB; se pone un tope de cálculos de
@@ -77,7 +78,9 @@ hash simultáneos y los demás esperan su turno.
 **Recomendación: opción B1.**
 
 ## Decisión
-Pendiente de David.
+David (2026-12-10) acepta **Argon2id (A1)** y el comportamiento ante falla del servicio de contraseñas filtradas.
+Sobre el estado hay dos instrucciones distintas de David en el mismo mensaje (dejarlo «pendiente de segunda opinión»
+y marcarlo «aceptado»); mientras él lo aclara, queda en el estado más prudente.
 
 ## Consecuencias
 - Pruebas obligatorias: inicio con hash envuelto de WL (bcrypt y SHA-256) y su conversión; rechazo de contraseñas

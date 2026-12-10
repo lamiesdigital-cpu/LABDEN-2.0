@@ -1,6 +1,6 @@
 # ADR-0007 (ADR-T6): Aplicación web — política de contenido y protecciones del navegador
 
-- **Estado:** propuesto
+- **Estado:** aceptado (David, 2026-12-10)
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple:** GEN-133 (no guardar en caché datos privados, no incrustarse en otros sitios, política de contenido),
@@ -45,7 +45,7 @@ inyección de scripts. Guías consultadas el 2026-12-10:
 - Primero en modo «solo reportar» en staging para encontrar lo que se rompa; después, obligatoria.
 
 ## Decisión
-Pendiente de David.
+David (2026-12-10) acepta la **opción 1** con las cabeceras y la topología de un solo origen descritas arriba.
 
 ## Consecuencias
 - Prueba automática que revise las cabeceras en cada tipo de respuesta.

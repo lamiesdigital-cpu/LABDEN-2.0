@@ -1,6 +1,6 @@
 # ADR-0004 (ADR-T3): Segundo factor y reconfirmación
 
-- **Estado:** propuesto
+- **Estado:** aceptado (David, 2026-12-10)
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple:** GEN-038 (quién debe tener segundo factor), GEN-039 (acciones críticas piden reconfirmar), GEN-040,
@@ -33,12 +33,15 @@ Ninguna fuente tiene segundo factor funcionando. NIST SP 800-63B revisión 4 (fi
   vale para **una sola acción** (propuesta; la ventana exacta la confirma David). Esto **no es nativo** de la biblioteca
   de ADR-T2: se escribe y se prueba aparte.
 - **Pérdida del segundo factor:** códigos de respaldo de un solo uso. Si también se pierden: para quien tiene el
-  permiso protegido aplica el rescate de GEN-051. **Para los demás (por ejemplo, quien registra pagos) y para el
-  operador de la plataforma no hay camino definido: pendiente, decide David.** Nunca un atajo por correo.
+  permiso protegido aplica el rescate de GEN-051. **Para los demás** (David, 2026-12-10): lo recupera con un titular
+  del permiso protegido **de su laboratorio**, que reinicia su segundo factor con reconfirmación (GEN-039); queda en
+  la bitácora y se le avisa a la persona. **Para el operador de la plataforma:** sin camino definido, pendiente, decide
+  David. Nunca un atajo por correo.
 - Ningún método usa SMS ni correo como segundo factor.
 
 ## Decisión
-Pendiente de David.
+David (2026-12-10) acepta la **opción 1** y el camino de recuperación descrito arriba. Esa regla de negocio (quién
+reinicia el segundo factor) debe llegar también a la SPEC (GEN-038 o una fila nueva) en su propio PR.
 
 ## Consecuencias
 - Pruebas obligatorias: no se usa un permiso que exige segundo factor sin tenerlo; reconfirmación por acción;

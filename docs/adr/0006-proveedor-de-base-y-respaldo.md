@@ -1,6 +1,6 @@
 # ADR-0006 (ADR-T5): Proveedor de base de datos y de respaldo
 
-- **Estado:** propuesto
+- **Estado:** aceptado (David, 2026-12-10), con lo pendiente al final
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple:** GEN-170 (perder como máximo 15 minutos; volver en 4 horas), GEN-172 (respaldos cifrados y aparte), GEN-173 (revisión diaria con aviso y prueba real mensual), GEN-174 (si el
@@ -59,14 +59,28 @@ alternativa propuesta. En cualquiera:
 - **GEN-174:** si al verificar algo de lo anterior no se cumple, se detiene y se consulta a David.
 
 ## Decisión
-Pendiente de David.
+David (2026-12-10) acepta la **opción 1: Cloud SQL para PostgreSQL, edición Enterprise, en `northamerica-south1`**
+(ADR-0001), y **cierra el hueco declarado de GEN-170** así: copia **continua** de los respaldos y del registro de
+cambios a **otro proyecto de Google** en la **misma región de México**, con acceso separado.
+
+Cómo se haría (documentación oficial, 2026-12-10): con los **respaldos mejorados** de Cloud SQL (servicio Backup and
+DR), que guardan los respaldos en una bóveda que Google recomienda poner en un proyecto distinto; Backup and DR está
+disponible en `northamerica-south1` (unos 0.10 USD por GB al mes entre almacenamiento y gestión). La recuperación a
+un punto en el tiempo sigue disponible con ellos. **Por confirmar antes de dar el hueco por cerrado:** que el
+registro de cambios también llegue a la bóveda de forma continua (la documentación dice que la recuperación funciona
+«con los registros», pero no explica dónde viven); se prueba borrando una instancia de prueba y recuperando desde el
+otro proyecto. Si no llega, la pérdida en ese escenario sigue siendo la de la última copia y se consulta a David
+(GEN-174).
+
+**Pendiente (decide David con el asesor legal, GEN-131):** una copia adicional **fuera de México**.
 
 ## Consecuencias
 - Crear cualquier recurso pagado requiere el OK explícito de David (`AGENTS.md` §7).
 - El costo real se confirma con la calculadora oficial antes de aceptar este ADR.
 
-## Pendiente para aceptar
-- Rango y costo de la recuperación a un punto en el tiempo en la región elegida.
+## Pendiente (se cierra al implementar)
+- Rango confirmado: el registro de cambios se guarda hasta 7 días en Enterprise. Costo real con la calculadora.
+- Prueba de que el registro de cambios llega a la bóveda del otro proyecto (arriba).
 - Prueba real de una cuenta sin `BYPASSRLS` (ADR-T1) en el proveedor elegido.
 
 ## Fuentes (consultadas 2026-12-10)
@@ -75,3 +89,6 @@ Pendiente de David.
 - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.RegionsAndAvailabilityZones.html
 - https://supabase.com/pricing; https://supabase.com/docs/guides/platform/backups
 - https://neon.com/pricing; https://neon.com/docs/manage/roles
+- https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/backup-options;
+  https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/configure-pitr
+- https://cloud.google.com/backup-disaster-recovery/pricing

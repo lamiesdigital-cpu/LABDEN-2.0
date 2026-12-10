@@ -1,6 +1,6 @@
 # ADR-0003 (ADR-T2): Identidad — cuentas propias o proveedor externo
 
-- **Estado:** propuesto
+- **Estado:** aceptado (David, 2026-12-10), con condición
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple:** GEN-030 a GEN-045, en especial GEN-006 (una cuenta, varios laboratorios), GEN-031 (invitaciones de 72 h),
@@ -56,11 +56,13 @@ introduzca. Si en ese PR aparece algo que no se pueda cumplir, se vuelve con Dav
   acción** (inicio de sesión, pedir enlace de recuperación, usar invitación).
 - **Respuesta idéntica:** mismo código, mismo cuerpo y tiempo parecido exista o no la cuenta (se calcula un hash de
   relleno cuando la cuenta no existe).
-- **Abierto (lo decide David en la SPEC, no este ADR):** si el tope por origen puede rechazar un inicio con la
-  contraseña correcta, y si hay límite por cuenta al enviar enlaces de recuperación.
+- **Decidido en la SPEC (David, 2026-12-10):** el tope por origen solo baja el ritmo y no rechaza una contraseña
+  correcta; por cuenta, como máximo 1 enlace de recuperación cada 5 minutos.
 
 ## Decisión
-Pendiente de David.
+David (2026-12-10) acepta la **opción 1: Better Auth en nuestra base**. **Condición:** versiones fijas (sin rangos)
+y revisión de seguridad de su configuración (`revisor-seguridad`) en el PR que la introduzca, con las pruebas de
+«Consecuencias». Los dos puntos abiertos del freno de GEN-033 quedaron decididos en la SPEC (2026-12-10).
 
 ## Consecuencias
 - Las tablas de cuentas son globales (una persona, varios laboratorios); la relación persona–laboratorio y los permisos

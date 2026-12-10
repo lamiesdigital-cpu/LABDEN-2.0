@@ -1,6 +1,6 @@
 # ADR-0002 (ADR-T1): Cómo separa la base a los laboratorios
 
-- **Estado:** propuesto
+- **Estado:** propuesto — **pendiente de segunda opinión** (David hará una auditoría externa antes de aceptarlo)
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple con la opción recomendada:** GEN-100, GEN-101, GEN-104 (y GEN-003, GEN-004). **Solo mitiga** GEN-102 y
@@ -85,7 +85,8 @@ Es el punto más delicado: una política «ve todo» para ella equivale a `BYPAS
   en solo lectura.
 
 ## Decisión
-Pendiente de David.
+David (2026-12-10) **elige la opción 1 con la variante reforzada**. No se acepta hasta la auditoría externa que hará
+David; mientras tanto, el estado sigue «propuesto».
 
 ## Consecuencias
 - Toda migración con datos de un laboratorio lleva la evidencia de `docs/plantillas/EVIDENCIA-BD.sql` en su PR.

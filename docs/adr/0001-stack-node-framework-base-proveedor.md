@@ -1,6 +1,6 @@
 # ADR-0001: Stack — versión de Node, framework, base de datos y proveedor
 
-- **Estado:** propuesto
+- **Estado:** aceptado (David, 2026-12-10), con lo pendiente al final
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple:** `AGENTS.md` §0 («Stack: framework, base de datos y proveedor: pendiente»); SPEC GEN-001, GEN-100 a GEN-104,
@@ -96,17 +96,64 @@ alternativa que se le propondría. La ley mexicana de datos personales vigente (
 2025-03-20) **no** exige, en lo que se revisó, que los datos estén en México; la preferencia es de latencia y de
 prudencia mientras el asesor legal está pendiente (GEN-131).
 
+### E. Herramientas de calidad (David, 2026-12-10)
+TypeScript estricto (`strict: true` en `tsconfig`), **ESLint** con las reglas de TypeScript (`typescript-eslint`),
+**Prettier** para el formato y **Vitest** para las pruebas. Versiones exactas al crear `package.json`, leyendo su
+documentación (`AGENTS.md` §2.11). Comandos que irán en `kit.config.json` (cada uno es un script de `package.json`
+en la raíz del monorepo):
+
+| Llave de `kit.config.json` | Comando | Qué corre |
+|---|---|---|
+| `lint` | `npm run lint` | `eslint .` y `prettier --check .` |
+| `tipos` | `npm run tipos` | `tsc --noEmit` en cada aplicación y paquete |
+| `build` | `npm run build` | la compilación de la API y de las pantallas |
+| `pruebas` | `npm run pruebas` | `vitest run` (sin base ni navegador) |
+| `verificar` | `npm run verificar` | los cuatro anteriores, en ese orden |
+
+`node` pasa de `"22"` a `"24"` en el mismo PR.
+
+### F. Base en la región de México (documentación oficial de Google Cloud, consultada 2026-12-10)
+- Cloud SQL para PostgreSQL y Cloud Run **existen** en `northamerica-south1` (Querétaro). Cloud SQL ofrece ahí
+  PostgreSQL 18 como versión por defecto.
+- **Ediciones en Querétaro:** la edición **Enterprise** está disponible (máquinas de núcleo compartido, dedicado y
+  N4). **Enterprise Plus** también, pero **solo con máquinas C4A**.
+- **Qué implica para GEN-170** (perder como máximo 15 minutos y volver en 4 horas): las dos ediciones tienen
+  recuperación a un punto en el tiempo, así que **Enterprise basta**. Diferencias: Enterprise guarda el registro de
+  cambios hasta 7 días (Plus, hasta 35), su disponibilidad comprometida es 99.95 % sin contar mantenimiento (Plus,
+  99.99 % contándolo) y el mantenimiento la detiene menos de 60 segundos (Plus, menos de 1). **Ojo:** Google crea las
+  instancias nuevas de PostgreSQL 16 o posterior como Enterprise Plus si no se dice otra cosa; hay que pedir
+  Enterprise de forma explícita. **Por confirmar:** que Enterprise admita PostgreSQL 18 (la página de ediciones solo
+  lo dice de Plus).
+- Una recuperación crea siempre una instancia nueva; no sobrescribe la existente.
+
+### G. Costo mensual estimado (orden de magnitud, en USD, sin impuestos)
+**Los precios de Querétaro no se pudieron leer** (las tablas de precios de Google se cargan con un programa que la
+herramienta de consulta no ejecuta). Las cifras salen de las tarifas publicadas para Phoenix (`us-west8`) y México
+suele costar algo más. **Antes de crear cualquier recurso se confirman con la calculadora oficial** y con el OK de
+David (`AGENTS.md` §7).
+
+| Concepto | Staging | Producción con pocos laboratorios |
+|---|---|---|
+| Base (Cloud SQL Enterprise) | instancia pequeña de núcleo compartido sin alta disponibilidad, 20 GB: **~30** | 2 vCPU y 8 GB con alta disponibilidad, 50 GB: **~220** |
+| Aplicaciones (Cloud Run, API y pantallas) | se apagan sin uso: **0–10** (por confirmar) | **20–60** (por confirmar) |
+| Respaldos en otro proyecto (ADR-0006) | no aplica o mínimo | **~5** (unos 50 GB a ~0.10 por GB al mes) |
+| **Total aproximado** | **~30–40** | **~250–300** |
+
 ## Decisión
-Pendiente de David. Propuesta: **Node 24 (pasar a 26 en 2027), Hono + Next.js en monorepo npm, PostgreSQL 18,
-Google Cloud región México.**
+David (2026-12-10) acepta: **Node 24** (pasar a 26 en 2027 con el criterio de arriba), **Hono + Next.js en monorepo
+npm**, **PostgreSQL 18**, **Google Cloud región México** con Cloud SQL **edición Enterprise**, y las herramientas de
+calidad de la sección E.
 
 ## Consecuencias
 - Hay que actualizar `kit.config.json`, el CI y `AGENTS.md` §0 en el PR que traiga `package.json`.
 - Un proveedor pagado requiere la autorización explícita de David (`AGENTS.md` §7) antes de crear cualquier recurso.
 - Para cambiar de opinión: este ADR se sustituye por otro; mientras no haya datos reales el costo de cambio es bajo.
 
-## Pendiente para aceptar
-- Precios reales en la región elegida (calculadora oficial) y confirmación de que el proveedor soporta Node 24.
+## Pendiente (no bloquea la decisión; se cierra antes de crear recursos)
+- Precios reales de Querétaro con la calculadora oficial.
+- Que Cloud SQL Enterprise admita PostgreSQL 18, y que Cloud Run soporte Node 24.
+- **Validar Querétaro con `gcloud` en modo consulta:** no se pudo, porque `gcloud` no está instalado en la máquina
+  (no se instaló nada). Lo confirmado arriba sale de la documentación oficial.
 
 ## Fuentes (consultadas 2026-12-10)
 - https://nodejs.org/en/about/previous-releases y https://raw.githubusercontent.com/nodejs/Release/main/schedule.json
@@ -116,3 +163,6 @@ Google Cloud región México.**
 - https://supabase.com/pricing, https://neon.com/pricing
 - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.RegionsAndAvailabilityZones.html (`mx-central-1`)
 - https://www.diputados.gob.mx/LeyesBiblio/ref/lfpdppp.htm (LFPDPPP vigente)
+- https://docs.cloud.google.com/sql/docs/postgres/locations; https://docs.cloud.google.com/sql/docs/postgres/region-availability-overview
+- https://docs.cloud.google.com/sql/docs/editions-intro; https://docs.cloud.google.com/sql/docs/postgres/db-versions
+- https://cloud.google.com/sql/docs/postgres/pricing; https://docs.cloud.google.com/run/docs/locations
