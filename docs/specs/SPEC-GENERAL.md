@@ -137,7 +137,7 @@ un solo sistema en línea que da servicio a muchos laboratorios a la vez, y cada
 | GEN-030 | Cada persona entra con **su propia cuenta**, nunca compartida. Si las cuentas son propias del sistema o de un proveedor externo de identidad es decisión técnica: va al ADR-T2. | WL MIN-AUT-001; LID MIN-AUT-001 | Por validar |
 | GEN-031 | Entran por una **invitación de un solo uso que vence**: el personal del laboratorio, los dentistas, los usuarios de clínica (después de que el laboratorio apruebe la solicitud, GEN-029), el dueño de un laboratorio nuevo (GEN-008) y los dueños de los laboratorios migrados de WL, que la usan para activar su cuenta (sección 6). La invitación vence a las **72 horas**. LID usa el mismo plazo, pero aquí no se hereda de él: lo decidió David. | LID MIN-AUT-014, MIN-AUT-015; David 2026-12-10 | Decidido por David; por validar en el borrador |
 | GEN-032 | Un intento fallido de inicio de sesión **no revela si la cuenta existe**. Recuperar la contraseña responde siempre el mismo mensaje. | WL MIN-AUT-003, MIN-AUT-013; corrige WL R10 | Por validar |
-| GEN-033 | El sistema **frena los intentos repetidos** de forma que un tercero **no pueda dejar fuera** al dueño de la cuenta: después de **5 intentos fallidos seguidos** en una cuenta, cada nuevo intento espera más que el anterior, **sin bloqueo total**. El dueño siempre puede recuperar su cuenta por enlace (GEN-036). Por origen hay además un tope, cuyo valor está **pendiente, decide David**. | David 2026-12-10; corrige WL R4 | Decidido por David (salvo el tope por origen, pendiente); por validar en el borrador |
+| GEN-033 | El sistema **frena los intentos repetidos** de forma que un tercero **no pueda dejar fuera** al dueño de la cuenta: después de **5 intentos fallidos seguidos** en una cuenta, cada nuevo intento espera más que el anterior, **sin bloqueo total**. El dueño siempre puede recuperar su cuenta por enlace (GEN-036). Por origen hay además un tope: como máximo **60 intentos cada 15 minutos** desde un mismo origen. | David 2026-12-10; corrige WL R4 | Decidido por David; por validar en el borrador |
 | GEN-034 | Hay una **sola regla de contraseña** para todos y para el alta, el cambio y la recuperación: **mínimo 15 caracteres**; se aceptan frases y largos de **al menos 64 caracteres**; **no** se exigen mayúsculas, números ni símbolos; se **rechazan** las contraseñas comunes o que ya aparecen en filtraciones conocidas; **no** se obliga a cambiarla cada cierto tiempo. Sigue NIST SP 800-63B rev. 4, que exige mínimo 15 caracteres cuando la contraseña es el único factor (8 solo si va con segundo factor); aquí se usa 15 para todos. WL acepta desde 6 caracteres. | David 2026-12-10 (P-SPEC-05); NIST SP 800-63B rev. 4; corrige WL R5 | Decidido por David; por validar en el borrador |
 | GEN-035 | Las contraseñas se guardan solo con un método fuerte y nunca se pueden leer. Desde la migración, **ninguna contraseña de WL queda guardada solo con el método débil** (SHA-256), y no se le pide nada al usuario para lograrlo. Cómo se logra lo fija el ADR-T4, que parte de lo que decidió David (envolverlas con el método fuerte). | David 2026-12-10 (P-SPEC-06); corrige WL R3 | Decidido por David; por validar en el borrador |
 | GEN-036 | Recuperar la contraseña usa un **enlace de un solo uso que vence pronto** y solo funciona para cuentas activas. Vence a los **15 minutos** (WL usa 10). | WL MIN-AUT-013, MIN-AUT-014; corrige WL D11; David 2026-12-10 | Decidido por David; por validar en el borrador |
@@ -169,7 +169,7 @@ un solo sistema en línea que da servicio a muchos laboratorios a la vez, y cada
 
 | ID | Requisito | Fuente | Estado |
 |---|---|---|---|
-| GEN-110 | **Modo acompañamiento:** el operador solo entra a ver datos de un laboratorio en este modo, que es de **solo lectura**, dura un **tiempo limitado**, exige la confirmación de GEN-039 y deja en la bitácora el inicio, el fin y **cada consulta**. Si la bitácora no se puede guardar, no se da el acceso. La duración: **pendiente, decide David** (WL usa 15 minutos). La única escritura del operador sobre un laboratorio es el rescate de GEN-051, que no pasa por este modo. | WL MIN-TEN-014; David 2026-12-10; corrige WL R7 y R12 | Por validar / duración pendiente |
+| GEN-110 | **Modo acompañamiento:** el operador solo entra a ver datos de un laboratorio en este modo, que es de **solo lectura**, dura un **tiempo limitado**, exige la confirmación de GEN-039 y deja en la bitácora el inicio, el fin y **cada consulta**. Si la bitácora no se puede guardar, no se da el acceso. Dura **15 minutos** y se puede **renovar**; cada renovación exige otra vez la confirmación de GEN-039 y queda en la bitácora. La única escritura del operador sobre un laboratorio es el rescate de GEN-051, que no pasa por este modo. | WL MIN-TEN-014; David 2026-12-10; corrige WL R7 y R12 | Decidido por David; por validar en el borrador |
 | GEN-111 | El laboratorio **siempre se entera** de que el operador entró en modo acompañamiento: queda un aviso en **su bitácora** y le llega a quien administra sus accesos (GEN-020). | David 2026-12-10 (P-SPEC-08); WL tabla de discrepancias, fila 7 | Decidido por David; por validar en el borrador |
 
 ### 4.3 Bitácora
@@ -293,8 +293,6 @@ una fila ahí cuando David dice que una pregunta va al cliente.
 
 | ID | Tema | Requisitos que bloquea |
 |---|---|---|
-| Decide David | Tope de intentos de inicio de sesión por origen | GEN-033 |
-| Decide David | Duración del modo acompañamiento (WL usa 15 minutos) | GEN-110 |
 | ADR-T6 | Qué permite la política de contenido del navegador | GEN-133 |
 | Decide David | Si se consulta a un asesor legal sobre los datos de pacientes | GEN-131 |
 | Decide David | Facturación electrónica (CFDI) | Sección 5 (FAC) |
@@ -304,7 +302,8 @@ una fila ahí cuando David dice que una pregunta va al cliente.
 Resueltas el 2026-12-10: P-SPEC-01 (GEN-006), P-SPEC-02 (GEN-007 y GEN-024 a GEN-029), P-SPEC-03 (GEN-008),
 P-SPEC-04 (GEN-013), P-SPEC-05 (GEN-034), P-SPEC-06 (GEN-035), P-SPEC-07 (GEN-037, GEN-038), P-SPEC-08 (GEN-111),
 P-SPEC-09 (GEN-204), P-SPEC-10 (GEN-050), P-SPEC-11 (SUS en 1b), P-SPEC-12 (EXO en la ola 2), P-SPEC-13 (SOP en la
-ola 2) y la frecuencia de las pruebas de respaldo (GEN-173, GEN-175). También: plazos (GEN-031, GEN-033, GEN-036, GEN-105), qué ve el operador
+ola 2), la frecuencia de las pruebas de respaldo (GEN-173, GEN-175), el tope por origen (GEN-033) y la duración del modo
+acompañamiento (GEN-110). También: plazos (GEN-031, GEN-033, GEN-036, GEN-105), qué ve el operador
 (GEN-011), el permiso protegido (GEN-020, GEN-051), el respaldo (GEN-170 a GEN-174) y las olas (sección 5).
 
 Fuera de esta SPEC: `AGENTS.md` §0 («Clientes y aislamiento») ya dice el modelo multi-cliente (GEN-001), desde el
