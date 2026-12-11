@@ -27,8 +27,8 @@ envueltas sin pedirle nada al usuario (GEN-035).
      laboratorio (GEN-006, GEN-102); la detección de reutilización de credencial de sesión (GEN-042); los plazos de la
      SPEC (invitación de 72 h, GEN-031; enlace de recuperación de 15 min, GEN-036), que difieren de sus valores por
      defecto; el freno de GEN-033; las contraseñas envueltas de WL (GEN-035). Su caché de sesión en cookie, si existe,
-     queda **desactivado** porque rompería la revocación inmediata (GEN-014); se prueba. Las tablas de su complemento
-     de organizaciones usan `laboratorio_id` y seguridad por filas (ADR-T1).
+     queda **desactivado** porque rompería la revocación inmediata (GEN-014); se prueba. Su complemento de
+     organizaciones **no se usa** (ver «Ajuste por ADR-0002»).
    - Costo: sin licencia; solo nuestro trabajo.
 2. **Proveedor autohospedado: Keycloak 26.x** (lo que usa LID).
    - Fundamento: muy completo (organizaciones, TOTP, passkeys), probado en LID.
@@ -64,9 +64,24 @@ David (2026-12-10) acepta la **opción 1: Better Auth en nuestra base**. **Condi
 y revisión de seguridad de su configuración (`revisor-seguridad`) en el PR que la introduzca, con las pruebas de
 «Consecuencias». Los dos puntos abiertos del freno de GEN-033 quedaron decididos en la SPEC (2026-12-10).
 
+### Ajuste por ADR-0002 (David, 2026-12-10)
+- Better Auth se conecta a la base **solo** con la cuenta `labden_auth`, en una conexión aparte de la del resto de la
+  aplicación. Esa cuenta lee y escribe cuentas, credenciales, sesiones, contadores del freno y las tablas del segundo
+  factor; no ve datos de laboratorio ni la relación persona–laboratorio.
+- **No se usa su complemento de organizaciones.** Miembros e invitaciones van por nuestras tablas y funciones
+  (`persona_laboratorio`, `aceptar_invitacion`), probadas en `pruebas/poc/adr-0002/`. Así el módulo de inicio de
+  sesión no puede meter a nadie en un laboratorio.
+- La sesión guarda solo el hash del token (ADR-0005), y el token tiene al menos 128 bits al azar. Si Better Auth
+  guarda el token tal cual en su propia tabla, esa tabla queda solo para `labden_auth`, y la tabla `sesiones` de
+  ADR-0002, con el hash, la escribe el mismo módulo. Se confirma en su documentación y en el PR que la introduzca.
+- Crear o abrir una sesión, renovar su identificador y cambiar de laboratorio los hace solo este módulo, y siempre como
+  **una sesión nueva** (otro token, GEN-006); la base rechaza cualquier otro cambio (ADR-0002).
+- **Cuidado de `labden_auth`:** es la cuenta más sensible del sistema. Sus credenciales viven solo en el módulo de
+  inicio de sesión, nunca en el resto de la aplicación ni en tareas programadas.
+
 ## Consecuencias
 - Las tablas de cuentas son globales (una persona, varios laboratorios); la relación persona–laboratorio y los permisos
-  llevan `laboratorio_id` con seguridad por filas (ADR-T1).
+  llevan `laboratorio_id` con seguridad por filas (ADR-T1), y no las toca Better Auth.
 - Pruebas obligatorias: no revelar cuentas (forma y tiempo), freno por cuenta y por origen, cabecera falsificada que no
   cambia el origen, sesión que no cambia de laboratorio, y **al invitar, la misma respuesta exista o no la cuenta y sea
   o no ya miembro de otro laboratorio** (GEN-006).

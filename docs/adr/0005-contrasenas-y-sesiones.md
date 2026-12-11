@@ -77,6 +77,18 @@ hash simultáneos y los demás esperan su turno.
 
 **Recomendación: opción B1.**
 
+### Ajuste de B1 por ADR-0002 (David, 2026-12-10)
+- La sesión en Postgres guarda el **hash** (`sha256`) del identificador, nunca el identificador; además de persona,
+  laboratorio y momento de la autenticación original, lleva el **modo** (normal o acompañamiento) y sus vencimientos.
+- Solo el módulo de inicio de sesión (`labden_auth`, ADR-0003) crea, renueva o borra sesiones; la aplicación no puede
+  leerlas ni escribirlas.
+- **Renovar el identificador o cambiar de laboratorio abre una sesión nueva** (otra fila, otro hash) que conserva el
+  momento de la autenticación original; la base no deja cambiar la persona, el modo ni el laboratorio de una sesión.
+- El identificador retirado queda marcado como retirado (para detectar su reutilización, GEN-042) y **la base lo deja
+  de aceptar** en cuanto pasa la ventana de gracia; una sesión retirada nunca da acceso más allá de esa ventana.
+- La aplicación entrega el identificador a la base en cada transacción, como parámetro, para que la base derive el
+  laboratorio (ADR-0002).
+
 ## Decisión
 David (2026-12-10) acepta **Argon2id (A1)** y el comportamiento ante falla del servicio de contraseñas filtradas
 (lista local de comunes, aceptar y volver a revisar en el siguiente inicio de sesión), y lo marca «aceptado».
