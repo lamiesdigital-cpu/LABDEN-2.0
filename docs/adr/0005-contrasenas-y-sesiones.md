@@ -110,3 +110,11 @@ David (2026-12-10) acepta **Argon2id (A1)** y el comportamiento ante falla del s
 - https://pages.nist.gov/800-63-4/sp800-63b.html (§3.1.1.2)
 - https://haveibeenpwned.com/API/v3#PwnedPasswords
 - Informe `docs/specs/minado/transversal-web-labden-2026-12-10.md` (R3, MIN-AUT-005, MIN-AUT-015)
+
+## Nota posterior (2026-12-11): ADR-0008
+ADR-0008 (aceptado por David el 2026-12-11) precisa este ADR; lo decidido arriba no se reescribe.
+- El token de sesión tiene **256 bits** (este ADR no fijaba un número; el piso de 128 bits venía de ADR-0002 y
+  ADR-0003).
+- Cerrar sesión borra la fila.
+- Si Have I Been Pwned no responde, la contraseña se vuelve a revisar en el siguiente cambio, no en el siguiente inicio
+  de sesión (ADR-0008, sección 9, 6.2.12; desviación aceptada por David en D-0008-10).

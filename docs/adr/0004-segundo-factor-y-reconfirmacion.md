@@ -52,3 +52,11 @@ reinicia el segundo factor) debe llegar también a la SPEC (GEN-038 o una fila n
 - https://csrc.nist.gov/pubs/sp/800/63/b/4/final; https://pages.nist.gov/800-63-4/sp800-63b.html (§2.2.2, §3.1.3,
   §3.1.5, §3.2.5)
 - https://www.better-auth.com/docs/plugins/2fa; https://www.better-auth.com/docs/plugins/passkey
+
+## Nota posterior (2026-12-11): ADR-0008
+- ADR-0008 (aceptado por David el 2026-12-11) construye el segundo factor sin Better Auth: TOTP con `otpauth`, llaves
+  de acceso con `@simplewebauthn/server` y códigos de respaldo propios (ADR-0008, secciones 1, 2 y 10). Las fuentes de
+  Better Auth de abajo dejan de aplicar.
+- La reconfirmación ya decía «no nativa»: se escribe y se prueba aparte (ADR-0008, sección 7).
+- Lo decidido aquí sigue: quién está obligado sale de GEN-038 (D-0008-5) y el camino de recuperación es el de arriba,
+  con el detalle del reinicio en ADR-0008, 2.8.

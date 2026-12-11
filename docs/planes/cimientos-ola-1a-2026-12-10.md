@@ -181,6 +181,8 @@ Modelo sugerido (`AGENTS.md` §2.10):
 - **Riesgo:** alto: su salida fija el esquema de sesiones y credenciales (`AGENTS.md` §1). Sin migraciones.
 
 ### P3 — Base, permisos e instalación
+- **Nota (2026-12-11, ADR-0008):** el esquema ya no sale de P2 sino de ADR-0008, sección 11 (tablas, índices y
+  `sesion_vigente()`), más las funciones nuevas de `labden_funciones` de su sección 12. Manda sobre lo que diga abajo.
 - **Qué:** migraciones numeradas (D2), con el esquema que salió de P2:
   - **Cuentas de base:**
     - `labden_dueno`, `labden_funciones`, `labden_app`, `labden_auth` y `labden_respaldo` (`labden_plataforma`
@@ -258,6 +260,10 @@ Modelo sugerido (`AGENTS.md` §2.10):
 - **Riesgo:** alto (conexión, aislamiento y permisos).
 
 ### P5 — Servicio de inicio de sesión
+- **Nota (2026-12-11, ADR-0008):** P5 se rehace sobre ADR-0008, sin Better Auth: primitivas de su sección 1, sesiones
+  de 2.1 a 2.4, freno y origen de la sección 3, enlaces de la sección 4 y topología de la sección 5 (el tráfico de
+  `/auth/*` no pasa por Next.js). La tabla ASVS de su sección 9 es la lista de pruebas. «La única ruta entre servicios»
+  se corrige con su sección 6. Manda sobre lo que diga abajo.
 - **Qué**, en `apps/auth`, conectado solo como `labden_auth`, con el esquema de P2 y P3:
   - **Contraseñas:**
     - Argon2id (ADR-0005), con el hash envuelto de WL listo para la migración futura;
@@ -304,6 +310,8 @@ Modelo sugerido (`AGENTS.md` §2.10):
   configuración de Better Auth que pide ADR-0003.
 
 ### P6 — Segundo factor, reconfirmación y operaciones con comprobante
+- **Nota (2026-12-11, ADR-0008):** P6 se rehace sobre ADR-0008 (2.5 a 2.8, secciones 7 y 9) y construye el reinicio
+  del factor (2.8). El plan de P6 fija en qué paso va el levantamiento de ACC-034. Manda sobre lo que diga abajo.
 - **Qué:**
   - **Segundo factor** de ADR-0004, sin SMS, con códigos de respaldo de un solo uso. Quién está obligado sale de
     GEN-038; `labden_auth` no ve los permisos, así que lo pregunta a una función de lista cerrada que solo responde si
@@ -484,7 +492,8 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
   del kit.
 - **Además:**
   - `.nvmrc` con 24, para local;
-  - `"engines": { "node": ">=24 <25" }` en `package.json`;
+  - `"engines": { "node": ">=24 <25" }` en `package.json` (ADR-0008 pide subirlo a `>=24.7 <25` por `crypto.argon2`,
+    en un PR aparte de riesgo alto);
   - `engine-strict=true` en `.npmrc`, para que instalar con otra versión falle en vez de dar un verde engañoso.
 - El gancho del kit, que hoy avisa «el proyecto pide Node 22», queda alineado.
 - Pasar a Node 26 en 2027 es un PR propio, con el criterio de ADR-0001.
@@ -492,6 +501,9 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
 ## 8. Dependencias que pide D1 (versiones exactas al instalar)
 - **Aplicación:** `hono`, `@hono/node-server`, `next`, `react`, `react-dom`, `zod`, `@tanstack/react-query`,
   `tailwindcss` y `@tailwindcss/postcss`, `pg` (D3), y en P5 `better-auth` y la biblioteca de Argon2id que salga de P2.
+- **Nota (2026-12-11, ADR-0008):** sale `better-auth` y no hace falta biblioteca de Argon2id (`crypto.argon2` de Node).
+  Entran `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0 (OK de David, D-0008-7). `bcryptjs` 3.0.3 espera su OK
+  (ola 1b).
 - **Desarrollo:** `typescript`, `eslint`, `typescript-eslint`, `prettier`, `vitest`, `@types/node`, `@types/react`,
   `@types/react-dom` y `@types/pg`.
 - **Más adelante, con su propio OK:** Playwright (P10), el proveedor de correo (D7) y lo que pida el despliegue.
@@ -552,3 +564,5 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
 - 2026-12-10: `auditor-de-plan`, ronda 3, y `auditor-fable`, ronda 1: **APROBADO CON CONDICIONES**. Las condiciones van
   en la sección 5b (A1 a A12). D9 suma el reinicio del segundo factor ajeno y el caso residual que señaló Fable.
 - 2026-12-10: David aprueba el plan y responde D1 a D9 (sección 3a).
+- 2026-12-11: David acepta ADR-0008 (autenticación propia, sin Better Auth). Notas con fecha en P3, P5, P6 y las
+  secciones 7.2 y 8; mandan sobre el texto de cada paso.

@@ -264,3 +264,23 @@ conexión de `labden_auth`, y la separación de cuentas solo protegería contra 
 - Informes `docs/specs/minado/transversal-lid-2026-12-10.md` (MIN-TEN-004 a MIN-TEN-009, R2) y
   `docs/specs/minado/transversal-web-labden-2026-12-10.md` (R1, R8)
 - Dictámenes de `auditor-fable`, rondas 1 y 2, en el PR #6
+
+## Nota posterior (2026-12-11): ADR-0008
+ADR-0008 (aceptado por David el 2026-12-11) ajusta este ADR; lo decidido arriba no se reescribe.
+- Donde dice «Better Auth», se lee «servicio de inicio de sesión» (`apps/auth`, conectado como `labden_auth`).
+- `sesiones` suma `estado_factor`, `factor_pasado_en`, `renovada_de`, `cadena_id`, `intentos_factor` y el agente de
+  usuario resumido. Su disparador valida el estado al insertar (ADR-0008, 2.1).
+- `cuentas` suma `factor_reiniciado_en`, `protegido_suspendido_en` y `ultimo_factor_pasado_en`.
+- **Un solo resolutor**, `sesion_vigente()` (ADR-0008, 2.2), detrás de `sesion_actual()`, `laboratorio_actual()`,
+  `mis_laboratorios()` y `tocar_sesion()`. Aparte, `sesion_pendiente()`, solo para la lista cerrada de una sesión
+  `pendiente`.
+- `labden_auth` «no ve datos de laboratorio» salvo por estas funciones nuevas de `labden_funciones`, cada una de riesgo
+  alto y en la evidencia de base:
+  1. listar el id y el nombre de los laboratorios con relación activa de la persona de una sesión `pendiente`;
+  2. registrar y cancelar la solicitud de reinicio del factor en el laboratorio elegido;
+  3. aplicar el reinicio al consumir su comprobante (borrar factores, poner las marcas y escribir las bitácoras);
+  4. consumir una invitación;
+  5. comprobar los permisos de GEN-038 y el permiso protegido contra el estado efectivo y la marca de suspensión.
+- El correo se guarda normalizado (ADR-0008, sección 1).
+- En «Pendiente», la línea «Confirmar con Better Auth: … token de sesión guardado como hash y de al menos 128 bits» se
+  resuelve así: token de 256 bits guardado como hash (ADR-0008).

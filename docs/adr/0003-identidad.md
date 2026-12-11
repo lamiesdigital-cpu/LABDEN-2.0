@@ -1,6 +1,7 @@
 # ADR-0003 (ADR-T2): Identidad — cuentas propias o proveedor externo
 
-- **Estado:** aceptado (David, 2026-12-10), con condición
+- **Estado:** aceptado (David, 2026-12-10), con condición. **Opción 1 sustituida por ADR-0008** (David, 2026-12-11):
+  ver la nota al pie.
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Cumple:** GEN-030 a GEN-045, en especial GEN-006 (una cuenta, varios laboratorios), GEN-031 (invitaciones de 72 h),
@@ -98,3 +99,13 @@ y revisión de seguridad de su configuración (`revisor-seguridad`) en el PR que
 - https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For
 - https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
 - https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html
+
+## Nota posterior (2026-12-11): ADR-0008
+- ADR-0008 («Autenticación y sesiones propias, sin Better Auth», aceptado por David el 2026-12-11) sustituye la opción 1
+  («Better Auth en nuestra base») y su «Ajuste por ADR-0002» en lo que dicen de Better Auth.
+- También sustituye la frase que tomaba a Next.js como salto de confianza para leer el origen: en producción, el
+  tráfico de `/auth/*` va del balanceador al servicio de inicio de sesión sin pasar por Next.js (ADR-0008, secciones 3.1
+  y 5).
+- Sigue vigente lo demás: servicio aparte conectado como `labden_auth`, sin complemento de organizaciones, el freno de
+  GEN-033 y las pruebas obligatorias de este ADR.
+- Las fuentes de Better Auth de abajo quedan como antecedente.
