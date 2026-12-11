@@ -27,7 +27,8 @@ comportamiento cambia aunque sea poco, no es `reestructurar`. Cambiar las prueba
 
 ## Paso 0 — Tamaño
 
-La ceremonia crece con el alcance del daño. Se califica con las tres señales y se toma el nivel **más alto** que
+La ceremonia crece con el alcance del daño. (Este «nivel» mide el tamaño del trabajo; no es el nivel de riesgo de
+`AGENTS.md` §1, que decide push, PR y fusión.) Se califica con las tres señales y se toma el nivel **más alto** que
 alcance cualquiera. Se dice en una línea para que David pueda corregirlo.
 
 | Nivel | Archivos | Dependencia o contrato nuevo | Dudas de diseño | Fases |

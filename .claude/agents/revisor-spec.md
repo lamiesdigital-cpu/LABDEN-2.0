@@ -41,7 +41,7 @@ formato y la gravedad de los hallazgos, las rondas, y los errores que ya se repi
 - Archivos de otros módulos modificados sin que la tarea lo pida.
 - Contradicción con un ADR aceptado.
 - **Nivel de riesgo** (`AGENTS.md` §1, «Niveles de riesgo»): compara la lista de archivos con las listas de alto y
-  bajo. Si el nivel declarado es menor que el que dan los archivos, es un hallazgo **importante**. Si el cambio es un
+  bajo; lo que no está en ninguna de las dos es medio. Si el nivel declarado es menor que el que dan los archivos, es un hallazgo **importante**. Si el cambio es un
   ADR o plan de aislamiento, autenticación, permisos, dinero o datos de pacientes, comprueba que el PR cita las dos
   auditorías (`auditor-de-plan` y `auditor-fable`, con su línea «Modelo: …»).
 
