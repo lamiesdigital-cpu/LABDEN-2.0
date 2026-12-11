@@ -20,6 +20,11 @@ while read -r _ref_local sha_local _ref_remota _sha_remoto; do
   hay_codigo=1
 done
 [ "$hay_codigo" = 1 ] || exit 0
+# D5 (David, 2026-12-10): la verificación corre con el Node de .nvmrc; otro Node puede dar un verde que no vale.
+if [ -f scripts/kit/version-node.mjs ] && ! node scripts/kit/version-node.mjs >&2; then
+  echo "[pre-push] Versión de Node distinta de .nvmrc: no se sube." >&2
+  exit 1
+fi
 echo "[pre-push] Verificando: $comando" >&2
 if ! (cd "$directorio" && sh -c "$comando") </dev/null >&2; then
   echo "[pre-push] La verificación falló: no se sube. Corrija y vuelva a intentar." >&2
