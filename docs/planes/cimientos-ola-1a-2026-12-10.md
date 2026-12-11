@@ -54,23 +54,27 @@ Todo se prueba **en local**, con bases desechables y sin datos reales.
 | D5 | **Node en el CI y en local** | (1) Node 24 en todas partes; (2) dejar el 22 que trae el kit | **(1)**: lo eligió ADR-0001, y Hono 5 pide al menos 22.12. Ver 7.2 |
 | D6 | **SPEC de ACC, LAB y AUD** | Las escribe esta sesión (con `minero-spec` sobre los informes de minado) y David las aprueba, una por PR | Sí. Sin ellas, P7 a P9 no arrancan |
 | D7 | **Envío de correos** (invitaciones y recuperación) | (1) en los cimientos, solo un puerto de envío con una implementación local falsa, y el proveedor real lo decide David en el plan de despliegue (es servicio pagado); (2) elegir el proveedor ahora | **(1)**: en local basta con la falsa, que guarda el mensaje en la base de pruebas y nunca lo registra |
-| D8 | **Cuentas de base y sus contraseñas** | Un script de instalación crea las cuentas de base con contraseñas que entran por variables de entorno: en local, generadas al vuelo; en staging y producción, de Secret Manager (plan de despliegue) | Sí. Ninguna contraseña va en el repositorio |
+| D8 | **Cuentas de base y sus contraseñas** | Un script de instalación crea las cuentas de base con contraseñas que entran por variables de entorno: en local, generadas al vuelo; en staging y producción, de Secret Manager (plan de despliegue) | Sí. Ninguna contraseña va en el repositorio. El primer operador se activa con un enlace de un solo uso, no con una contraseña en una variable |
+| D9 | **Contraseña y segundo factor de otra persona** (hallazgo N1 de `auditor-de-plan`, ronda 2). Una cuenta es global y puede trabajar con varios laboratorios (GEN-006). Si un titular del laboratorio A **fija** la contraseña de una persona que también trabaja con B, puede entrar como ella, elegir B y ver sus datos allá. Eso contradice la idea de ADR-0002 de que solo el navegador de esa persona abre sesiones en B, y GEN-040 y GEN-052 (propuesta) no tratan el caso | (1) El titular **nunca fija ni conoce** la contraseña: solo dispara el enlace de recuperación al correo de la persona (GEN-036). El reinicio del segundo factor de ADR-0004 se queda, porque sin la contraseña no da acceso, con aviso a la persona. (2) Dejar GEN-040 como está y aceptar el riesgo. (3) Permitirlo solo si la cuenta no trabaja con otro laboratorio: no sirve, porque el rechazo revela esa relación (GEN-006) | **(1)**. Cambia GEN-040 y GEN-052, así que entra en la SPEC (P0) con el OK de David. **Mientras no decida, P5 y P8 no construyen ningún cambio de contraseña ajena** |
 
 ## 4. Diagrama de dependencias
 ```
 P0 SPEC de LAB, ACC y AUD (documentos; David aprueba cada una)
 P1 Esqueleto ─► P2 Investigación de Better Auth ─► P3 Base, permisos e instalación ─► P4 Capa de datos de la API
+P0 (ACC, LAB y AUD) ──────────────────────────────► P3 (nombres de permisos, roles de partida y tablas de los módulos)
                                                                                         │
                                                                     P5 Servicio de inicio de sesión ◄┘
                                                                                         │
-                                                             P6 Segundo factor y reconfirmación
+                              P6 Segundo factor, reconfirmación y operaciones con comprobante
                                                                                         │
                                       P0 (LAB) ──────────────────────► P7 LAB (API)
                                       P0 (ACC) ──────────────────────► P8 ACC: personal, invitaciones, roles y permisos
                                       P0 (AUD) ──────────────────────► P9 AUD: consulta de la bitácora
                                 prototipos aprobados + P7, P8 y P9 ──► P10 Pantallas ─► P11 Cierre
 ```
-P0 es solo documentación: no comparte archivos con P1 a P6 y la sesión principal lo escribe entre pasos.
+P0 es solo documentación: no comparte archivos con P1 y P2, y la sesión principal lo escribe entre pasos. **P3 espera a
+P0**: los nombres de los permisos, la plantilla de los 7 roles y las tablas de LAB, ACC y AUD salen de esas SPEC, para
+no inventarlos en una migración inmutable.
 
 ## 5. Pasos
 Cada paso es una rama `<tipo>/<tema>` desde `origin/dev` y un PR.
@@ -100,7 +104,8 @@ Modelo sugerido (`AGENTS.md` §2.10):
   - `packages/config`: variables de entorno validadas, y la aplicación **no arranca** si falta un secreto o es débil
     (GEN-150).
 - **Calidad:** TypeScript estricto, ESLint (`typescript-eslint`), Prettier y Vitest.
-  - Vitest con dos proyectos: `sin-base` (corre en cada PR) y `con-base`, que incluye `*.prueba.ts`.
+  - Vitest con dos proyectos separados **por carpeta**: `pruebas/sin-base/` y el código de `apps` y `packages` (corre
+    en cada PR), y `pruebas/con-base/`, adonde van las copias de las plantillas `*.prueba.ts`.
   - Una prueba omitida en `con-base` **falla la corrida**, para que la plantilla de aislamiento (`skipIf`) no dé un
     falso verde.
 - **Comunes a las tres aplicaciones:**
@@ -117,13 +122,17 @@ Modelo sugerido (`AGENTS.md` §2.10):
   - los comandos (7.1);
   - `rutasDeCodigo` con `apps`, `packages` y `db`;
   - `suitesDelNucleo` con las rutas reales;
-  - `arnesAislado` con un script que levanta su propia base desechable para cada suite.
+  - `arnesAislado` con un script que levanta su propia base desechable para cada suite;
+  - `suitesPorCambio` con las rutas reales, en vez de la de ejemplo.
+
+  Además crea el registro `docs/tareas/CIMIENTOS-ACTIVA.md` (`AGENTS.md` §9).
 - **CI:** en `.github/workflows/ci.yml`, el job `completo` instala dependencias con `npm ci` antes de correr
   `ciCompleto` (hoy no lo hace).
 - **Archivos:**
   - raíz: `package.json`, `package-lock.json`, `tsconfig*.json`, `eslint.config.*`, `.prettierrc*`, `vitest.config.*`,
     `.nvmrc`, `.npmrc`, `.gitignore`, `kit.config.json`, `.github/workflows/ci.yml` y `AGENTS.md` §0;
-  - `apps/*`, `packages/*` y `scripts/arnes-aislado.*`.
+  - `apps/*`, `packages/*` (incluido `packages/correo`, el puerto de envío que usan la API y el servicio de inicio de
+    sesión), `scripts/arnes-aislado.*` y `docs/tareas/CIMIENTOS-ACTIVA.md`.
 - **Prueba primero:**
   - la ruta de salud responde por el manejador central;
   - un error desconocido responde 500 sin detalles y uno de cliente conserva su status;
@@ -139,18 +148,23 @@ Modelo sugerido (`AGENTS.md` §2.10):
 - **Qué**, con la documentación de la versión exacta (`AGENTS.md` §2.11) y un prototipo desechable fuera de `apps/`:
   1. Confirmar que Better Auth **guarda solo el hash del token de sesión**, de al menos 128 bits.
   2. Confirmar que acepta una conexión propia (`labden_auth`) y que funciona sin el complemento de organizaciones.
-  3. **Mapear** su modelo de cuentas, credenciales, sesiones, segundo factor y llaves de acceso contra el de ADR-0002:
+  3. **Mapear** su modelo de cuentas, credenciales, sesiones, segundo factor, llaves de acceso y enlaces de
+     recuperación contra el de ADR-0002 (lista cerrada de tablas globales). Confirmar que los enlaces de recuperación
+     y los códigos de respaldo se guardan solo como hash, y los secretos del segundo factor cifrados, nunca en claro.
+     Si las llaves de acceso vienen en un paquete aparte, se suma a D1 con OK de David.
      - si puede usar la tabla `sesiones` de ADR-0002 (con modo, laboratorio, vencimientos, último uso y retiro) o
        necesita la suya;
      - cómo se mantiene una sola tabla de sesiones que revise la base.
   4. Confirmar que la biblioteca de Argon2id elegida se instala con `npm ci --ignore-scripts` (como en el CI).
   5. Confirmar que el reenvío de Next.js (D4) conserva la dirección real de origen que usa el freno (GEN-033).
+  6. Confirmar en la documentación de Cloud Run que un servicio recibe tráfico externo en **un solo puerto**. Si es
+     así, las rutas internas de P6 se separan por camino (`/interno/*`) y no por puerto (ver P6).
 - **Salida:** `docs/planes/cimientos-investigacion-better-auth.md`, con el esquema definitivo de las tablas de
   sesiones y credenciales y lo que cambia frente a la prueba de concepto. Si cambia algo de ADR-0002, se propone un
   ADR nuevo.
 - **Si Better Auth no puede guardar solo el hash, o no puede trabajar con la tabla de sesiones que revisa la base:
   se detiene y se consulta a David** (ADR-0002 y ADR-0003). P1 sigue valiendo, porque no tiene tablas.
-- **Riesgo:** medio (documento). Sin migraciones.
+- **Riesgo:** alto: su salida fija el esquema de sesiones y credenciales (`AGENTS.md` §1). Sin migraciones.
 
 ### P3 — Base, permisos e instalación
 - **Qué:** migraciones numeradas (D2), con el esquema que salió de P2:
@@ -169,12 +183,17 @@ Modelo sugerido (`AGENTS.md` §2.10):
     tiene un permiso. Va aquí para que **ninguna operación exista antes que los permisos** (GEN-012, GEN-015). Los 7
     roles de partida (GEN-013) los crea `crear_laboratorio` a partir de una plantilla, y la plantilla es dato de
     instalación, no de ejemplo.
-  - **Bitácora de las entradas:** `labden_auth` no puede escribir en la bitácora del laboratorio. Una función de
-    `labden_funciones` registra entradas, salidas y cambios de contraseña (GEN-120), y ningún otro evento.
+  - **Bitácora de cuenta** (GEN-120): entrar, salir, recuperar y cambiar la propia contraseña ocurren **sin
+    laboratorio elegido**, y el operador no tiene laboratorio. Esos eventos van a una tabla global `bitacora_cuentas`
+    (persona, evento, cuándo; sin laboratorio), que nadie edita ni borra y que lee solo el registro técnico del
+    operador (GEN-011). La escribe una función de `labden_funciones` que **no recibe el laboratorio como
+    argumento** y acepta solo esa lista de eventos. Abrir una sesión en un laboratorio sí va a la bitácora de ese
+    laboratorio, que toma el laboratorio de la fila de la sesión. El cambio de contraseña y su registro van en la
+    misma transacción (GEN-122).
   - **Funciones y políticas:** las funciones `SECURITY DEFINER` con su `search_path` fijo, los disparadores de
     `sesiones` y las políticas con `ENABLE` y `FORCE`, como en la prueba de concepto.
 - **Instalación:** el script `instalar` crea las cuentas de base, aplica las migraciones y registra **al primer
-  operador** desde variables de entorno, sin datos de ejemplo. Es el segundo camino desde cero que pide `AGENTS.md` §4.
+  operador** con su correo (variable de entorno) y un enlace de activación de un solo uso, sin datos de ejemplo. Es el segundo camino desde cero que pide `AGENTS.md` §4.
   Las semillas de desarrollo (dos laboratorios de prueba) son otro script, solo para local.
 - **Pruebas** (Vitest, proyecto `con-base`, sobre una base desechable):
   - **Las 86 comprobaciones de la prueba de concepto**, cada una con el ID que cubre:
@@ -183,14 +202,18 @@ Modelo sugerido (`AGENTS.md` §2.10):
       plantilla de políticas que tendrá cada tabla real;
     - las que usan `credenciales` se reescriben con el modelo de P2;
     - se conservan los dos controles del diseño ingenuo.
-  - **Cobertura de RLS sobre las tablas reales** (`pruebas/plantillas/rls-cobertura.prueba.ts`): toda tabla con
-    `laboratorio_id` tiene `ENABLE`, `FORCE` y políticas `USING` y `WITH CHECK`.
+  - **Cobertura de RLS sobre las tablas reales** (`pruebas/plantillas/rls-cobertura.prueba.ts`, adaptada al esquema
+    `labden` y a `laboratorio_id`): toda tabla con `laboratorio_id` tiene `ENABLE`, `FORCE` y políticas `USING` y
+    `WITH CHECK`, **salvo la lista cerrada** de tablas que la aplicación no toca (`sesiones` y `registro_sesiones`,
+    ADR-0002) y de tablas que solo se escriben por función (por ejemplo, `invitaciones` en el `INSERT`). Para cada
+    excepción, una prueba demuestra que `labden_app` no tiene ese permiso.
   - **Los dos caminos desde cero:** base nueva → migraciones → semillas, y base nueva → instalación.
-  - **La bitácora de entradas:** `labden_auth` la llama, y no puede escribir otro evento.
+  - **La bitácora de cuenta:** `labden_auth` la llama y no puede escribir otro evento ni elegir un laboratorio.
 - **Evidencia:** `docs/plantillas/EVIDENCIA-BD.sql` se adapta al esquema `labden`, con lo que pide ADR-0002 (ver si el
   rol tiene superusuario o `BYPASSRLS`, y si cada tabla tiene `FORCE`), y su salida va en el PR.
+- **Depende de:** P0 (las tres SPEC) y P2.
 - **Archivos:** `db/migraciones/`, `db/instalar.*`, `db/semillas/`, `db/ejecutor.*`, `docker-compose.yml`,
-  `pruebas/base/` y `docs/plantillas/EVIDENCIA-BD.sql`.
+  `pruebas/con-base/` y `docs/plantillas/EVIDENCIA-BD.sql`.
 - **Riesgo:** alto (migraciones, RLS, roles). Revisores: `revisor-spec` y `revisor-seguridad`.
 
 ### P4 — Capa de datos de la API
@@ -201,6 +224,10 @@ Modelo sugerido (`AGENTS.md` §2.10):
     `idle_in_transaction_session_timeout`.
   - **Permisos reales:** el registro de permisos de P1 consulta en la base, en cada petición, el permiso de la persona
     (GEN-014, GEN-016). Sin sesión, «inicia sesión»; sin permiso, «prohibido»; ajeno, «no encontrado».
+  - **Reutilización de un identificador retirado (GEN-042):** si la base no acepta el token, la API pregunta a una
+    función de la base si ese token corresponde a una sesión **retirada** (solo responde sí o no). Si es así, avisa al
+    servicio de inicio de sesión por su ruta interna; el propio token es la prueba, y el servicio comprueba el hash y
+    cierra todas las sesiones de esa persona.
   - **Regla de lint:** prohíbe consultar la base fuera de los repositorios (estilo regla 3).
   - **Plantilla de aislamiento:** `pruebas/plantillas/aislamiento-api.prueba.ts` se adapta, y `pruebas:base` levanta
     la API y fija `API_URL`.
@@ -210,7 +237,8 @@ Modelo sugerido (`AGENTS.md` §2.10):
   - sin permiso responde 403;
   - el token no aparece en `pg_stat_activity` desde otra conexión, ni en el registro del servidor con todo encendido,
     **probado con `pg`**, el controlador real (C1, pendiente de ADR-0002);
-  - una transacción larga se corta.
+  - una transacción larga se corta;
+  - un token retirado usado contra la API cierra todas las sesiones de esa persona (GEN-042, de punta a punta, con P5).
 - **Archivos:** `apps/api/src/datos/`, `apps/api/src/sesion/`, `apps/api/src/permisos/`, la regla de lint y
   `pruebas/api/`.
 - **Riesgo:** alto (conexión, aislamiento y permisos).
@@ -239,21 +267,11 @@ Modelo sugerido (`AGENTS.md` §2.10):
   - **Bitácora:** entradas, salidas y cambios de contraseña quedan registrados con la función de P3 (GEN-120).
   - **Envío de correos** (D7): un puerto con una implementación local falsa.
   - Solo regresa a direcciones de la propia aplicación (GEN-044).
-- **Operaciones internas entre servicios** (lo pide ADR-0002 a este plan):
-  - **Rutas internas aparte:** el servicio de inicio de sesión publica sus operaciones internas en un **puerto aparte
-    que el reenvío nunca expone**. El navegador solo llega a las rutas públicas listadas en D4, y una prueba comprueba
-    que una ruta interna pedida por el reenvío responde 404.
-  - **La autorización sale de la base, no de la API.** Para una operación sobre otra persona, como cambiar su
-    contraseña (GEN-040, con reconfirmación de P6), la API pide a la base, con la sesión de quien actúa, un
-    **comprobante de un solo uso**. Lo crea una función de `labden_funciones` solo si esa persona tiene el permiso
-    en su laboratorio y la otra pertenece a él. El servicio de inicio de sesión **exige ese comprobante**, lo
-    consume en la base y solo entonces actúa. Así, quien tomara la API no podría pedirle al servicio una acción que
-    la base no haya autorizado.
-  - **Cerrar las sesiones de una baja** no pasa por el servicio: lo hace una función de la base, con la misma
-    comprobación de permiso. Además, la base ya corta el acceso desde la baja.
-  - **Identidad del que llama:** en local, una clave compartida por variable de entorno, solo de desarrollo; en
-    producción, identidad de servicio de Cloud Run (lo detalla el plan de despliegue). Esta capa es una defensa
-    adicional; la autorización es el comprobante.
+- **Sin operaciones sobre otras personas:** P5 no construye ninguna acción de una persona sobre la cuenta de otra.
+  Esas acciones llegan en P6, con reconfirmación y comprobante. **El cambio de contraseña ajena no se construye
+  mientras David no decida D9.**
+- **Ruta interna para GEN-042:** la única de P5. Recibe el token reutilizado (ver P4) y no da acceso a nada más.
+
 - **Prueba primero:** las obligatorias de ADR-0003 y ADR-0005, más:
   - no revelar cuentas, ni en la forma de la respuesta ni en el tiempo;
   - el freno por cuenta y por origen, y que una cabecera falsificada no cambie el origen;
@@ -263,34 +281,62 @@ Modelo sugerido (`AGENTS.md` §2.10):
   - la reutilización cierra todo, y el cambio y la recuperación de contraseña cierran todo;
   - **una sesión no cambia de laboratorio** y elegir otro abre una sesión nueva;
   - el servicio de la API **no tiene** la clave de `labden_auth` (prueba de configuración);
-  - una operación interna **sin comprobante, con uno ajeno o con uno ya usado** se rechaza;
+  - la ruta interna no se alcanza por el reenvío del navegador (responde 404);
   - una cuenta de proceso automático no puede entrar (GEN-023);
   - la entrada y el cambio de contraseña quedan en la bitácora.
 - **Dependencias** (D1): `better-auth` y la biblioteca de Argon2id, las dos con versión exacta.
-- **Archivos:**
-  - `apps/auth/` y `apps/web/next.config.*` (el reenvío);
-  - `apps/api/src/modulos/acceso/comprobantes*` y `pruebas/auth/`;
-  - la migración de las funciones de comprobante y de cierre por baja (número siguiente libre).
+- **Archivos:** `apps/auth/`, `apps/web/next.config.*` (el reenvío) y `pruebas/con-base/auth/`.
 - **Riesgo:** alto (autenticación). Revisores: `revisor-spec` y `revisor-seguridad`, más la revisión de la
   configuración de Better Auth que pide ADR-0003.
 
-### P6 — Segundo factor y reconfirmación
+### P6 — Segundo factor, reconfirmación y operaciones con comprobante
 - **Qué:**
-  - el segundo factor de ADR-0004, sin SMS, con códigos de respaldo de un solo uso;
-  - quién está obligado a usarlo sale de GEN-038. `labden_auth` no ve los permisos, así que lo pregunta a una función
-    de lista cerrada que solo responde si la persona está obligada (ADR-0002, ronda 3);
-  - la **reconfirmación** (GEN-039): un sello en la base, de vida corta, que el middleware de la API exige en las
-    rutas marcadas como críticas.
-  - Va **antes** de LAB y ACC, para que sus acciones críticas nazcan con la reconfirmación puesta.
-  - La regla de quién reinicia el segundo factor espera a la SPEC de ACC.
+  - **Segundo factor** de ADR-0004, sin SMS, con códigos de respaldo de un solo uso. Quién está obligado sale de
+    GEN-038; `labden_auth` no ve los permisos, así que lo pregunta a una función de lista cerrada que solo responde si
+    la persona está obligada (ADR-0002, ronda 3).
+  - **Reconfirmación impuesta por la base** (GEN-039, ADR-0004):
+    - el **sello** de reconfirmación lo escribe **solo `labden_auth`**, después de verificar a la persona;
+    - `labden_app` no puede escribirlo;
+    - vale para **una sola acción** y vence pronto.
+  - **Comprobante de un solo uso** para toda acción sobre otra persona:
+    - la API lo pide a la base con la sesión de quien actúa;
+    - lo emite una función de `labden_funciones` solo si: la sesión es de **modo normal**, hay un sello de
+      reconfirmación vigente (que **consume**), la persona que actúa tiene el permiso en su laboratorio y la persona
+      destino pertenece a él;
+    - queda **atado** a la operación, la persona destino, el laboratorio y quien actúa, con vencimiento corto;
+    - el servicio de inicio de sesión exige el comprobante, lo consume en la base y solo entonces actúa. Así, quien
+      tomara la API no podría pedirle al servicio una acción que la base no autorizó.
+  - **Operaciones con comprobante en los cimientos:**
+    - **cerrar las sesiones de una persona dada de baja, solo en ese laboratorio** (GEN-014). Lo hace el servicio de
+      inicio de sesión, que es el único que retira sesiones (ADR-0002 y ADR-0005). La base ya corta el acceso desde
+      la baja; esto retira la sesión;
+    - **reiniciar el segundo factor** de alguien de su laboratorio (ADR-0004), con aviso a la persona;
+    - el cambio de contraseña ajena espera a D9. Con la opción 1, el titular solo dispara el enlace de recuperación al
+      correo de la persona, también con comprobante.
+  - **Rutas internas** del servicio de inicio de sesión, bajo `/interno/*`:
+    - el reenvío del navegador nunca las expone, y Cloud Run usa un solo puerto (confirmado en P2);
+    - exigen la identidad del servicio que llama: en local, una clave compartida solo de desarrollo; en producción,
+      un token de identidad de Google verificado por el servicio, con su audiencia (lo detalla el plan de despliegue);
+    - esa identidad es una defensa adicional: la autorización es el comprobante.
+  - Va **antes** de LAB y ACC, para que sus acciones críticas nazcan con la reconfirmación puesta. Ninguna acción
+    crítica existe antes de este paso.
 - **Prueba primero:** las obligatorias de ADR-0004:
   - no se usa un permiso que exige segundo factor sin tenerlo;
   - la reconfirmación se pide en cada acción;
   - los códigos de respaldo son de un solo uso.
 
-  Además, una ruta marcada como crítica sin reconfirmación reciente responde que se debe confirmar la identidad.
-- **Archivos:** `apps/auth/` (segundo factor), `apps/api/src/permisos/reconfirmacion*`, la migración de la función de
-  obligación y del sello, y `pruebas/`.
+  Además:
+  - `labden_app` no puede escribir un sello;
+  - una ruta crítica sin sello vigente se rechaza, y un sello ya usado no sirve para otra acción;
+  - un comprobante **vencido, ya usado, de otra persona, de otra operación, de otro laboratorio o pedido desde una
+    sesión de acompañamiento** se rechaza;
+  - la baja en A cierra las sesiones de la persona en A y **no** las que tiene en B;
+  - una ruta interna sin identidad del que llama, o pedida por el reenvío, se rechaza.
+- **Archivos:**
+  - `apps/auth/` (segundo factor, rutas internas) y `apps/api/src/permisos/reconfirmacion*`;
+  - `apps/api/src/modulos/acceso/comprobantes*`;
+  - la migración del sello, del comprobante y de la función de obligación;
+  - `pruebas/con-base/`.
 - **Riesgo:** alto (autenticación).
 
 ### P7 — LAB (API)
@@ -316,7 +362,8 @@ Modelo sugerido (`AGENTS.md` §2.10):
   - nadie cambia lo suyo (GEN-019);
   - invitar personal y clientes del portal (GEN-031, GEN-050);
   - suspender y dar de baja, con cierre de sesiones (GEN-014);
-  - cambiar la contraseña de otra persona con comprobante y reconfirmación (GEN-040);
+  - lo que decida D9 sobre la contraseña de otra persona; con la opción 1, solo disparar su enlace de recuperación,
+    con comprobante (P6);
   - todo queda en la bitácora; si la bitácora falla, la acción crítica no se hace (GEN-120, GEN-122).
   - Se puede partir en dos PR: roles y permisos, y personal e invitaciones.
 - **Prueba primero:**
@@ -413,7 +460,7 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
 | P3 | ADR-0002 completo, `pruebas/poc/adr-0002/`, la salida de P2, `AGENTS.md` §4, `docs/plantillas/EVIDENCIA-BD.sql` y la skill `migraciones-bd` | intermedio, con revisión fuerte |
 | P4 | ADR-0002 (C1, C6), `pruebas/plantillas/` y `docs/reglas/estilo.md` | intermedio |
 | P5 | ADR-0002 (sección «Decisión» y condición 2), ADR-0003, ADR-0005, la salida de P2 y la SPEC general §3.3 | intermedio, con revisión fuerte |
-| P6 | ADR-0004, GEN-038, GEN-039 y la SPEC de ACC | intermedio |
+| P6 | ADR-0004, GEN-038, GEN-039, GEN-014, la SPEC de ACC, este plan (P6) y la decisión D9 | intermedio, con revisión fuerte |
 | P7 a P9 | Su SPEC de módulo, este plan y `pruebas/plantillas/aislamiento-api.prueba.ts` | intermedio |
 | P10 | Los prototipos aprobados, `docs/proceso-pantallas.md` y la skill `pruebas-navegador` | intermedio |
 
@@ -437,3 +484,19 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
   - condiciones 1 a 11: permisos antes que operaciones, reconfirmación antes de LAB y ACC, instalación y primer
     operador, arranque de cuentas, bitácora de entradas, antifalsificación en P1, pruebas de P7 a P9, ajustes de
     `kit.config.json`, falso verde por omitidas, dependencias completas y evidencia de BD.
+- 2026-12-10: corregido tras `auditor-de-plan`, ronda 2 (RECHAZADO):
+  - N1: la contraseña de otra persona pasa a la decisión D9 de David y no se construye mientras tanto;
+  - N2: cerrar las sesiones de una baja va por el servicio de inicio de sesión, con comprobante y solo en ese
+    laboratorio (como piden ADR-0002 y ADR-0005);
+  - condiciones 1 a 9:
+    - cobertura de RLS con la lista cerrada de excepciones;
+    - P3 espera a P0;
+    - reconfirmación con sello que escribe solo `labden_auth`;
+    - comprobante atado y sus pruebas;
+    - GEN-042 por la API;
+    - rutas internas por camino y no por puerto;
+    - bitácora de cuenta sin laboratorio;
+    - el mapeo de las tablas del segundo factor y de recuperación en P2;
+    - P2 pasa a alto.
+  - Recomendaciones aplicadas: `packages/correo`, pruebas separadas por carpeta, `suitesPorCambio`, el registro de la
+    tarea en P1 y el primer operador activado con un enlace.
