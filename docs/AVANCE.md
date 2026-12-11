@@ -1,0 +1,88 @@
+# Avance de LABDEN 2.0
+
+**Cimientos 16.7 % · Ola 1a 15.0 % · Requisitos probados 0.0 %**
+
+Corte: 2026-12-10, sobre `dev` 7203f54. Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
+sesión (`guardar-sesion`). Pedido por David el 2026-12-10. El estado real sale de Git y de las pruebas; este archivo
+solo lo resume. Por ahora lo actualiza la sesión principal a mano. Agregar el recordatorio a la skill `guardar-sesion`
+o al plan es un cambio de nivel alto (`.claude/`) que va aparte.
+
+## 1. Plan de cimientos: 2 / 12 pasos terminados (16.7 %)
+Plan: `docs/planes/cimientos-ola-1a-2026-12-10.md`. Un paso está terminado cuando está fusionado en `dev`.
+
+| Paso | Qué | Estado |
+|---|---|---|
+| P0 | SPEC de LAB, ACC y AUD | ✅ terminado (#12, #13, #14, #15) |
+| P1 | Esqueleto del repositorio | ✅ terminado (#16) |
+| P2 | Investigación de Better Auth | 🟡 investigado y decidido (salida 1, autenticación propia); documento en el PR #17 |
+| P3 | Base, permisos e instalación | ⬜ pendiente |
+| P4 | Capa de datos de la API | ⬜ pendiente |
+| P5 | Servicio de inicio de sesión | ⬜ pendiente (espera el ADR nuevo de autenticación propia) |
+| P6 | Segundo factor, reconfirmación y operaciones con comprobante | ⬜ pendiente |
+| P7 | LAB (API) | ⬜ pendiente |
+| P8 | ACC: personal, invitaciones, roles y permisos | ⬜ pendiente |
+| P9 | AUD: consulta de la bitácora | ⬜ pendiente |
+| P10 | Pantallas de los cimientos | ⬜ pendiente |
+| P11 | Cierre de los cimientos | ⬜ pendiente |
+
+## 2. Olas 1a y 1b
+Cada módulo tiene cuatro etapas, cada una vale 25 %:
+- **escrita:** la SPEC existe;
+- **aprobada:** David aprobó la SPEC;
+- **construida:** el código está fusionado en `dev`;
+- **probada:** sus requisitos tienen pruebas que pasan y el módulo cumple la definición de terminado de `AGENTS.md` §6.
+
+El porcentaje de la ola es el promedio de sus módulos. Los módulos y sus olas salen de `docs/specs/SPEC-GENERAL.md` §5.
+
+### Ola 1a: 15.0 % (6 de 40 etapas)
+| Módulo | Escrita | Aprobada | Construida | Probada | % |
+|---|---|---|---|---|---|
+| LAB Laboratorio | ✅ | ✅ | ⬜ | ⬜ | 50 |
+| ACC Acceso | ✅ | ✅ | ⬜ | ⬜ | 50 |
+| AUD Auditoría | ✅ | ✅ | ⬜ | ⬜ | 50 |
+| NOT Notificaciones | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| ARC Archivos | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| CLI Clientes del laboratorio | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| CAT Catálogo y precios | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| ORD Órdenes de trabajo | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| MEN Mensajes de la orden | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| POR Portal de los clientes | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+
+### Ola 1b: 0.0 % (0 de 24 etapas)
+Las partes de LAB, ACC y AUD que la SPEC deja para la ola 1b se cuentan en la 1a. Son: la baja, la exportación y los
+estados de LAB; el rescate de ACC; y la consulta del operador de AUD.
+
+| Módulo | Escrita | Aprobada | Construida | Probada | % |
+|---|---|---|---|---|---|
+| PRO Producción por estaciones | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| COB Cuentas por cobrar y caja | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| REP Reportes e indicadores | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| ADM Administración de la plataforma | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| SUS Suscripción y cobro (Stripe) | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| MIG Migración de clientes de WL | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+
+## 3. Avance real: requisitos probados (0.0 %)
+Salida de `node scripts/avance-requisitos.mjs`. Un requisito cuenta como **probado** si una prueba lo cita y el CI del
+mismo commit sale en verde: el script mide la cita y el «pasa» sale del CI. El total cuenta solo las SPEC aprobadas.
+
+**Diferencia con lo pedido** (decide David): David pidió la medida «según `scripts/kit/manifiesto-aceptacion.mjs`».
+El script **replica su criterio**: las mismas carpetas de pruebas, el mismo patrón de ID y las mismas extensiones.
+No usa su salida, porque la lista «sin prueba» del manifiesto deja fuera todo ID que **alguna** línea de la SPEC marque
+«pendiente», y esos ID contarían como probados. Con la salida del manifiesto daba LAB 1/23 y ACC 4/39 sin ninguna
+prueba que los cite. Corregir el manifiesto es un cambio de nivel alto (`scripts/kit/`).
+
+| Módulo | SPEC | Citados por una prueba / requisitos | % |
+|---|---|---|---|
+| GEN | no aprobada | 10 / 71 | — % |
+| LAB | aprobada | 0 / 23 | 0.0 % |
+| ACC | aprobada | 0 / 39 | 0.0 % |
+| AUD | aprobada | 0 / 24 | 0.0 % |
+| **Total (solo SPEC aprobadas)** | | **0 / 86** | **0.0 %** |
+
+Notas:
+- **Requisitos GEN:** la SPEC general sigue en «borrador» en su tabla de módulos, así que no entra en el total. Las 10
+  citas de GEN vienen de las pruebas de concepto de `pruebas/poc/`, no de código de producción. Esas pruebas citan 11
+  ID, pero GEN-006 no cuenta porque su fila está marcada «pendiente».
+- **Pruebas de P1 que no se cuentan:** citan GEN-015, GEN-043, GEN-130, GEN-133 y GEN-150, pero viven en `apps/` y
+  `packages/`. El manifiesto (`kit.config.json`, `spec.carpetasDePruebas`) solo revisa `pruebas/`, `tests/` y
+  `e2e/`, así que esas pruebas no cuentan. Agregar esas carpetas es un cambio de nivel alto que decide David.
