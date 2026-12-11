@@ -246,7 +246,7 @@ Olas decididas por David el 2026-12-10. Ninguna SPEC de módulo está escrita.
 | General (reglas comunes) | GEN | este archivo | — | — | borrador |
 | Acceso: inicio de sesión, usuarios, roles y permisos | ACC | `SPEC-ACCESO.md` | LAB | 1a | por escribir |
 | Laboratorio: configuración, alta, baja y exportación | LAB | `SPEC-LABORATORIO.md` | — | 1a | por escribir |
-| Auditoría y bitácora | AUD | `SPEC-AUDITORIA.md` | ACC | 1a | por escribir |
+| Auditoría y bitácora | AUD | `SPEC-AUDITORIA.md` | ACC | 1a (consulta del operador en 1b) | borrador |
 | Notificaciones | NOT | `SPEC-NOTIFICACIONES.md` | ACC | 1a | por escribir |
 | Archivos | ARC | `SPEC-ARCHIVOS.md` | LAB | 1a | por escribir |
 | Clientes del laboratorio (dentistas, crédito, condiciones) | CLI | `SPEC-CLIENTES.md` | LAB | 1a | por escribir |

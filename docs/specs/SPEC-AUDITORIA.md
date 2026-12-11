@@ -1,0 +1,145 @@
+# SPEC — Módulo Auditoría (prefijo AUD)
+
+- **Versión:** 0.1 (borrador) · **Fecha:** 2026-12-10 · **Depende de:** ACC (personas y permisos) y LAB (el
+  laboratorio). Los demás módulos escriben en la bitácora; este módulo fija cómo se guarda y quién la consulta.
+- **Fuentes:** SPEC general (GEN-006, GEN-011, GEN-016, GEN-104, GEN-110, GEN-111, GEN-120 a GEN-122, GEN-130,
+  GEN-131); ADR-0002 (bitácora escrita por la base, acompañamiento, `registro_sesiones`, cuentas de base); informes de
+  minado de WL (capacidad 17, R7, R9, R12, MIN-TEN-010, MIN-TEN-014) y de LID (bitácoras con huellas de integridad,
+  R5, MIN-ROL-008, MIN-AUT-011, MIN-AUT-015); SPEC de LAB y de ACC (en sus PR); plan de los cimientos (P3 y P9).
+- **Convenciones:** las mismas de la SPEC general. «Propuesta» quiere decir que ninguna fuente ni decisión lo dice: se
+  propone para cerrar un hueco y **David lo decide** (sección 7). Lo que dice «pendiente» no se construye.
+
+**Estado de los requisitos:** todo está **por validar** hasta que David apruebe esta SPEC.
+
+## 1. Objetivo
+La bitácora es el registro de **quién hizo qué, cuándo, en qué laboratorio y sobre qué** (glosario de la SPEC
+general). Este módulo fija qué guarda cada entrada, que nadie la cambia ni la borra, qué pasa si no se puede escribir,
+y quién la consulta.
+
+**Qué entra en la ola 1a** (plan P3 y P9): la bitácora de cada laboratorio y su protección (AUD-001 a AUD-012), las
+entradas que escriben LAB, ACC y la base (AUD-020 a AUD-023) y su consulta por el laboratorio (AUD-030 a AUD-036).
+
+**Qué no entra en la ola 1a:**
+- la bitácora técnica que ve el operador (GEN-011) y la consulta del operador: ADM, ola 1b (AUD-050);
+- las entradas de cada consulta en modo acompañamiento (GEN-110): llegan con ADM (AUD-022);
+- plazos de conservación y exportación de la bitácora: pendientes (AUD-060, AUD-061);
+- huellas de integridad encadenadas: pendiente (AUD-062).
+
+## 2. Usuarios y permisos
+| ID | Rol | Puede | No puede |
+|---|---|---|---|
+| AUD-R01 | Personal con el permiso **«consultar la bitácora»** | Consultar la bitácora de su laboratorio (AUD-030). | Consultar la de otro laboratorio. Cambiar o borrar una entrada (nadie puede). |
+| AUD-R02 | Resto del personal | Nada de AUD. | Consultar la bitácora. |
+| AUD-R03 | Cualquier persona | Ver el registro de **su propia cuenta** (sus entradas, salidas e intentos fallidos) (AUD-040). *Propuesta* (D-AUD-4). | Ver el registro de la cuenta de otra persona. |
+| AUD-R04 | Usuarios del portal | Lo de AUD-R03. | Consultar la bitácora del laboratorio. |
+| AUD-R05 | Operador de la plataforma | En la ola 1b, lo que fije ADM (AUD-050). | Consultar la bitácora de un laboratorio fuera del modo acompañamiento (GEN-011). |
+
+- **Qué roles de partida traen «consultar la bitácora»:** *propuesta*: solo **Administrador** (D-AUD-1). La bitácora
+  dice quién hizo qué con el dinero y con los accesos; en WL solo la ve el superadmin (capacidad 17).
+- La bitácora del laboratorio puede mostrar **acciones de dinero** (GEN-120). *Propuesta*: quien no tenga el permiso
+  de ver esas cifras (GEN-017) ve que la acción ocurrió, pero **no los importes** (D-AUD-2).
+
+## 3. Requisitos
+
+### 3.1 Qué es una entrada y cómo se protege
+| ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
+|---|---|---|---|
+| AUD-001 | Cada entrada guarda: **quién** (la persona de la sesión, nunca un dato que mande el navegador), **qué** (un tipo de acción de una lista cerrada), **cuándo** (la hora la pone la base), **en qué laboratorio** (el de la sesión o el del comprobante, nunca del navegador), **sobre qué** (el recurso o la persona afectada) y, si hubo, **en qué modo** (normal o acompañamiento). | Prueba: una entrada creada con una hora o una persona enviadas por la petición guarda las de la base y la sesión. | GEN-003, GEN-120; ADR-0002 («firmados siempre con la persona de la sesión; la hora la pone la base») |
+| AUD-002 | Cada entrada pertenece a **un solo laboratorio** y lleva su `laboratorio_id`. Lo que no es de ningún laboratorio (entrar, fallar, recuperar la contraseña antes de elegir laboratorio) va al **registro de la cuenta** (AUD-040), nunca a la bitácora de un laboratorio. | Prueba: un intento fallido no aparece en la bitácora de ningún laboratorio. | GEN-002, GEN-006; ACC-081 |
+| AUD-003 | **Nadie cambia ni borra una entrada** desde la aplicación: ni la cuenta de la aplicación, ni la del inicio de sesión, ni una función. La base lo impone. | Prueba en SQL con cada cuenta de servicio: `UPDATE` y `DELETE` sobre la bitácora fallan; ninguna función los hace. | GEN-121; ADR-0002 («nunca se cambia ni se borra»); plan P9 |
+| AUD-004 | La bitácora tiene la misma separación que el resto de los datos: desde un laboratorio **no se ve ni se escribe** la de otro. | Prueba de aislamiento contra base real: desde A, cero entradas de B; una entrada con el laboratorio de B se rechaza. | GEN-100, GEN-104; ADR-0002 |
+| AUD-005 | Las entradas **no guardan** contraseñas, tokens, códigos del segundo factor, enlaces ni su contenido, ni direcciones IP. Lo que guardan de la persona es su **identificador**; el nombre se muestra al consultar (AUD-033). Los cambios de datos personales (por ejemplo, un correo o un teléfono de contacto) se registran como **«cambió»**, sin el valor anterior ni el nuevo. | Revisión de la lista de tipos de acción y prueba: ninguna entrada contiene un correo, un token ni una IP. | GEN-130; corrige WL R9 (`audit_logs` guarda el correo completo) e LID R5 (IP junto al usuario). Lo de no guardar valores personales es *propuesta* (D-AUD-3) |
+| AUD-006 | Una persona dada de baja **sigue apareciendo** en las entradas que ya escribió. | Prueba: tras la baja, sus entradas siguen y muestran su nombre en el laboratorio. | ACC-055 |
+
+### 3.2 Si la bitácora no se puede escribir
+| ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
+|---|---|---|---|
+| AUD-010 | En las **acciones críticas** (la lista de GEN-039, incluidas todas las del permiso protegido sobre otra persona) y en los **movimientos de dinero**, la entrada se escribe **en la misma transacción** que la acción. Si no se puede escribir, **la acción no ocurre**. | Prueba: con la bitácora fallando, la acción crítica se revierte completa. | GEN-122; plan A5 |
+| AUD-011 | En las demás acciones, si la entrada no se puede escribir, la acción **tampoco ocurre**. | Prueba: igual que AUD-010 para un cambio de nombre del laboratorio. | *Propuesta* (D-AUD-5): GEN-122 solo lo exige en las críticas; WL sigue adelante aunque falle (R7), y una bitácora con huecos no sirve para auditar |
+| AUD-012 | Las entradas del **modo acompañamiento** (inicio y cada renovación) las escribe **la propia base**; si no puede, la sesión no se crea ni se renueva. | Prueba en SQL (ya en la prueba de concepto de ADR-0002). | GEN-110; ADR-0002 |
+
+### 3.3 Qué escribe cada módulo en la ola 1a
+| ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
+|---|---|---|---|
+| AUD-020 | **LAB** escribe: alta del laboratorio, cada invitación al dueño y su aceptación, y los cambios de datos y configuración que fije la SPEC de LAB. | Prueba: una entrada por acción, con el tipo correcto. | GEN-120; SPEC de LAB (LAB-007, LAB-016) |
+| AUD-021 | **ACC** escribe: elegir laboratorio, invitaciones (envío, revocación, aceptación), cambios de roles, de permisos, del permiso protegido y de estado, envío de enlaces de recuperación a otra persona, y reinicios del segundo factor. Cada una dice **sobre quién**. | Prueba: una entrada por acción, con la persona afectada. | GEN-120; SPEC de ACC (ACC-080) |
+| AUD-022 | El **modo acompañamiento** escribe su inicio, cada renovación y su fin (la base, AUD-012) y, cuando llegue ADM, **cada consulta** (GEN-110). Esas entradas llevan al operador como «quién» y el modo «acompañamiento». | Prueba (ola 1a): inicio, renovación y fin quedan escritos. Cada consulta: con ADM. | GEN-110, GEN-111; ADR-0002; plan §1 (cada consulta, con ADM) |
+| AUD-023 | Cada módulo nuevo que tenga acciones de seguridad o de dinero agrega sus tipos de acción a la lista cerrada **en su propio PR**, con su prueba. | Revisión: un tipo de acción sin prueba no entra. | GEN-120 |
+
+### 3.4 Consulta de la bitácora del laboratorio (ola 1a)
+| ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
+|---|---|---|---|
+| AUD-030 | Con **«consultar la bitácora»** se consulta la bitácora del propio laboratorio, de la más reciente a la más vieja, por páginas. | Prueba de API: sin el permiso, 403; con él, solo entradas de su laboratorio. | Plan P9; GEN-016 |
+| AUD-031 | Se puede filtrar por **fechas**, **persona** (quién o sobre quién) y **tipo de acción**. | Prueba: cada filtro devuelve solo lo que corresponde. | WL capacidad 17 (pantalla de auditoría). *Propuesta* (D-AUD-6) |
+| AUD-032 | Pedir una entrada de otro laboratorio por su identificador responde **«no encontrado»**; filtrar por una persona que no es del laboratorio devuelve **vacío**, igual que una que no existe. | Prueba de aislamiento: las dos respuestas son idénticas a las de algo inexistente. | GEN-004, GEN-006, GEN-104 |
+| AUD-033 | Cada entrada se muestra con el **nombre de la persona en ese laboratorio** (ACC-003), nunca con su correo. Las entradas del operador en acompañamiento dicen «operador de la plataforma» y no su nombre. | Prueba: la respuesta no trae correos; la del operador no trae su nombre. | GEN-130; la forma de mostrar al operador es *propuesta* (D-AUD-7) |
+| AUD-034 | Consultar la bitácora **no deja entrada** en ella. | Prueba: consultar no agrega filas. | *Propuesta* (D-AUD-8): evita que la bitácora se llene con sus propias consultas; GEN-120 no pide registrar lecturas del personal |
+| AUD-035 | Quien no tiene permiso de ver importes (GEN-017) no ve cifras en las entradas de dinero. | Prueba: la misma entrada de un pago sale con importe a quien tiene el permiso y sin él a quien no. | GEN-017. *Propuesta* (D-AUD-2) |
+| AUD-036 | El laboratorio **siempre ve** las entradas del modo acompañamiento en su bitácora (es el aviso de GEN-111). | Prueba: el inicio de un acompañamiento aparece en la consulta del laboratorio. | GEN-111 |
+
+### 3.5 Registro de la propia cuenta (ola 1a)
+| ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
+|---|---|---|---|
+| AUD-040 | Cada persona puede ver el **registro de su cuenta**: sus entradas, salidas, intentos fallidos sobre su cuenta, cambios de contraseña y de segundo factor, y enlaces de recuperación pedidos. Nadie más lo ve, ningún laboratorio. Sirve para que note un uso que no reconoce. | Prueba: Ana ve el suyo; nadie ve el de Ana. | ACC-081. *Propuesta* (D-AUD-4) |
+| AUD-041 | Ese registro **no muestra** contraseñas, tokens ni direcciones IP (AUD-005). Si se muestra algo del dispositivo o del lugar: **pendiente** (D-AUD-9). | Prueba: la respuesta no trae IP. | GEN-130 |
+
+### 3.6 Operador y bitácora técnica (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| AUD-050 | La **bitácora técnica** que ve el operador (GEN-011): qué contiene y cómo se consulta lo fija la SPEC de ADM. Nunca lleva datos de pacientes ni de los clientes del laboratorio (GEN-011, GEN-130). | — | GEN-011 |
+
+### 3.7 Pendientes
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| AUD-060 | **Cuánto tiempo** se conserva la bitácora y qué pasa con ella al purgar un laboratorio: **pendiente** (depende de GEN-131 y GEN-160). Mientras tanto, **no se borra nada**. | — | GEN-131, GEN-160 |
+| AUD-061 | **Exportar** la bitácora (por ejemplo, para un auditor externo): **pendiente**. | — | Sin fuente |
+| AUD-062 | **Huellas de integridad** encadenadas (cada entrada con la huella de la anterior, para detectar un cambio hecho directo en la base por fuera de la aplicación): **pendiente**. LID las usa en sus bitácoras de custodia. | — | LID (migraciones 086 a 090, capacidades transversales). Decide David (D-AUD-10) |
+
+## 4. Datos
+- **Entrada de la bitácora** (con `laboratorio_id`; `ENABLE` y `FORCE ROW LEVEL SECURITY`; política de inserción con
+  la persona y el laboratorio de la sesión; ninguna política de cambio ni de borrado; política de lectura para
+  `labden_respaldo`): identificador, hora (de la base), persona, modo, tipo de acción, recurso o persona afectada y un
+  detalle sin datos personales (AUD-005).
+- **Registro de la cuenta** (global, sin `laboratorio_id`; solo lo escribe el servicio de inicio de sesión y solo lo
+  lee la propia persona): persona, hora, tipo de evento.
+- **Rastro de sesiones** (`registro_sesiones`, ADR-0002): lo escribe la base; no se consulta desde la aplicación.
+- **Dinero:** las entradas de dinero pueden llevar importes (siempre en decimal exacto, GEN-140); su visibilidad sigue
+  AUD-035.
+- **Datos personales:** el identificador de la persona. El nombre se toma al consultar.
+
+## 5. Casos de error
+Forma: `{ error: { codigo, mensaje } }` (`docs/reglas/estilo.md`, regla 11). Los códigos los fija la implementación y
+se anotan aquí en el PR de P9.
+
+| Caso | Respuesta |
+|---|---|
+| Sin sesión | 401 «Inicia sesión» |
+| Sin «consultar la bitácora» | 403 (GEN-016) |
+| Entrada de otro laboratorio o inexistente | 404 |
+| Filtro por una persona ajena o inexistente | Lista vacía |
+| Filtros inválidos (fechas al revés, tipo desconocido, página fuera de rango) | 422 con el campo |
+| Intento de cambiar o borrar una entrada | No existe la operación; en la base, error de permiso |
+| La bitácora no se puede escribir | 500 sin detalles; la acción no ocurre (AUD-010, AUD-011) |
+
+## 6. Fuera de alcance
+- Los registros técnicos del servidor (errores, rendimiento): no son la bitácora; siguen GEN-130 y las reglas de
+  registro de `docs/reglas/estilo.md`.
+- La consulta del operador y su bitácora técnica: ADM, ola 1b.
+- El historial de una orden (sus cambios de estado y quién los hizo): SPEC de ORD.
+
+## 7. Pendientes y decisiones para David
+Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC general §7).
+
+| ID | Decisión | Propuesta | Bloquea |
+|---|---|---|---|
+| D-AUD-1 | ¿Qué roles de partida traen «consultar la bitácora»? | Solo Administrador | AUD-R01 |
+| D-AUD-2 | En la bitácora, ¿quien no ve importes ve la acción sin la cifra? | Sí | AUD-035 |
+| D-AUD-3 | Cambios de datos personales: ¿se registran sin el valor anterior ni el nuevo? | Sí, solo «cambió» | AUD-005 |
+| D-AUD-4 | ¿Cada persona ve el registro de su propia cuenta? | Sí | AUD-040 |
+| D-AUD-5 | Si la bitácora falla en una acción **no** crítica, ¿la acción tampoco ocurre? | Sí | AUD-011 |
+| D-AUD-6 | Filtros de la consulta: fechas, persona y tipo de acción | Sí | AUD-031 |
+| D-AUD-7 | ¿Las entradas del operador en acompañamiento muestran «operador de la plataforma» sin su nombre? | Sí | AUD-033 |
+| D-AUD-8 | ¿Consultar la bitácora queda sin registrar? | Sí | AUD-034 |
+| D-AUD-9 | ¿El registro de la cuenta muestra dispositivo o lugar aproximado? | Pendiente; sin propuesta (toca datos personales) | AUD-041 |
+| D-AUD-10 | ¿Huellas de integridad encadenadas, y en qué ola? | Pendiente | AUD-062 |
+| GEN-131 / GEN-160 | Conservación de la bitácora | Pendiente; no se borra nada | AUD-060 |
