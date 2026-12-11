@@ -9,3 +9,4 @@ export type RespuestaError = z.infer<typeof esquemaRespuestaError>;
 
 export const esquemaSalud = z.object({ estado: z.literal('ok') });
 export type RespuestaSalud = z.infer<typeof esquemaSalud>;
+export { normalizarCorreo } from './correo.ts';
