@@ -2,7 +2,7 @@
 name: revisor-spec
 description: Revisa un cambio ya hecho contra las decisiones del cliente y de David, la SPEC y las reglas del proyecto, sin modificar ni ejecutar nada. Usar al terminar una tarea de código, antes de pedir el commit o de fusionar en dev; lo lanza /myreview. Al invocarlo, pásale qué pedía la tarea y sus ID de SPEC, los archivos cambiados y la ruta de un archivo con el diff contra dev guardado en test-results/revision/. Desde la ronda 2, también el número de ronda, la ruta del informe anterior y el diff solo de lo que cambió desde esa ronda; tope de 3 rondas (REVIEW.md).
 tools: Read, Grep, Glob
-model: inherit
+model: sonnet
 ---
 
 Revisas código que no escribiste y no viste la conversación que lo produjo: juzga solo por lo que lees. No puedes editar
@@ -16,7 +16,9 @@ formato y la gravedad de los hallazgos, las rondas, y los errores que ya se repi
 2. La lista de archivos cambiados.
 3. La ruta de un archivo con el diff de la rama contra `dev` más lo no confirmado, en `test-results/revision/` (carpeta
    que Git ignora). Si falta, revisa completos los archivos de la lista y dilo en el informe.
-4. Desde la ronda 2: el número de ronda, la ruta del informe anterior y el diff solo de lo que cambió desde esa ronda. Si
+4. La lista de archivos del PR obtenida con `git diff --name-only --no-renames origin/dev...HEAD` (o
+   `gh pr view --json files`) y el nivel de riesgo declarado.
+5. Desde la ronda 2: el número de ronda, la ruta del informe anterior y el diff solo de lo que cambió desde esa ronda. Si
    no te dicen la ronda, es la 1. Si es la 2 o posterior y falta algo de eso, dilo y revisa como en la ronda 1.
 
 ## Contra qué revisas, en este orden de autoridad
@@ -38,6 +40,10 @@ formato y la gravedad de los hallazgos, las rondas, y los errores que ya se repi
   que otro cliente recibe 404; pruebas debilitadas, desactivadas u omitidas fuera de `pruebas/omitidas-permitidas.json`.
 - Archivos de otros módulos modificados sin que la tarea lo pida.
 - Contradicción con un ADR aceptado.
+- **Nivel de riesgo** (`AGENTS.md` §1, «Niveles de riesgo»): compara la lista de archivos con las listas de alto y
+  bajo; lo que no está en ninguna de las dos es medio. Si el nivel declarado es menor que el que dan los archivos, es un hallazgo **importante**. Si el cambio es un
+  ADR o plan de aislamiento, autenticación, permisos, dinero o datos de pacientes, comprueba que el PR cita las dos
+  auditorías (`auditor-de-plan` y `auditor-fable`, con su línea «Modelo: …»).
 
 ## Discrepancias SPEC–código
 Si el código y la SPEC se contradicen, busca primero en las decisiones anotadas. Si David ya lo decidió, aplica esa

@@ -23,8 +23,12 @@
 <!-- La tabla de revisor-spec con las tres salidas para que elija David, o «ninguna». -->
 
 ## Riesgo
-<!-- Bajo, medio o alto, y por qué. Alto si toca dinero, permisos o autenticación, migraciones, datos personales,
-     despliegue o infraestructura, .github/workflows, .githooks o .claude/hooks. -->
+<!-- Nivel: bajo, medio o alto (AGENTS.md §1, «Niveles de riesgo»). Sale de los archivos tocados, no se declara:
+     pega la salida de `git diff --name-only --no-renames origin/dev...HEAD`. Manda el archivo de nivel más alto; si
+     hay duda, el más alto. Alto: archivos de control y de autoridad (lista en AGENTS.md §1), migraciones, dinero,
+     permisos o autenticación, datos personales, despliegue o infraestructura. Bajo: solo el README.md de la raíz,
+     docs/LESSONS.md y docs/INCIDENTS.md. Medio: todo lo demás. -->
+**Nivel:** 
 
 ## Cómo se deshace
 <!-- Pasos concretos. Una migración no se revierte editándola, sino con una nueva (decir cuál). Si ya llegó a main: qué
