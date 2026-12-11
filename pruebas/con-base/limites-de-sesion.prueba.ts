@@ -77,6 +77,13 @@ describe('POC 7b. ronda 3: límites de la sesión que impone la base (GEN-037, G
     );
   });
 
+  it('GEN-037 tampoco la alarga poniendo el vencimiento en nulo (revisor-seguridad, hallazgo 1)', async () => {
+    await abrirSesion(base, 'tok-ana-nula', { persona: ID.ana, laboratorio: ID.labA, vence: '1 minute' });
+    await base.transaccion('labden_auth', (c) =>
+      rechaza(c, `UPDATE labden.sesiones SET vence = NULL WHERE token_hash = ${sesion('tok-ana-nula')}`, [], '42501'),
+    );
+  });
+
   it('POC 69 · GEN-037 el módulo de inicio de sesión no puede reiniciar el reloj de la autenticación original', async () => {
     await base.transaccion('labden_auth', (c) =>
       rechaza(
@@ -120,7 +127,7 @@ describe('POC 7b. ronda 3: límites de la sesión que impone la base (GEN-037, G
 
   it('POC 73 · ADR-0002 toda sesión creada quedó en el rastro', async () => {
     const sesiones = await contar(base.admin, 'SELECT 1 FROM labden.sesiones');
-    const rastro = await contar(base.admin, 'SELECT 1 FROM labden.registro_sesiones');
+    const rastro = await contar(base.admin, "SELECT 1 FROM labden.registro_sesiones WHERE operacion = 'alta'");
     expect(rastro).toBe(sesiones);
     expect(rastro).toBeGreaterThan(5);
   });

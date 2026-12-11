@@ -17,9 +17,24 @@ export type CuentaDeServicio = (typeof CUENTAS_DE_SERVICIO)[number];
 export type CuentaConClave = Exclude<CuentaDeServicio, 'labden_funciones'>;
 export type ClavesDeCuentas = Record<CuentaConClave, string>;
 
+const SERVIDORES_LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
+ * URL de la base: fuera de la propia máquina exige `sslmode=verify-full`, porque por ella viajan las claves de las
+ * cuentas (AGENTS.md §4, TLS verificado; revisor-seguridad, menor 1). El mensaje nunca repite la URL.
+ */
+export const urlDeBase = () =>
+  z.url().refine(
+    (texto) => {
+      const u = new URL(texto);
+      return SERVIDORES_LOCALES.has(u.hostname) || u.searchParams.get('sslmode') === 'verify-full';
+    },
+    { error: 'fuera de esta máquina la conexión debe llevar sslmode=verify-full' },
+  );
+
 const esquemaInstalacion = z
   .object({
-    LABDEN_BD_ADMIN_URL: z.url(),
+    LABDEN_BD_ADMIN_URL: urlDeBase(),
     LABDEN_CLAVE_DUENO: secretoFuerte(),
     LABDEN_CLAVE_APP: secretoFuerte(),
     LABDEN_CLAVE_AUTH: secretoFuerte(),
@@ -55,7 +70,7 @@ export function cargarEntornoInstalacion(
   };
 }
 
-const esquemaMigrar = z.object({ LABDEN_BD_DUENO_URL: z.url() });
+const esquemaMigrar = z.object({ LABDEN_BD_DUENO_URL: urlDeBase() });
 
 export function cargarEntornoMigrar(entorno: Record<string, string | undefined> = process.env): { duenoUrl: string } {
   return { duenoUrl: cargarConfiguracion(esquemaMigrar, entorno).LABDEN_BD_DUENO_URL };

@@ -2,7 +2,7 @@
 
 - **Estado:** ronda 1 de auditorías hecha: `auditor-de-plan` y `auditor-fable` dieron APROBADO CON CONDICIONES (`AGENTS.md` §2) y las condiciones están aplicadas aquí (sección 19). David respondió las decisiones de la sección 16 el 2026-12-11 (abajo).
 - **Fecha:** 2026-12-11. **Hecho con:** skill `plan-por-pasos`.
-- **Base:** `origin/dev` en `086a6f8`, con ADR-0008 ya fusionado (#20). D-P3-2 aprobada por David (2026-12-11).
+- **Base:** `origin/dev` en `086a6f8` al escribirlo, con ADR-0008 ya fusionado (#20); P3a se rebasó sobre `31245df` (#22). D-P3-2 aprobada por David (2026-12-11).
 - **Nivel de riesgo:** alto (migraciones, RLS, roles, permisos, autenticación, `package.json`, `kit.config.json`).
   El plan es de riesgo alto y toca aislamiento, autenticación y permisos: pasa por `auditor-de-plan` y por
   `auditor-fable` (`AGENTS.md` §2).
@@ -44,7 +44,9 @@ Todo se prueba contra Postgres real y desechable, con cada cuenta de base real (
 - **Aditivas y compatibles hacia atrás.** Hoy ninguna app usa la base, así que P3 puede crear tablas completas; desde
   que P4 las use, todo cambio es una migración nueva.
 - **Nombres en español**, snake_case en la base, camelCase en TypeScript (`docs/reglas/estilo.md`). Esquema `labden`.
-- **Sin dependencias nuevas.** Solo `pg` (ya está). Si algo la pide, es una decisión abierta, no un hecho.
+- **Sin dependencias nuevas.** Solo `pg` (ya está). Si algo la pide, es una decisión abierta, no un hecho. (P3a declara
+  `zod` 4.6.7 en la raíz, la misma versión que ya usan los espacios de trabajo: no entra ningún paquete nuevo al árbol,
+  pero cambia `package.json` y se le pide el OK a David en el PR; sección 20.)
 - **Sin datos de ejemplo en migraciones.** Los catálogos (permisos, plantilla de roles, tipos de bitácora) son datos de
   instalación, no de ejemplo (plan general, P3), y viven en migraciones. Los ejemplos viven en `db/semillas/`.
 - **Cada PR** lleva su evidencia de BD (`AGENTS.md` §4), `myreview` con `revisor-spec` y `revisor-seguridad`, el CI en
@@ -766,7 +768,7 @@ Se aplican como notas con fecha en el PR de P3a, sin reescribir lo decidido (en 
   general decía que solo la leía el registro técnico del operador (la SPEC de AUD ya lo cambió).
 - **P3, ejecutor:** el comparativo de D2 va en el PR de P3a.
 - **ADR-0008, sección 11 (desvíos pendientes del OK de David, D-P3-2):** `llaves_acceso` suma `confirmado_en` (2.1 lo necesita); `cuentas` suma `activa` (GEN-036); `persona_laboratorio` lleva `id` propio. Se anotan en el PR de P3a como nota al pie solo si David los aprueba.
-- **ADR-0002 (pendiente del OK de David, D-P3-2):** la aplicación ya no lee `cuentas` ni ejecuta `sesion_actual()` (T5, T6), y la bitácora no tiene lectura para la aplicación hasta P3b, donde nace atada a `tiene_permiso`. Más estricto que lo aceptado; nota con fecha si David lo aprueba.
+- **ADR-0002 (pendiente del OK de David, D-P3-2):** la aplicación ya no lee `cuentas` ni ejecuta `sesion_actual()` (T5, T6), y la bitácora no tiene lectura para la aplicación hasta P3b, donde nace atada a `tiene_permiso`. Más estricto que lo aceptado; nota con fecha si David lo aprueba. (2026-12-11: los cinco desvíos de D-P3-2 que David aprobó son los de ADR-0008 sección 11 y estos dos de ADR-0002; la bitácora sin lectura en P3a no es un desvío aparte: es el orden de construcción, y P3b la abre atada a `tiene_permiso` como dice ADR-0002.)
 
 ## 15. Números que son propuesta
 
@@ -921,7 +923,37 @@ principal; Q16 a Q25, recomendaciones adoptadas.
   - 8.2: `EST5EDT` no está en `pg_timezone_names` de PostgreSQL 18.6 (es una cadena POSIX válida para `AT TIME ZONE`, por
     eso el plan pedía rechazarla); la prueba la usa como rechazada, y `America/New_York` como aceptada.
   - 5.2 y 18: `normalizarCorreo` no existía; vive en `packages/contratos/src/correo.ts` y se prueba con el corpus de Q19.
-    `db/entorno.ts` importa `zod` directo (ya está en el árbol por `@labden/config`; no se declara aparte para no tocar
-    `package.json` más allá de los dos scripts). `kit.config.json` (`suitesDelNucleo`) **no se tocó** en este paso: el
-    encargo prohibía cambiar `kit.config.json`; queda para quien tenga el OK.
+    `db/entorno.ts` importa `zod` directo. **Corrección (revisión ronda 1):** lo que sí quedó en el diff es `zod` 4.6.7
+    declarado en las `devDependencies` de la raíz (misma versión que ya usan los espacios de trabajo; el lockfile solo
+    suma tres líneas y ningún paquete) y `kit.config.json` con `suitesDelNucleo` ampliado (sección 18). Las dos cosas
+    van en el PR de P3a, que pide el OK de David para la declaración de `zod`.
+  - 4 y 18: los scripts `bd:migrar` y `bd:instalar` de `package.json` entran en P3a (la tabla de la sección 4 los ponía en
+    P3c); P3c suma `bd:semillas`.
+- 2026-12-11 (revisión de P3a, ronda 1: `auditor-fable` sobre 0003, `revisor-spec` y `revisor-seguridad`). Cada
+  corrección con su prueba, vista fallar antes con la migración anterior:
+  - Renovar un acompañamiento con una fila nueva escribe `acompanamiento_renovacion` si cambia el vencimiento, y
+    `acompanamiento_inicio` si el anterior ya había vencido (`auditor-fable`, condición 1).
+  - Q16 compara con el estado **efectivo**: una `pasado` degradada por un reinicio deja de valer cuando la persona vuelve
+    a tener factor (`auditor-fable`, condición 2).
+  - `sesion_resolver` y `sesion_pendiente` miden los vencimientos con `clock_timestamp()` (`auditor-fable`, condición 3).
+  - `validar_sesion` rechaza `vence = NULL` (alargaba la sesión hasta el tope; `revisor-seguridad`, hallazgo 1) y que
+    `intentos_factor` baje.
+  - `registro_sesiones` suma `operacion` (`alta`, `cambio`, `baja`): cada sesión cambiada o borrada también deja fila,
+    como dice ADR-0002; `tocar_sesion` (solo `ultimo_uso`) no.
+  - Cada migración repite `REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA labden FROM PUBLIC` antes de `RESET ROLE`: ya no
+    depende de los privilegios por defecto de `instalar` (`revisor-spec`, hallazgo 2).
+  - El `CHECK` del correo baja a minúsculas con `pg_unicode_fast` (incorporada en PostgreSQL 18; da lo mismo que
+    `toLowerCase()`): una mayúscula fuera de ASCII también se rechaza (`revisor-spec`, hallazgo 3). Esto cierra el riesgo
+    que la sección 12 dejaba anotado.
+  - `instalar` y `migrar` exigen `sslmode=verify-full` fuera de la propia máquina; `labden_auth` lleva
+    `idle_in_transaction_session_timeout = 10s` y `lock_timeout = 5s`; `instalar` se detiene si una cuenta tiene una
+    pertenencia distinta de la de T3; regenerar la matriz siempre falla la corrida (`revisor-seguridad`, menores 1, 3,
+    4 y 5).
+  - `sesiones` con `fillfactor = 80` y con índice por `laboratorio_id` (`revisor-seguridad`, rendimiento 1 y 3).
+  - `suitesDelNucleo` suma `separacion-basica` y `bitacora` (9 de 12; `revisor-spec`, hallazgo 4).
+  - Quedan para David o para otro paso: que la clave de `labden_dueno` pueda saltarse «solo de agregar» con
+    `SET ROLE labden_funciones` (`revisor-seguridad`, menor 2: anotarlo en `docs/AMENAZAS.md` es decisión suya); el fin
+    del acompañamiento al retirar el identificador (va con el cierre de sesión de P5); retención de `bitacora` y
+    `registro_sesiones` y limpieza de `enlaces`, `retos_webauthn` y `concesiones_alta` (P5 y P6); el `EXPLAIN` de una
+    consulta con tres tablas con política (P3b, con las primeras tablas de módulo).
 

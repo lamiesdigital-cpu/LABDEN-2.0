@@ -259,7 +259,9 @@ describe('ADR-0008 2.2: el estado efectivo y el reinicio por otra persona (ACC-0
     await base.admin.query('UPDATE labden.cuentas SET factor_reiniciado_en = clock_timestamp() WHERE id = $1', [dora]);
     // La persona vuelve a dar de alta un factor: «tener factor» es verdad otra vez, pero la fila vieja ya no es efectiva.
     await darFactor(base, dora);
-    expect(await estadoEfectivo(base, original)).toBe('sin_factor');
+    // Q16 sobre el estado efectivo: la fila guardada dice `pasado`, pero vale `sin_factor` y la persona ya tiene factor,
+    // así que la sesión deja de valer (auditor-fable, condición 2).
+    expect(await estadoEfectivo(base, original)).toBeNull();
     await expect(
       renovarSesion(base, token('rr2'), original, { estado: 'pasado', laboratorio: ID.labA }),
     ).rejects.toThrow(/efectiva|reinici/);
@@ -520,5 +522,57 @@ describe('Q6 y Q7: renovada_de con SET NULL y la vigencia de la fila anterior', 
       c.query(`UPDATE labden.sesiones SET retirada_en = clock_timestamp() WHERE token_hash = ${sesion(gracia)}`),
     );
     await renovarSesion(base, token('vg-g2'), gracia, { estado: 'sin_factor', laboratorio: ID.labA });
+  });
+});
+
+describe('los vencimientos se miden con la hora real, también dentro de una sentencia larga (auditor-fable, condición 3)', () => {
+  it('GEN-037 una sesión que vence a mitad de un bloque deja de valer dentro del mismo bloque', async () => {
+    const ana = await persona('Reloj', false);
+    const t = token('reloj');
+    await abrirSesion(base, t, { persona: ana, laboratorio: ID.labA, vence: '2 seconds' });
+    const fila = await base.conSesion(t, 'labden_app', async (c) => {
+      await c.query(`DO $$ BEGIN
+           PERFORM set_config('prueba.antes', ((SELECT labden.laboratorio_actual()) IS NOT NULL)::text, true);
+           PERFORM pg_sleep(3);
+           PERFORM set_config('prueba.despues', ((SELECT labden.laboratorio_actual()) IS NOT NULL)::text, true);
+         END $$;`);
+      const r = await c.query<{ antes: boolean; despues: boolean }>(
+        "SELECT current_setting('prueba.antes')::boolean AS antes, current_setting('prueba.despues')::boolean AS despues",
+      );
+      return r.rows[0];
+    });
+    expect(fila).toEqual({ antes: true, despues: false });
+  });
+
+  it('ADR-0008 2.2 una pendiente que vence a mitad de un bloque deja de valer dentro del mismo bloque', async () => {
+    const ana = await persona('RelojP', true);
+    const t = token('relojp');
+    await abrirSesion(base, t, { persona: ana, estado: 'pendiente', vence: '2 seconds' });
+    const fila = await base.conSesion(t, 'labden_auth', async (c) => {
+      await c.query(`DO $$ BEGIN
+           PERFORM set_config('prueba.antes', (EXISTS (SELECT 1 FROM labden.sesion_pendiente()))::text, true);
+           PERFORM pg_sleep(3);
+           PERFORM set_config('prueba.despues', (EXISTS (SELECT 1 FROM labden.sesion_pendiente()))::text, true);
+         END $$;`);
+      const r = await c.query<{ antes: boolean; despues: boolean }>(
+        "SELECT current_setting('prueba.antes')::boolean AS antes, current_setting('prueba.despues')::boolean AS despues",
+      );
+      return r.rows[0];
+    });
+    expect(fila).toEqual({ antes: true, despues: false });
+  });
+});
+
+describe('intentos_factor solo sube (recomendación de auditor-fable)', () => {
+  it('ACC-036 el módulo de inicio de sesión no puede bajar el contador de intentos de una pendiente', async () => {
+    const ana = await persona('Intentos', true);
+    const t = token('int');
+    await abrirSesion(base, t, { persona: ana, estado: 'pendiente', vence: '5 minutes' });
+    await base.transaccion('labden_auth', async (c) => {
+      await c.query(`UPDATE labden.sesiones SET intentos_factor = 3 WHERE token_hash = ${HASH_TOKEN('$1')}`, [t]);
+    });
+    await base.transaccion('labden_auth', (c) =>
+      rechaza(c, `UPDATE labden.sesiones SET intentos_factor = 0 WHERE token_hash = ${HASH_TOKEN('$1')}`, [t], '42501'),
+    );
   });
 });

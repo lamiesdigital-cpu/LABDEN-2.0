@@ -293,3 +293,52 @@ describe('lo que escribe la propia base: elección de laboratorio y acompañamie
     );
   });
 });
+
+describe('renovar el acompañamiento con una fila nueva también deja rastro (GEN-110, AUD-012; auditor-fable, condición 1)', () => {
+  const renovarAcompanamiento = (nuevo: string, anterior: string, minutos: number) =>
+    base.transaccion('labden_auth', (c) =>
+      c.query(
+        `INSERT INTO labden.sesiones (token_hash, persona_id, laboratorio_id, modo, modo_vence, autenticada_en, vence,
+           estado_factor, factor_pasado_en, renovada_de, cadena_id)
+         SELECT sha256(convert_to($1::text, 'UTF8')), p.persona_id, p.laboratorio_id, 'acompanamiento',
+                clock_timestamp() + make_interval(mins => $3), p.autenticada_en, clock_timestamp() + interval '1 hour',
+                'pasado', p.factor_pasado_en, p.token_hash, p.cadena_id
+         FROM labden.sesiones p WHERE p.token_hash = sha256(convert_to($2::text, 'UTF8'))`,
+        [nuevo, anterior, minutos],
+      ),
+    );
+  const deOscar = (accion: string) =>
+    contar(base.admin, 'SELECT 1 FROM labden.bitacora WHERE accion = $1 AND autor_persona_id = $2', [accion, ID.oscar]);
+
+  it('una fila nueva que alarga el vencimiento escribe la renovación con el vencimiento nuevo', async () => {
+    await abrirSesion(base, 'acr-1', {
+      persona: ID.oscar,
+      laboratorio: ID.labA,
+      estado: 'pasado',
+      modo: 'acompanamiento',
+      modoVence: '5 minutes',
+    });
+    const inicios = await deOscar('acompanamiento_inicio');
+    const renovaciones = await deOscar('acompanamiento_renovacion');
+    await renovarAcompanamiento('acr-2', 'acr-1', 14);
+    expect(await deOscar('acompanamiento_inicio')).toBe(inicios);
+    expect(await deOscar('acompanamiento_renovacion')).toBe(renovaciones + 1);
+  });
+
+  it('una fila nueva sobre un acompañamiento ya vencido es un inicio nuevo, no una renovación silenciosa', async () => {
+    await abrirSesion(base, 'acr-3', {
+      persona: ID.oscar,
+      laboratorio: ID.labA,
+      estado: 'pasado',
+      modo: 'acompanamiento',
+    });
+    await base.admin.query(
+      "UPDATE labden.sesiones SET modo_vence = clock_timestamp() - interval '1 minute' WHERE token_hash = sha256(convert_to('acr-3', 'UTF8'))",
+    );
+    const inicios = await deOscar('acompanamiento_inicio');
+    const renovaciones = await deOscar('acompanamiento_renovacion');
+    await renovarAcompanamiento('acr-4', 'acr-3', 15);
+    expect(await deOscar('acompanamiento_inicio')).toBe(inicios + 1);
+    expect(await deOscar('acompanamiento_renovacion')).toBe(renovaciones);
+  });
+});

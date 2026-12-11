@@ -118,6 +118,28 @@ describe('A1 y lo fijo de sesiones', () => {
     await base.transaccionAdmin((a) => rechaza(a, 'DELETE FROM labden.registro_sesiones', [], '42501'));
     await base.transaccionAdmin((a) => rechaza(a, 'TRUNCATE labden.registro_sesiones', [], '42501'));
   });
+
+  it('ADR-0002 cada sesión cambiada o borrada también deja su fila en el rastro, con la operación', async () => {
+    await abrirSesion(base, 'rastro', { persona: ID.ana, laboratorio: ID.labA });
+    const deAna = (op: string) =>
+      contar(base.admin, 'SELECT 1 FROM labden.registro_sesiones WHERE persona_id = $1 AND operacion = $2', [
+        ID.ana,
+        op,
+      ]);
+    const [altas, cambios, bajas] = [await deAna('alta'), await deAna('cambio'), await deAna('baja')];
+    await base.transaccion('labden_auth', async (c) => {
+      await c.query(
+        `UPDATE labden.sesiones SET retirada_en = clock_timestamp() WHERE token_hash = ${sesion('rastro')}`,
+      );
+      await c.query(`DELETE FROM labden.sesiones WHERE token_hash = ${sesion('rastro')}`);
+    });
+    expect([await deAna('alta'), await deAna('cambio'), await deAna('baja')]).toEqual([altas, cambios + 1, bajas + 1]);
+    // tocar_sesion solo mueve ultimo_uso: no llena el rastro con una fila por consulta.
+    await abrirSesion(base, 'rastro-2', { persona: ID.ana, laboratorio: ID.labA });
+    const cambiosAntes = await deAna('cambio');
+    await app('rastro-2', (c) => c.query('SELECT labden.tocar_sesion()'));
+    expect(await deAna('cambio')).toBe(cambiosAntes);
+  });
 });
 
 describe('relaciones persona–laboratorio (ACC-006, ACC-050, ACC-053)', () => {

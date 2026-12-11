@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ErrorDeConfiguracion } from '@labden/config';
-import { cargarEntornoInstalacion, urlComo } from '../../db/entorno.ts';
+import { cargarEntornoInstalacion, cargarEntornoMigrar, urlComo } from '../../db/entorno.ts';
 
 const fuerte = () => randomBytes(32).toString('base64url');
 const bueno = () => ({
@@ -49,6 +49,30 @@ describe('cargarEntornoInstalacion', () => {
     }
     expect(mensaje).toContain('LABDEN_CLAVE_AUTH: repite la clave');
     expect(mensaje).not.toContain(repetida);
+  });
+});
+
+describe('TLS verificado fuera de esta máquina (AGENTS.md §4)', () => {
+  it('rechaza un servidor remoto sin sslmode=verify-full, sin mostrar la URL', () => {
+    const url = 'postgres://postgres:secreto-xyz@base.ejemplo.test:5432/postgres';
+    let mensaje = '';
+    try {
+      cargarEntornoInstalacion({ ...bueno(), LABDEN_BD_ADMIN_URL: url });
+    } catch (e) {
+      mensaje = (e as Error).message;
+    }
+    expect(mensaje).toContain('LABDEN_BD_ADMIN_URL');
+    expect(mensaje).toContain('sslmode=verify-full');
+    expect(mensaje).not.toContain('secreto-xyz');
+    expect(() => cargarEntornoMigrar({ LABDEN_BD_DUENO_URL: `${url}?sslmode=require` })).toThrow(/verify-full/);
+  });
+
+  it('acepta un servidor remoto con sslmode=verify-full y uno local sin él', () => {
+    const remota = 'postgres://postgres:x@base.ejemplo.test:5432/postgres?sslmode=verify-full';
+    expect(cargarEntornoInstalacion({ ...bueno(), LABDEN_BD_ADMIN_URL: remota }).adminUrl).toBe(remota);
+    expect(
+      cargarEntornoMigrar({ LABDEN_BD_DUENO_URL: 'postgres://labden_dueno:x@localhost:5432/labden' }).duenoUrl,
+    ).toBe('postgres://labden_dueno:x@localhost:5432/labden');
   });
 });
 

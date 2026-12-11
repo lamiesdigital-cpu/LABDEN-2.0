@@ -95,6 +95,11 @@ CREATE INDEX sesiones_persona ON labden.sesiones (persona_id);
 CREATE INDEX sesiones_cadena ON labden.sesiones (cadena_id);
 CREATE INDEX sesiones_renovada_de ON labden.sesiones (renovada_de);
 CREATE INDEX sesiones_vence ON labden.sesiones (vence);
+-- Para cerrar las sesiones de un laboratorio (ACC-057) sin recorrer la tabla.
+CREATE INDEX sesiones_laboratorio ON labden.sesiones (laboratorio_id);
+-- `tocar_sesion` actualiza `ultimo_uso` en cada petición: espacio libre en la página para que la nueva versión de la
+-- fila quepa ahí mismo (actualización HOT; revisor-seguridad, rendimiento 1).
+ALTER TABLE labden.sesiones SET (fillfactor = 80);
 
 CREATE TABLE labden.registro_sesiones (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -102,6 +107,8 @@ CREATE TABLE labden.registro_sesiones (
   laboratorio_id uuid,
   modo text NOT NULL,
   estado_factor text NOT NULL,
+  -- ADR-0002: cada sesión creada, cambiada o borrada deja su fila. `tocar_sesion` (solo `ultimo_uso`) no cuenta.
+  operacion text NOT NULL CHECK (operacion IN ('alta', 'cambio', 'baja')),
   creada_en timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
@@ -223,7 +230,10 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS 
 $$;
 
 -- La sesión, resuelta una sola vez y con todas las reglas (ADR-0002, ADR-0008 2.1 y 2.2). `p_alta` solo la usa
--- `sesion_vigente_para_alta`: no aplica Q16 (la sesión sin factor de quien ya tiene factor deja de valer).
+-- `sesion_vigente_para_alta`: no aplica Q16 (la sesión sin factor de quien ya tiene factor deja de valer). Q16 mira el
+-- estado efectivo, no el guardado: una `pasado` degradada por un reinicio vale `sin_factor` y deja de valer en cuanto la
+-- persona vuelve a tener factor. Los vencimientos se miden con `clock_timestamp()`: la hora de la sentencia no avanza
+-- dentro de un bloque largo y dejaría viva una sesión ya vencida (auditor-fable, condiciones 2 y 3).
 CREATE FUNCTION labden.sesion_resolver(p_alta boolean)
 RETURNS TABLE (persona_id uuid, laboratorio_id uuid, modo text, estado_efectivo text, cadena_id uuid, autenticada_en timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -238,16 +248,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   ) e
   WHERE s.token_hash = sha256(convert_to(nullif(current_setting('app.sesion', true), ''), 'UTF8'))
     AND s.estado_factor <> 'pendiente'
-    AND (p_alta OR s.estado_factor <> 'sin_factor' OR NOT labden.tiene_factor(s.persona_id))
-    AND s.vence > statement_timestamp()
-    AND s.autenticada_en + least(interval '12 hours', coalesce(l.limite_maximo, interval '12 hours')) > statement_timestamp()
-    AND s.ultimo_uso > statement_timestamp() - least(interval '30 minutes', coalesce(l.limite_sin_uso, interval '30 minutes'))
-    AND (s.retirada_en IS NULL OR s.retirada_en > statement_timestamp() - interval '30 seconds')
+    AND (p_alta OR e.estado <> 'sin_factor' OR NOT labden.tiene_factor(s.persona_id))
+    AND s.vence > clock_timestamp()
+    AND s.autenticada_en + least(interval '12 hours', coalesce(l.limite_maximo, interval '12 hours')) > clock_timestamp()
+    AND s.ultimo_uso > clock_timestamp() - least(interval '30 minutes', coalesce(l.limite_sin_uso, interval '30 minutes'))
+    AND (s.retirada_en IS NULL OR s.retirada_en > clock_timestamp() - interval '30 seconds')
     AND (s.modo <> 'normal' OR s.laboratorio_id IS NULL OR EXISTS (
           SELECT 1 FROM labden.persona_laboratorio pl
            WHERE pl.laboratorio_id = s.laboratorio_id AND pl.persona_id = s.persona_id AND pl.estado = 'activa'))
     AND (s.modo <> 'acompanamiento' OR (
-          e.estado = 'pasado' AND s.modo_vence > statement_timestamp()
+          e.estado = 'pasado' AND s.modo_vence > clock_timestamp()
           AND EXISTS (SELECT 1 FROM labden.operadores o WHERE o.persona_id = s.persona_id)))
 $$;
 
@@ -274,8 +284,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   JOIN labden.cuentas c ON c.id = s.persona_id AND c.activa
   WHERE s.token_hash = sha256(convert_to(nullif(current_setting('app.sesion', true), ''), 'UTF8'))
     AND s.estado_factor = 'pendiente'
-    AND s.vence > statement_timestamp()
-    AND (s.retirada_en IS NULL OR s.retirada_en > statement_timestamp() - interval '30 seconds')
+    AND s.vence > clock_timestamp()
+    AND (s.retirada_en IS NULL OR s.retirada_en > clock_timestamp() - interval '30 seconds')
 $$;
 
 CREATE FUNCTION labden.sesion_actual()
@@ -396,8 +406,12 @@ BEGIN
             OR (to_jsonb(NEW) - 'renovada_de') IS DISTINCT FROM (to_jsonb(OLD) - 'renovada_de')) THEN
       RAISE EXCEPTION 'renovada_de solo pasa a nulo y sin otro cambio' USING ERRCODE = '42501';
     END IF;
-    IF NEW.vence > OLD.vence THEN
+    -- `vence = NULL` también es alargar: `least()` ignora el nulo y lo cambiaría por el tope (revisor-seguridad, 1).
+    IF NEW.vence IS NULL OR NEW.vence > OLD.vence THEN
       RAISE EXCEPTION 'una sesión no se alarga' USING ERRCODE = '42501';
+    END IF;
+    IF NEW.intentos_factor < OLD.intentos_factor THEN
+      RAISE EXCEPTION 'los intentos del factor no se bajan' USING ERRCODE = '42501';
     END IF;
     IF OLD.retirada_en IS NOT NULL AND NEW.retirada_en IS DISTINCT FROM OLD.retirada_en THEN
       RAISE EXCEPTION 'un identificador retirado no se des-retira ni cambia su hora' USING ERRCODE = '42501';
@@ -517,14 +531,22 @@ DECLARE
   v_hay_prev boolean := false;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    INSERT INTO labden.registro_sesiones (persona_id, laboratorio_id, modo, estado_factor)
-    VALUES (NEW.persona_id, NEW.laboratorio_id, NEW.modo, NEW.estado_factor);
+    INSERT INTO labden.registro_sesiones (persona_id, laboratorio_id, modo, estado_factor, operacion)
+    VALUES (NEW.persona_id, NEW.laboratorio_id, NEW.modo, NEW.estado_factor, 'alta');
     IF NEW.renovada_de IS NOT NULL THEN
       SELECT * INTO v_prev FROM labden.sesiones WHERE token_hash = NEW.renovada_de;
       v_hay_prev := FOUND;
     END IF;
     IF NEW.modo = 'acompanamiento' THEN
-      IF NOT v_hay_prev OR v_prev.modo <> 'acompanamiento' OR v_prev.laboratorio_id IS DISTINCT FROM NEW.laboratorio_id THEN
+      -- Sobre un acompañamiento vivo del mismo laboratorio es una renovación (si cambia el vencimiento); si no, un inicio.
+      -- Así ninguna fila nueva alarga un acompañamiento sin dejarlo en la bitácora (auditor-fable, condición 1).
+      IF v_hay_prev AND v_prev.modo = 'acompanamiento' AND v_prev.laboratorio_id IS NOT DISTINCT FROM NEW.laboratorio_id
+         AND v_prev.modo_vence > clock_timestamp() THEN
+        IF NEW.modo_vence IS DISTINCT FROM v_prev.modo_vence THEN
+          PERFORM labden.escribir_bitacora(NEW.laboratorio_id, NEW.persona_id, NEW.modo, 'acompanamiento_renovacion', NULL,
+                                           NULL, jsonb_build_object('vence', NEW.modo_vence));
+        END IF;
+      ELSE
         PERFORM labden.escribir_bitacora(NEW.laboratorio_id, NEW.persona_id, NEW.modo, 'acompanamiento_inicio', NULL, NULL,
                                          jsonb_build_object('vence', NEW.modo_vence));
       END IF;
@@ -534,18 +556,26 @@ BEGIN
     END IF;
     RETURN NEW;
   ELSIF TG_OP = 'UPDATE' THEN
+    IF (to_jsonb(NEW) - 'ultimo_uso') IS DISTINCT FROM (to_jsonb(OLD) - 'ultimo_uso') THEN
+      INSERT INTO labden.registro_sesiones (persona_id, laboratorio_id, modo, estado_factor, operacion)
+      VALUES (NEW.persona_id, NEW.laboratorio_id, NEW.modo, NEW.estado_factor, 'cambio');
+    END IF;
     IF NEW.modo = 'acompanamiento' AND NEW.modo_vence IS DISTINCT FROM OLD.modo_vence THEN
       PERFORM labden.escribir_bitacora(NEW.laboratorio_id, NEW.persona_id, NEW.modo, 'acompanamiento_renovacion', NULL, NULL,
                                        jsonb_build_object('vence', NEW.modo_vence));
     END IF;
     RETURN NEW;
   ELSE
+    INSERT INTO labden.registro_sesiones (persona_id, laboratorio_id, modo, estado_factor, operacion)
+    VALUES (OLD.persona_id, OLD.laboratorio_id, OLD.modo, OLD.estado_factor, 'baja');
     IF OLD.modo = 'acompanamiento' AND OLD.retirada_en IS NULL THEN
       PERFORM labden.escribir_bitacora(OLD.laboratorio_id, OLD.persona_id, OLD.modo, 'acompanamiento_fin', NULL, NULL, '{}');
     END IF;
     RETURN OLD;
   END IF;
 END $$;
+-- Orden: `validar_sesion` es BEFORE y `registrar_sesion` es AFTER, así que el rastro y la bitácora solo se escriben
+-- sobre una fila ya validada, y si fallan deshacen la sentencia entera. No dependen del orden alfabético de PostgreSQL.
 CREATE TRIGGER registrar_sesion AFTER INSERT OR UPDATE OR DELETE ON labden.sesiones
   FOR EACH ROW EXECUTE FUNCTION labden.registrar_sesion();
 
@@ -558,6 +588,9 @@ GRANT EXECUTE ON FUNCTION labden.laboratorio_actual(), labden.modo_actual(), lab
   labden.mis_laboratorios(), labden.tocar_sesion(), labden.registrar_evento(text, text, uuid, jsonb) TO labden_app;
 GRANT EXECUTE ON FUNCTION labden.sesion_pendiente(), labden.sesion_vigente_para_alta() TO labden_auth;
 
+-- Explícito en la migración, aunque los privilegios por defecto ya lo hagan: no depende de que `instalar` haya corrido
+-- (AGENTS.md §4; revisor-spec, hallazgo 2).
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA labden FROM PUBLIC;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA labden FROM labden_funciones;
 REVOKE TRIGGER ON labden.laboratorios, labden.persona_laboratorio, labden.bitacora, labden.sesiones,

@@ -150,6 +150,26 @@ describe('cuentas de base', () => {
     expect([...r].sort()).toEqual(['idle_in_transaction_session_timeout=10s', 'transaction_timeout=30s']);
   });
 
+  it('ADR-0008 2.1 labden_auth lleva tiempo máximo de transacción inactiva y de espera de bloqueo', async () => {
+    const r = await valor<string[]>(
+      base.admin,
+      "SELECT setconfig FROM pg_db_role_setting WHERE setrole = 'labden_auth'::regrole AND setdatabase = 0",
+    );
+    expect([...r].sort()).toEqual(['idle_in_transaction_session_timeout=10s', 'lock_timeout=5s']);
+  });
+
+  it('ADR-0002 instalar se detiene si una cuenta tiene una pertenencia que no es la de T3', async () => {
+    const entorno = { adminUrl: urlDeAdmin(base.entorno, base.nombre), claves: base.entorno.claves };
+    await base.admin.query('GRANT pg_read_all_data TO labden_app');
+    try {
+      await expect(instalar(entorno, CARPETA_MIGRACIONES)).rejects.toThrow(/labden_app es miembro de pg_read_all_data/);
+    } finally {
+      await base.admin.query('REVOKE pg_read_all_data FROM labden_app');
+    }
+    // Quitada la pertenencia, la instalación sigue.
+    await expect(instalar(entorno, CARPETA_MIGRACIONES)).resolves.toBeInstanceOf(Array);
+  });
+
   it('instalar dos veces no falla y deja lo mismo', async () => {
     const entorno = { adminUrl: urlDeAdmin(base.entorno, base.nombre), claves: base.entorno.claves };
     const primera = await instalar(entorno, CARPETA_MIGRACIONES);

@@ -52,6 +52,31 @@ export async function crearRoles(admin: Client, claves: ClavesDeCuentas): Promis
   // ADR-0002 C6 (propuestas que se miden): una transacción no se queda abierta para estirar una sesión.
   await admin.query("ALTER ROLE labden_app SET transaction_timeout = '30s'");
   await admin.query("ALTER ROLE labden_app SET idle_in_transaction_session_timeout = '10s'");
+  // `validar_sesion` bloquea la fila de la cuenta: una transacción olvidada de `labden_auth` no debe detener los inicios
+  // de sesión de esa persona (revisor-seguridad, menor 4).
+  await admin.query("ALTER ROLE labden_auth SET idle_in_transaction_session_timeout = '10s'");
+  await admin.query("ALTER ROLE labden_auth SET lock_timeout = '5s'");
+  await comprobarPertenencias(admin);
+}
+
+/**
+ * La única pertenencia permitida entre las cuentas es `labden_funciones` → `labden_dueno` (T3). Cualquier otra, puesta a
+ * mano o por una instalación vieja (por ejemplo `pg_read_all_data` a `labden_app`), detiene la instalación: no se
+ * quita sola, porque alguien la puso y debe revisarla una persona (revisor-seguridad, menor 3).
+ */
+export async function comprobarPertenencias(admin: Client): Promise<void> {
+  const r = await admin.query<{ rol: string; miembro: string }>(
+    `SELECT r.rolname AS rol, m.rolname AS miembro
+       FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+      WHERE (r.rolname = ANY($1) OR m.rolname = ANY($1))
+        AND NOT (r.rolname = 'labden_funciones' AND m.rolname = 'labden_dueno')
+      ORDER BY 1, 2`,
+    [[...CUENTAS_DE_SERVICIO]],
+  );
+  if (r.rows.length > 0) {
+    const lista = r.rows.map((f) => `${f.miembro} es miembro de ${f.rol}`).join('; ');
+    throw new Error(`pertenencias no permitidas entre cuentas de base: ${lista}. Revísalas y quítalas a mano.`);
+  }
 }
 
 /**

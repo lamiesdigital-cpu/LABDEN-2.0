@@ -62,7 +62,9 @@
       "pruebas/con-base/cobertura-rls.prueba.ts",
       "pruebas/con-base/nucleo-de-sesion.prueba.ts",
       "pruebas/con-base/estado-del-factor.prueba.ts",
-      "pruebas/con-base/control-ingenuo.prueba.ts"
+      "pruebas/con-base/control-ingenuo.prueba.ts",
+      "pruebas/con-base/separacion-basica.prueba.ts",
+      "pruebas/con-base/bitacora.prueba.ts"
     ]
   },
   "limitesVerificador": {

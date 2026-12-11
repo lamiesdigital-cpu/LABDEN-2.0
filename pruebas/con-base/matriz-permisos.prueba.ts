@@ -1,7 +1,8 @@
 // Matriz de permisos (T11; plan de P3, 8.2): lo que cada cuenta puede hacer, de tabla, de columna y de función, contra la
 // lista escrita en `apoyo/matriz-esperada.json`. Cualquier privilegio nuevo, de más o de menos, falla hasta que se
 // anota ahí, y el PR que lo anota lo muestra. La lista se escribió a mano contra la sección 6 y 7 del plan; el catálogo
-// solo la compara. `LABDEN_REGENERAR_MATRIZ=1` escribe el catálogo actual para revisarlo línea a línea con `git diff`.
+// solo la compara. `LABDEN_REGENERAR_MATRIZ=1` escribe el catálogo actual para revisarlo línea a línea con `git diff`, y
+// esa corrida siempre falla: una corrida que regenera nunca puede salir en verde (revisor-seguridad, menor 5).
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -26,6 +27,7 @@ describe('matriz de permisos contra el catálogo (T11)', () => {
       join(import.meta.dirname, 'apoyo', 'matriz-esperada.json'),
       JSON.stringify({ tablasGlobales, ...actual }, null, 2) + '\n',
     );
+    expect.fail('matriz regenerada: revisa el diff y vuelve a correr sin LABDEN_REGENERAR_MATRIZ');
   });
 
   it('los privilegios de tabla y de columna de cada cuenta son exactamente los anotados', async () => {

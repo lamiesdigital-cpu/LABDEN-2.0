@@ -8,8 +8,10 @@
 -- Tablas --------------------------------------------------------------------------------------------------------------
 CREATE TABLE labden.cuentas (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
-  -- Intercalación explícita: ni el CHECK ni la unicidad dependen del LC_CTYPE de la base (Q19). Con "C", lower()
-  -- solo baja las letras ASCII; el resto de la forma Unicode la fija `normalizarCorreo` (@labden/contratos).
+  -- Intercalación explícita: ni el CHECK ni la unicidad dependen del LC_CTYPE de la base (Q19). La unicidad compara
+  -- bytes ("C"); el CHECK baja a minúsculas con `pg_unicode_fast`, incorporada en PostgreSQL 18 y sin depender del
+  -- sistema, que da lo mismo que `toLowerCase()` de `normalizarCorreo` (@labden/contratos): ningún camino guarda
+  -- `ÑANDÚ@…` junto a `ñandú@…` (ADR-0008 sección 1; revisor-spec, hallazgo 3).
   correo text COLLATE "C" NOT NULL,
   nombre text NOT NULL,
   -- GEN-036: el enlace de recuperación solo sirve a cuentas activas. ADR-0008 sección 11 no la lista (D-P3-2).
@@ -19,7 +21,8 @@ CREATE TABLE labden.cuentas (
   protegido_suspendido_en timestamptz,
   ultimo_factor_pasado_en timestamptz,
   CONSTRAINT cuentas_correo_normalizado
-    CHECK (correo = lower(normalize(btrim(correo), NFC)) AND position('@' IN correo) > 1),
+    CHECK (correo = normalize(lower(normalize(btrim(correo), NFC) COLLATE pg_unicode_fast), NFC)
+           AND position('@' IN correo) > 1),
   CONSTRAINT cuentas_correo_unico UNIQUE (correo),
   CONSTRAINT cuentas_nombre_con_texto CHECK (btrim(nombre) <> '')
 );
@@ -72,6 +75,8 @@ END $$;
 CREATE TRIGGER operadores_validar BEFORE INSERT ON labden.operadores
   FOR EACH ROW EXECUTE FUNCTION labden.operadores_validar();
 
+-- Explícito en la migración: no depende de los privilegios por defecto que pone `instalar` (AGENTS.md §4).
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA labden FROM PUBLIC;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA labden FROM labden_funciones;
 REVOKE TRIGGER ON labden.operadores FROM labden_funciones;

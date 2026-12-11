@@ -67,8 +67,11 @@ export async function darFactor(base: BaseDePrueba, persona: string): Promise<vo
 export interface OpcionesSesion {
   persona: string;
   laboratorio?: string | null;
-  /** `sin_factor` (la persona no tiene factor) o `pasado` (tiene factor y lo pasó: pendiente y luego pasado). */
-  estado?: 'sin_factor' | 'pasado';
+  /**
+   * `sin_factor` (la persona no tiene factor), `pendiente` (tiene factor y aún no lo pasa; sin laboratorio) o `pasado`
+   * (tiene factor y lo pasó: pendiente y luego pasado).
+   */
+  estado?: 'sin_factor' | 'pendiente' | 'pasado';
   modo?: 'normal' | 'acompanamiento';
   /** Vigencia del acompañamiento (intervalo de PostgreSQL). Por omisión 15 minutos. */
   modoVence?: string;

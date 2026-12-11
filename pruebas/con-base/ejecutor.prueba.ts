@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { aplicarMigraciones, ErrorDeMigraciones } from '../../db/ejecutor.ts';
+import { CARPETA_MIGRACIONES } from '../../db/instalar.ts';
 import { crearBase, type BaseDePrueba } from './apoyo/base.ts';
 import { contar, filas, valor } from './apoyo/comprobar.ts';
 
@@ -115,6 +116,31 @@ describe('ejecutor de migraciones con base', () => {
     try {
       const dueno = await base2.cliente('labden_dueno');
       expect(await aplicarMigraciones(dueno, dir)).toEqual([]);
+    } finally {
+      await base2.destruir();
+    }
+  });
+});
+
+describe('las migraciones reales no dependen de los privilegios por defecto (revisor-spec, hallazgo 2)', () => {
+  it('ADR-0002 aunque falte la entrada de privilegios por defecto, ninguna función queda ejecutable por PUBLIC', async () => {
+    const base2 = await crearBase({ migrada: false });
+    try {
+      // Una base donde la entrada que pone `prepararBase` se perdió: las funciones nacerían ejecutables por todos.
+      await base2.admin.query(
+        'ALTER DEFAULT PRIVILEGES FOR ROLE labden_funciones GRANT EXECUTE ON FUNCTIONS TO PUBLIC',
+      );
+      const dueno = await base2.cliente('labden_dueno');
+      await aplicarMigraciones(dueno, CARPETA_MIGRACIONES);
+      const abiertas = await filas<{ proname: string }>(
+        base2.admin,
+        `SELECT p.proname FROM pg_proc p
+          WHERE p.pronamespace = 'labden'::regnamespace
+            AND (p.proacl IS NULL OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a
+                                              WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'))
+          ORDER BY 1`,
+      );
+      expect(abiertas.map((f) => f.proname)).toEqual([]);
     } finally {
       await base2.destruir();
     }

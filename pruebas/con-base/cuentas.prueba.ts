@@ -59,7 +59,7 @@ describe('cuentas: el correo es el identificador normalizado', () => {
     });
   });
 
-  it('Q19 el corpus (acentos, İ, ß, NFC y NFD) coincide con normalizarCorreo: la base acepta todo lo que sale de él', async () => {
+  it('Q19 la base acepta todo lo que sale de normalizarCorreo en el corpus (acentos, İ, ß, ǅ, NFC y NFD)', async () => {
     const corpus = [
       'Ana@Corpus.TEST',
       '  mayusculas@CORPUS.test  ',
@@ -83,8 +83,18 @@ describe('cuentas: el correo es el identificador normalizado', () => {
     });
   });
 
-  it('Q19 la base rechaza lo que normalizarCorreo habría cambiado en ASCII, en NFD o en espacios', async () => {
-    const corpus = ['Ana@Ejemplo.TEST', '  espacios@ejemplo.test  ', 'josé@ejemplo.test', 'JOSÉ@ejemplo.test'];
+  it('Q19 la base rechaza lo que normalizarCorreo habría cambiado: mayúsculas, también fuera de ASCII, NFD o espacios', async () => {
+    const corpus = [
+      'Ana@Ejemplo.TEST',
+      '  espacios@ejemplo.test  ',
+      'josé@ejemplo.test',
+      'JOSÉ@ejemplo.test',
+      // Mayúsculas fuera de ASCII: la base también las rechaza (ADR-0008 sección 1).
+      'ÑANDÚ@ejemplo.test',
+      'élan@EJEMPLO.test',
+      'ǅ@ejemplo.test',
+      'ΟΔΟΣ@ejemplo.test',
+    ];
     await base.transaccion('labden_auth', async (c) => {
       for (const crudo of corpus) {
         expect(normalizarCorreo(crudo)).not.toBe(crudo);
@@ -93,7 +103,7 @@ describe('cuentas: el correo es el identificador normalizado', () => {
     });
   });
 
-  it('Q19 la columna correo usa la intercalación C: el CHECK no depende del LC_CTYPE de la base', async () => {
+  it('Q19 la columna correo compara con C y el CHECK baja a minúsculas con pg_unicode_fast: nada depende del LC_CTYPE', async () => {
     expect(
       await valor<string>(
         base.admin,
@@ -101,13 +111,17 @@ describe('cuentas: el correo es el identificador normalizado', () => {
           WHERE a.attrelid = 'labden.cuentas'::regclass AND a.attname = 'correo'`,
       ),
     ).toBe('C');
-    // Con C, lower() solo baja el ASCII: una letra acentuada en mayúscula pasa el CHECK. Bajarla es trabajo de
-    // normalizarCorreo (un solo lugar, en el servidor); la base no cambia de respuesta según la configuración regional.
-    await base.transaccion('labden_auth', async (c) => {
-      await c.query('SAVEPOINT s');
-      await c.query('INSERT INTO labden.cuentas (correo, nombre) VALUES ($1, $2)', ['É@corpus.test', 'Regional']);
-      await c.query('ROLLBACK TO SAVEPOINT s');
-    });
+    // La intercalación del CHECK es la incorporada de PostgreSQL 18, no una del sistema operativo.
+    expect(
+      await valor<string>(
+        base.admin,
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'cuentas_correo_normalizado'",
+      ),
+    ).toContain('pg_unicode_fast');
+    // Una letra acentuada en mayúscula ya no pasa (ADR-0008 sección 1; revisor-spec, hallazgo 3).
+    await base.transaccion('labden_auth', (c) =>
+      rechaza(c, 'INSERT INTO labden.cuentas (correo, nombre) VALUES ($1, $2)', ['É@corpus.test', 'Regional'], '23514'),
+    );
   });
 
   it('un nombre en blanco se rechaza y una cuenta nace activa', async () => {

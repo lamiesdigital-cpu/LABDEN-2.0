@@ -138,6 +138,8 @@ END $$;
 CREATE TRIGGER enlaces_validar BEFORE UPDATE ON labden.enlaces
   FOR EACH ROW EXECUTE FUNCTION labden.enlaces_validar();
 
+-- Explícito en la migración: no depende de los privilegios por defecto que pone `instalar` (AGENTS.md §4).
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA labden FROM PUBLIC;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA labden FROM labden_funciones;
 REVOKE TRIGGER ON labden.llaves_acceso, labden.enlaces FROM labden_funciones;
