@@ -110,3 +110,10 @@ David (2026-12-10) acepta **Argon2id (A1)** y el comportamiento ante falla del s
 - https://pages.nist.gov/800-63-4/sp800-63b.html (§3.1.1.2)
 - https://haveibeenpwned.com/API/v3#PwnedPasswords
 - Informe `docs/specs/minado/transversal-web-labden-2026-12-10.md` (R3, MIN-AUT-005, MIN-AUT-015)
+
+## Nota posterior (2026-12-11): ADR-0008
+ADR-0008 (aceptado por David el 2026-12-11) precisa este ADR; lo decidido arriba no se reescribe.
+- El token de sesión tiene **256 bits** (este ADR no fijaba un número; el piso de 128 bits venía de ADR-0002 y
+  ADR-0003) y se guarda como `sha256`.
+- Cerrar sesión borra la fila.
+- Argon2id se calcula con `crypto.argon2` de Node 24 (desde v24.7.0), sin biblioteca externa (ADR-0008, sección 1).
