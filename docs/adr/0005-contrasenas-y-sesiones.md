@@ -81,11 +81,16 @@ hash simultáneos y los demás esperan su turno.
 - La sesión en Postgres guarda el **hash** (`sha256`) del identificador, nunca el identificador; además de persona,
   laboratorio y momento de la autenticación original, lleva el **modo** (normal o acompañamiento) y sus vencimientos.
 - Solo el módulo de inicio de sesión (`labden_auth`, ADR-0003) crea, renueva o borra sesiones; la aplicación no puede
-  leerlas ni escribirlas.
+  leerlas ni escribirlas: lo único que hace es marcar el último uso con una función (`tocar_sesion`), para que la base
+  aplique la inactividad sin que el módulo de inicio de sesión esté en cada petición.
 - **Renovar el identificador o cambiar de laboratorio abre una sesión nueva** (otra fila, otro hash) que conserva el
   momento de la autenticación original; la base no deja cambiar la persona, el modo ni el laboratorio de una sesión.
 - El identificador retirado queda marcado como retirado (para detectar su reutilización, GEN-042) y **la base lo deja
-  de aceptar** en cuanto pasa la ventana de gracia; una sesión retirada nunca da acceso más allá de esa ventana.
+  de aceptar** en cuanto pasa la ventana de gracia; una sesión retirada nunca da acceso más allá de esa ventana, y no
+  se puede «des-retirar». Probado en `pruebas/poc/adr-0002/`.
+- La base también impone, por el disparador de `sesiones`: la hora de la autenticación original no cambia ni puede
+  estar en el futuro; el vencimiento nunca crece y no pasa de 12 horas desde esa hora ni del límite más estricto del
+  laboratorio (GEN-110); y la sesión deja de servir tras el tiempo de inactividad. Probado en la misma prueba.
 - La aplicación entrega el identificador a la base en cada transacción, como parámetro, para que la base derive el
   laboratorio (ADR-0002).
 

@@ -88,7 +88,7 @@ SELECT prueba.igual('ninguna cuenta de servicio es superusuario ni tiene BYPASSR
 SELECT prueba.igual('todas las tablas de labden tienen seguridad por filas forzada, salvo las globales listadas',
   (SELECT string_agg(relname, ',' ORDER BY relname) FROM pg_class
    WHERE relnamespace = 'labden'::regnamespace AND relkind = 'r' AND NOT relforcerowsecurity),
-  'credenciales,operadores,sesiones');
+  'credenciales,operadores,registro_sesiones,sesiones');
 
 -- 1. Separación básica (GEN-100, GEN-104) -----------------------------------------------------------------------------
 SET ROLE labden_app;
@@ -307,6 +307,88 @@ SELECT prueba.igual('el módulo de inicio de sesión acepta la invitación de B 
 SELECT prueba.falla('una invitación no se usa dos veces',
   $q$SELECT labden.aceptar_invitacion('invitacion-b', 'a1000000-0000-0000-0000-000000000000')$q$);
 RESET ROLE;
+
+-- 7b. Ronda 3 de Fable: retiro, inactividad, límites, rastro y fin del acompañamiento --------------------------------
+UPDATE labden.laboratorios SET limite_sesion = interval '10 minutes' WHERE id = 'b0000000-0000-0000-0000-000000000000';
+SET ROLE labden_auth;
+INSERT INTO labden.sesiones (token_hash, persona_id, laboratorio_id, vence, retirada_en) VALUES
+  (sha256(convert_to('tok-ana-retirada', 'UTF8')), 'a1000000-0000-0000-0000-000000000000',
+   'a0000000-0000-0000-0000-000000000000', now() + interval '1 hour', now() - interval '1 minute'),
+  (sha256(convert_to('tok-ana-en-gracia', 'UTF8')), 'a1000000-0000-0000-0000-000000000000',
+   'a0000000-0000-0000-0000-000000000000', now() + interval '1 hour', now());
+INSERT INTO labden.sesiones (token_hash, persona_id, laboratorio_id, vence, ultimo_uso) VALUES
+  (sha256(convert_to('tok-ana-inactiva', 'UTF8')), 'a1000000-0000-0000-0000-000000000000',
+   'a0000000-0000-0000-0000-000000000000', now() + interval '1 hour', now() - interval '31 minutes');
+INSERT INTO labden.sesiones (token_hash, persona_id, laboratorio_id, vence) VALUES
+  (sha256(convert_to('tok-ana-larga', 'UTF8')), 'a1000000-0000-0000-0000-000000000000',
+   'a0000000-0000-0000-0000-000000000000', now() + interval '48 hours'),
+  (sha256(convert_to('tok-beto-b', 'UTF8')), 'b1000000-0000-0000-0000-000000000000',
+   'b0000000-0000-0000-0000-000000000000', now() + interval '12 hours');
+SELECT prueba.igual('la base recorta una sesión a 12 h desde la autenticación original',
+  (SELECT vence <= autenticada_en + interval '12 hours' FROM labden.sesiones
+   WHERE token_hash = sha256(convert_to('tok-ana-larga', 'UTF8'))), true);
+SELECT prueba.igual('la base aplica el límite más estricto del laboratorio B (10 min)',
+  (SELECT vence <= autenticada_en + interval '10 minutes' FROM labden.sesiones
+   WHERE token_hash = sha256(convert_to('tok-beto-b', 'UTF8'))), true);
+SELECT prueba.falla('el módulo de inicio de sesión no puede alargar una sesión',
+  $q$UPDATE labden.sesiones SET vence = vence + interval '1 hour' WHERE token_hash = sha256(convert_to('tok-ana', 'UTF8'))$q$);
+SELECT prueba.falla('el módulo de inicio de sesión no puede reiniciar el reloj de la autenticación original',
+  $q$UPDATE labden.sesiones SET autenticada_en = now() WHERE token_hash = sha256(convert_to('tok-ana', 'UTF8'))$q$);
+SELECT prueba.falla('un identificador retirado no se puede des-retirar',
+  $q$UPDATE labden.sesiones SET retirada_en = NULL WHERE token_hash = sha256(convert_to('tok-ana-retirada', 'UTF8'))$q$);
+SELECT prueba.falla('el módulo de inicio de sesión no lee el rastro de sesiones', $q$SELECT count(*) FROM labden.registro_sesiones$q$);
+SELECT prueba.falla('el módulo de inicio de sesión no borra el rastro de sesiones', $q$DELETE FROM labden.registro_sesiones$q$);
+RESET ROLE;
+SELECT prueba.igual('toda sesión creada quedó en el rastro', (SELECT count(*) FROM labden.registro_sesiones),
+  (SELECT count(*) FROM labden.sesiones));
+
+SET ROLE labden_app;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-ana-retirada', true);
+  PERFORM prueba.igual('identificador retirado fuera de la gracia: no ve nada', (SELECT count(*) FROM labden.ordenes), 0::bigint);
+END $$;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-ana-en-gracia', true);
+  PERFORM prueba.igual('identificador retirado dentro de la gracia: sigue viendo (dos pestañas)',
+    (SELECT count(*) > 0 FROM labden.ordenes), true);
+END $$;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-ana-inactiva', true);
+  PERFORM prueba.igual('sesión inactiva más de 30 min: no ve nada', (SELECT count(*) FROM labden.ordenes), 0::bigint);
+END $$;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-ana', true);
+  PERFORM labden.tocar_sesion();
+  PERFORM prueba.falla('la aplicación sigue sin poder escribir sesiones directamente',
+    $q$UPDATE labden.sesiones SET ultimo_uso = now()$q$);
+END $$;
+RESET ROLE;
+SELECT prueba.igual('tocar_sesion movió el último uso sin escribir «renovación» en la bitácora',
+  (SELECT count(*) FROM labden.bitacora WHERE accion = 'renovación de acompañamiento'), 0::bigint);
+-- Quitar a un operador corta su acompañamiento al instante.
+DELETE FROM labden.operadores WHERE persona_id = '01000000-0000-0000-0000-000000000000';
+SET ROLE labden_app;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-oscar-acomp', true);
+  PERFORM prueba.igual('quitar a un operador corta su acompañamiento', (SELECT count(*) FROM labden.ordenes), 0::bigint);
+END $$;
+RESET ROLE;
+INSERT INTO labden.operadores VALUES ('01000000-0000-0000-0000-000000000000');
+-- Borrar la fila de pertenencia también corta el acceso.
+DELETE FROM labden.persona_laboratorio
+WHERE persona_id = 'd1000000-0000-0000-0000-000000000000' AND laboratorio_id = 'b0000000-0000-0000-0000-000000000000';
+SET ROLE labden_app;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-dora-b', true);
+  PERFORM prueba.igual('borrar la pertenencia corta la sesión de Dora en B', (SELECT count(*) FROM labden.ordenes), 0::bigint);
+END $$;
+RESET ROLE;
+-- Cerrar el acompañamiento deja su fin en la bitácora (GEN-110).
+SET ROLE labden_auth;
+DELETE FROM labden.sesiones WHERE token_hash = sha256(convert_to('tok-oscar-acomp', 'UTF8'));
+RESET ROLE;
+SELECT prueba.igual('el fin del acompañamiento quedó en la bitácora',
+  (SELECT count(*) FROM labden.bitacora WHERE accion = 'fin de acompañamiento'), 1::bigint);
 
 -- 8. Respaldo: lee todo, no escribe nada -------------------------------------------------------------------------------
 SET ROLE labden_respaldo;

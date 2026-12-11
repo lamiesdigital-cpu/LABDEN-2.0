@@ -56,4 +56,27 @@ if [ "$FILAS" = "$ESPERADO" ]; then
 else
   echo "FALLA: C4 (respaldadas $FILAS de $ESPERADO)"; exit 1
 fi
+echo "== C1 (control): con el token escrito en el texto de la consulta, la otra conexión sí lo ve"
+CONSULTA_MALA="select set_config('app.sesion', 'tok-escrito-c1', true), pg_sleep(4)"
+docker exec -i "$NOMBRE" psql -U labden_app -d reforzado -q <<<"$CONSULTA_MALA" >/dev/null &
+sleep 2
+FUGA_MALA=$(docker exec "$NOMBRE" psql -U labden_app -d reforzado -tAc \
+  "select count(*) from pg_stat_activity where query like '%tok-escrito-c1%' and query not like '%pg_stat_activity%'")
+wait
+if [ "$FUGA_MALA" = "1" ]; then echo "OK: el control muestra la fuga; la comprobación de C1 detecta lo que debe"
+else echo "FALLA: el control de C1 no vio la fuga ($FUGA_MALA)"; exit 1; fi
+
+echo "== C1 (registros): con todo registrado, el token enlazado no aparece en el registro de la base"
+docker exec "$NOMBRE" psql -U postgres -q -c "alter system set log_statement = 'all'" \
+  -c "alter system set log_parameter_max_length = 0" -c "alter system set log_parameter_max_length_on_error = 0" \
+  -c "select pg_reload_conf()" >/dev/null
+sleep 1
+CONSULTA_LOG='select set_config('"'"'app.sesion'"'"', $1, true) \bind tok-registro-c1 \g'
+docker exec -i "$NOMBRE" psql -U labden_app -d reforzado -q <<<"$CONSULTA_LOG" >/dev/null
+docker exec -i "$NOMBRE" psql -U labden_app -d reforzado -q <<<"select 'control-registro-c1'" >/dev/null
+sleep 1
+REG=$(docker logs "$NOMBRE" 2>&1)
+if grep -q "control-registro-c1" <<<"$REG" && ! grep -q "tok-registro-c1" <<<"$REG"; then
+  echo "OK: el registro guarda las consultas pero no el valor del token"
+else echo "FALLA: C1 registros"; exit 1; fi
 echo "TODO EN VERDE"

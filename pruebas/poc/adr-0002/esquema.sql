@@ -36,7 +36,8 @@ CREATE TABLE labden.operadores (                  -- quién es operador de la pl
 );
 CREATE TABLE labden.laboratorios (
   id uuid PRIMARY KEY,
-  nombre text NOT NULL
+  nombre text NOT NULL,
+  limite_sesion interval                          -- GEN-037: el laboratorio puede endurecer el límite; nulo = no
 );
 CREATE TABLE labden.sesiones (
   token_hash bytea PRIMARY KEY,                   -- sha256 del token; el token nunca se guarda
@@ -44,7 +45,18 @@ CREATE TABLE labden.sesiones (
   laboratorio_id uuid REFERENCES labden.laboratorios(id),   -- nulo hasta elegir laboratorio
   modo text NOT NULL DEFAULT 'normal' CHECK (modo IN ('normal', 'acompanamiento')),
   modo_vence timestamptz,                         -- solo en acompañamiento (15 min, GEN-110)
-  vence timestamptz NOT NULL
+  autenticada_en timestamptz NOT NULL DEFAULT now(),  -- autenticación original; el límite absoluto cuenta desde aquí
+  ultimo_uso timestamptz NOT NULL DEFAULT now(),  -- inactividad (30 min, ADR-0005); lo mueve tocar_sesion()
+  retirada_en timestamptz,                        -- identificador retirado al renovarse (GEN-042)
+  vence timestamptz NOT NULL                      -- límite absoluto; la base lo recorta (12 h o el del laboratorio)
+);
+-- Rastro de solo agregar de toda sesión creada: la única detección si se compromete labden_auth, que no lo puede
+-- leer, cambiar ni borrar.
+CREATE TABLE labden.registro_sesiones (
+  persona_id uuid NOT NULL,
+  laboratorio_id uuid,
+  modo text NOT NULL,
+  creada_en timestamptz NOT NULL DEFAULT statement_timestamp()
 );
 
 -- Tablas de laboratorio -----------------------------------------------------------------------------------------------
@@ -90,8 +102,14 @@ GRANT SELECT ON labden.sesiones, labden.operadores, labden.cuentas, labden.labor
   labden.persona_laboratorio, labden.invitaciones TO labden_funciones;
 GRANT INSERT ON labden.laboratorios, labden.persona_laboratorio, labden.bitacora TO labden_funciones;
 GRANT UPDATE (usada) ON labden.invitaciones TO labden_funciones;
+GRANT UPDATE (ultimo_uso) ON labden.sesiones TO labden_funciones;
+GRANT INSERT ON labden.registro_sesiones TO labden_funciones;
 GRANT CREATE ON SCHEMA labden TO labden_funciones;   -- solo mientras se crean las funciones
 SET ROLE labden_funciones;
+
+-- Ventana de gracia de un identificador retirado (ADR-0005). *Propuesta:* 30 segundos; se ajusta al implementar.
+CREATE FUNCTION labden.gracia_retiro() RETURNS interval
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$ SELECT interval '30 seconds' $$;
 
 -- Lee la sesión de la transacción a partir del token. Sin token, token falso o sesión vencida: no devuelve nada.
 CREATE FUNCTION labden.sesion_actual()
@@ -101,6 +119,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   FROM labden.sesiones s
   WHERE s.token_hash = sha256(convert_to(nullif(current_setting('app.sesion', true), ''), 'UTF8'))
     AND s.vence > statement_timestamp()              -- hora de cada sentencia, no del inicio de la transacción
+    AND s.ultimo_uso > statement_timestamp() - interval '30 minutes'                       -- inactividad
+    AND (s.retirada_en IS NULL OR s.retirada_en > statement_timestamp() - labden.gracia_retiro())  -- retiro
     AND (
       -- C2: la pertenencia se vuelve a comprobar en cada consulta; una baja corta el acceso al instante.
       (s.modo = 'normal' AND (s.laboratorio_id IS NULL OR EXISTS (
@@ -119,6 +139,15 @@ $$;
 CREATE FUNCTION labden.modo_actual() RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   SELECT modo FROM labden.sesion_actual()
+$$;
+
+-- Marca el uso de la sesión de la transacción (inactividad). La llama la aplicación en cada petición, así que
+-- labden_auth no está en el camino de cada petición. Solo mueve ultimo_uso de la propia sesión válida.
+CREATE FUNCTION labden.tocar_sesion() RETURNS void
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  UPDATE labden.sesiones SET ultimo_uso = statement_timestamp()
+  WHERE token_hash = sha256(convert_to(nullif(current_setting('app.sesion', true), ''), 'UTF8'))
+    AND EXISTS (SELECT 1 FROM labden.sesion_actual())
 $$;
 
 -- B3: lista los laboratorios de la persona de la sesión. No recibe a la persona como dato.
@@ -175,9 +204,20 @@ BEGIN
   -- C3 y GEN-006: una sesión nunca cambia de persona, de modo ni de laboratorio; elegir laboratorio abre una sesión
   -- nueva (otro token). Solo se pueden mover sus vencimientos (renovar).
   IF TG_OP = 'UPDATE' AND (NEW.token_hash <> OLD.token_hash OR NEW.persona_id <> OLD.persona_id
-       OR NEW.modo <> OLD.modo OR NEW.laboratorio_id IS DISTINCT FROM OLD.laboratorio_id) THEN
-    RAISE EXCEPTION 'una sesión no cambia de persona, modo ni laboratorio' USING ERRCODE = '42501';
+       OR NEW.modo <> OLD.modo OR NEW.laboratorio_id IS DISTINCT FROM OLD.laboratorio_id
+       OR NEW.autenticada_en <> OLD.autenticada_en
+       OR (OLD.retirada_en IS NOT NULL AND NEW.retirada_en IS DISTINCT FROM OLD.retirada_en)
+       OR NEW.vence > OLD.vence) THEN
+    RAISE EXCEPTION 'una sesión no cambia de persona, modo, laboratorio ni origen, no se des-retira ni se alarga'
+      USING ERRCODE = '42501';
   END IF;
+  IF NEW.autenticada_en > statement_timestamp() THEN
+    RAISE EXCEPTION 'autenticación en el futuro' USING ERRCODE = '42501';
+  END IF;
+  -- GEN-037: la base recorta el límite absoluto a 12 h desde la autenticación original, o al del laboratorio si lo
+  -- endureció.
+  NEW.vence := least(NEW.vence, NEW.autenticada_en + interval '12 hours',
+                     NEW.autenticada_en + (SELECT l.limite_sesion FROM labden.laboratorios l WHERE l.id = NEW.laboratorio_id));
   IF NEW.laboratorio_id IS NULL THEN
     IF NEW.modo <> 'normal' THEN RAISE EXCEPTION 'acompañamiento sin laboratorio' USING ERRCODE = '42501'; END IF;
     RETURN NEW;
@@ -201,25 +241,38 @@ END $$;
 -- si no se puede escribir, la sesión no se crea.
 CREATE FUNCTION labden.registrar_acompanamiento() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE v_accion text;
 BEGIN
-  IF NEW.modo = 'acompanamiento' THEN
+  IF TG_OP = 'INSERT' THEN
+    INSERT INTO labden.registro_sesiones (persona_id, laboratorio_id, modo)
+    VALUES (NEW.persona_id, NEW.laboratorio_id, NEW.modo);
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.modo = 'acompanamiento' AND OLD.retirada_en IS NULL THEN v_accion := 'fin de acompañamiento'; END IF;
+  ELSIF NEW.modo = 'acompanamiento' THEN
+    v_accion := CASE
+      WHEN TG_OP = 'INSERT' THEN 'inicio de acompañamiento'
+      WHEN NEW.retirada_en IS NOT NULL AND OLD.retirada_en IS NULL THEN 'fin de acompañamiento'
+      WHEN NEW.modo_vence IS DISTINCT FROM OLD.modo_vence THEN 'renovación de acompañamiento'
+    END;                                          -- mover ultimo_uso o recortar vence no escribe nada
+  END IF;
+  IF v_accion IS NOT NULL THEN
     INSERT INTO labden.bitacora (laboratorio_id, persona_id, accion)
-    VALUES (NEW.laboratorio_id, NEW.persona_id,
-            CASE TG_OP WHEN 'INSERT' THEN 'inicio de acompañamiento' ELSE 'renovación de acompañamiento' END);
+    VALUES (coalesce(NEW.laboratorio_id, OLD.laboratorio_id), coalesce(NEW.persona_id, OLD.persona_id), v_accion);
   END IF;
   RETURN NULL;
 END $$;
 
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA labden FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION labden.sesion_actual(), labden.laboratorio_actual(), labden.modo_actual(),
-  labden.mis_laboratorios(), labden.crear_laboratorio(uuid, text) TO labden_app;
+  labden.mis_laboratorios(), labden.crear_laboratorio(uuid, text), labden.tocar_sesion() TO labden_app;
 GRANT EXECUTE ON FUNCTION labden.aceptar_invitacion(text, uuid) TO labden_auth;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA labden FROM labden_funciones;
 
 CREATE TRIGGER sesiones_validar BEFORE INSERT OR UPDATE ON labden.sesiones
   FOR EACH ROW EXECUTE FUNCTION labden.validar_sesion();
-CREATE TRIGGER sesiones_bitacora AFTER INSERT OR UPDATE ON labden.sesiones
+CREATE TRIGGER sesiones_bitacora AFTER INSERT OR UPDATE OR DELETE ON labden.sesiones
   FOR EACH ROW EXECUTE FUNCTION labden.registrar_acompanamiento();
 -- Las funciones nuevas de labden_funciones no nacen ejecutables por todos.
 ALTER DEFAULT PRIVILEGES FOR ROLE labden_funciones REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

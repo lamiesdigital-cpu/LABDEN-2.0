@@ -67,13 +67,14 @@ y revisión de seguridad de su configuración (`revisor-seguridad`) en el PR que
 ### Ajuste por ADR-0002 (David, 2026-12-10)
 - Better Auth se conecta a la base **solo** con la cuenta `labden_auth`, en una conexión aparte de la del resto de la
   aplicación. Esa cuenta lee y escribe cuentas, credenciales, sesiones, contadores del freno y las tablas del segundo
-  factor; no ve datos de laboratorio ni la relación persona–laboratorio.
+  factor; no ve datos de laboratorio ni puede leer las pertenencias (aunque se entera de ellas al crear sesiones,
+  ADR-0002).
 - **No se usa su complemento de organizaciones.** Miembros e invitaciones van por nuestras tablas y funciones
   (`persona_laboratorio`, `aceptar_invitacion`), probadas en `pruebas/poc/adr-0002/`. Así el módulo de inicio de
   sesión no puede meter a nadie en un laboratorio.
-- La sesión guarda solo el hash del token (ADR-0005), y el token tiene al menos 128 bits al azar. Si Better Auth
-  guarda el token tal cual en su propia tabla, esa tabla queda solo para `labden_auth`, y la tabla `sesiones` de
-  ADR-0002, con el hash, la escribe el mismo módulo. Se confirma en su documentación y en el PR que la introduzca.
+- La sesión guarda **solo el hash** del token (ADR-0005), y el token tiene al menos 128 bits al azar. Ninguna tabla
+  guarda el token tal cual. Se confirma en su documentación y en el PR que la introduzca; si Better Auth no puede, se
+  detiene esa parte y se consulta a David.
 - Crear o abrir una sesión, renovar su identificador y cambiar de laboratorio los hace solo este módulo, y siempre como
   **una sesión nueva** (otro token, GEN-006); la base rechaza cualquier otro cambio (ADR-0002).
 - **Cuidado de `labden_auth`:** es la cuenta más sensible del sistema. Sus credenciales viven solo en el módulo de

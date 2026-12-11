@@ -1,7 +1,8 @@
 # ADR-0002 (ADR-T1): Cómo separa la base a los laboratorios
 
-- **Estado:** propuesto — **pendiente de segunda opinión** (David hará una auditoría externa antes de aceptarlo)
-- **Fecha:** 2026-12-10 (corregido el mismo día tras las rondas 1 y 2 de la auditoría Fable)
+- **Estado:** propuesto — la segunda opinión (auditoría Fable, ronda 3) salió **aprobado con condiciones**; solo falta
+  la decisión de David sobre la custodia de `labden_auth` (condición 2, ver «Decisión»)
+- **Fecha:** 2026-12-10 (corregido el mismo día tras las rondas 1, 2 y 3 de la auditoría Fable)
 - **Decide:** David
 - **Cumple:** GEN-100 a GEN-104, GEN-003, GEN-004, GEN-006, GEN-110 (solo lectura impuesto por la base) y GEN-031 (en
   la parte de base). Fija el nombre de la columna que separa a los laboratorios (`AGENTS.md` §0). Sigue `AGENTS.md` §4.
@@ -62,7 +63,16 @@ Lo que dice la documentación oficial de PostgreSQL (versión actual):
   (`log_parameter_max_length = 0`), y en Cloud SQL se confirma lo mismo para Query Insights y pgaudit.
 - El token vive solo en su transacción (`set_config(..., true)`); en la siguiente ya no está.
 - Un identificador retirado (al renovarse, ADR-0005) deja de dar acceso en cuanto pasa su ventana de gracia: la
-  función que lee la sesión lo rechaza. *Pendiente de la prueba de concepto:* se agrega con el valor de la ventana.
+  función que lee la sesión lo rechaza en cada consulta (*propuesta:* 30 segundos, se ajusta al medir). Probado.
+- **Límites de la sesión que impone la base (ronda 3):** la hora de inicio de sesión (`autenticada_en`) no se puede
+  cambiar ni poner en el futuro; el vencimiento nunca crece y nunca pasa de 12 horas desde el inicio de sesión ni del
+  límite más estricto que fije el laboratorio (GEN-110); una sesión retirada no se puede «des-retirar»; y la sesión
+  deja de servir tras 30 minutos sin uso (*propuesta*). El «último uso» lo mueve la aplicación con una función
+  (`tocar_sesion`), para que el módulo de inicio de sesión no esté en cada petición. Todo esto vive en el disparador
+  de `sesiones`, así que ni un error del módulo de inicio de sesión lo salta.
+- **Rastro de sesiones:** cada sesión creada, cambiada o borrada deja una fila en `registro_sesiones`, que nadie puede
+  cambiar ni borrar y que `labden_auth` no puede leer. El inicio, la renovación y el fin de cada acompañamiento quedan
+  además en la bitácora del laboratorio, escritos por la base.
 - **La pertenencia se vuelve a comprobar en cada consulta (C2):** si el laboratorio da de baja a una persona, su sesión
   abierta deja de ver datos al instante, aunque nadie la haya cerrado. Cerrar las sesiones de una baja le toca al
   módulo de inicio de sesión (ADR-0005), pero la base no depende de eso.
@@ -78,7 +88,7 @@ Lo que dice la documentación oficial de PostgreSQL (versión actual):
 | `labden_dueno` | Migraciones; nunca la usa un servicio en marcha | Dueña de tablas. Las migraciones de datos llevan una política explícita para ella, revisada en su PR; nunca se quita `FORCE`. |
 | `labden_funciones` | Dueña de las funciones `SECURITY DEFINER`; sin inicio de sesión | Solo lo que cada función necesita, con política y `GRANT` explícitos por tabla. Cada función nueva es cambio de riesgo alto y entra en la evidencia de base. |
 | `labden_app` | La aplicación | Datos de laboratorio según las políticas. De cuentas, solo `id` y `nombre` de las personas de su laboratorio. **Nada** de credenciales, correos, sesiones, contadores ni operadores. |
-| `labden_auth` | **Solo el módulo de inicio de sesión** (Better Auth), con su propia conexión | Lee y escribe cuentas, credenciales (hashes), sesiones y contadores del freno (GEN-033). **No ve** datos de laboratorio ni la relación persona–laboratorio. |
+| `labden_auth` | **Solo el módulo de inicio de sesión** (Better Auth), con su propia conexión | Lee y escribe cuentas, credenciales (hashes), sesiones, contadores del freno (GEN-033) y las tablas del segundo factor, llaves de acceso y enlaces de recuperación (ADR-0004). **No ve** datos de laboratorio ni puede leer la tabla de pertenencias; aun así, **se entera** de qué persona trabaja en qué laboratorio, porque crea sesiones y el disparador le dice si una pertenencia existe. No ve quién es operador ni los permisos: lo que ADR-0004 necesite de eso (por ejemplo, exigir segundo factor a operadores) se le da por una función de lista cerrada. |
 | `labden_plataforma` | Tareas programadas de la plataforma (cifras agregadas GEN-011, purga GEN-160) | Solo funciones de su lista cerrada; credenciales solo en esas tareas, nunca en el servicio de la aplicación. |
 | `labden_respaldo` | Respaldo lógico (ADR-0006) | **Lee todo** con políticas explícitas de lectura tabla por tabla (no `BYPASSRLS`); no escribe nada; credenciales solo en la tarea de respaldo. Es el único que cruza laboratorios en lectura, y por eso su acceso es el más vigilado. |
 
@@ -171,8 +181,8 @@ la aplicación, y su uso queda en los registros del proveedor.
 borra. Sin nube, sin datos reales, sin tocar ninguna base de trabajo.
 1. **Control (debe fallar la seguridad):** con la variante ingenua, la aplicación lee otro laboratorio fijando la
    variable y mueve su sesión a otro laboratorio. Las dos cosas ocurrieron, como se esperaba.
-2. **Diseño reforzado:** 68 comprobaciones, todas en verde (65 en SQL y 3 con conexiones y herramientas reales),
-   entre ellas:
+2. **Diseño reforzado:** 86 comprobaciones, todas en verde (en SQL y con conexiones y herramientas reales), entre
+   ellas:
    - **B1:** la aplicación no puede crear, leer ni cambiar sesiones, ni cambiar correos, ni hacerse operador; ni el
      módulo de inicio de sesión puede poner a alguien en un laboratorio ajeno ni abrir un acompañamiento indebido.
    - **B2:** la aplicación no lee hashes ni correos; el módulo de inicio de sesión sí lee el hash y no ve órdenes ni
@@ -185,6 +195,12 @@ borra. Sin nube, sin datos reales, sin tocar ninguna base de trabajo.
      una sesión abierta (C2); una sesión no cambia de laboratorio ni de persona (C3); `pg_dump` con
      `labden_respaldo` respalda todas las filas y sin la opción se niega (C4); en acompañamiento tampoco se escribe
      por una función (C7).
+   - **Condiciones de la ronda 3:** una sesión retirada deja de servir pasada la gracia y sirve dentro de ella; la
+     inactividad corta la sesión; el tope de 12 horas y el límite más estricto de un laboratorio (10 minutos en la
+     prueba) se imponen; no se alarga una sesión ni se reinicia su hora de inicio; no se «des-retira»; `labden_auth`
+     no lee ni borra el rastro; quitar a un operador corta su acompañamiento; el fin del acompañamiento queda en la
+     bitácora; y con el registro de todas las consultas encendido y `log_parameter_max_length = 0`, el token enlazado
+     no aparece en los registros del servidor (el control con el token escrito en la consulta sí lo deja ver).
    - Además: separación básica, llave compuesta, unicidad por laboratorio, sesión vencida, operador, invitaciones
      personales, bitácora del acompañamiento escrita por la base, sin tablas temporales y costo.
 3. **No cubre todavía:** `labden_plataforma` y sus funciones (GEN-011, GEN-051), los contadores del freno y el inicio
@@ -193,37 +209,48 @@ borra. Sin nube, sin datos reales, sin tocar ninguna base de trabajo.
 
 ## Decisión
 David (2026-12-10) **elige la opción 1 con la variante reforzada**, y para B2 **una cuarta cuenta de base solo para el
-módulo de inicio de sesión**. No se acepta hasta la auditoría externa que hará David; mientras tanto, el estado sigue
-«propuesto».
+módulo de inicio de sesión**. La segunda opinión es la auditoría Fable (rondas 1 a 3). **Antes de migrar clientes
+reales (ola 1b) habrá una revisión de seguridad por una persona experta.**
 
-**Pendiente de David (C5):** el complemento de organizaciones de Better Auth (ADR-0003) maneja miembros e
-invitaciones en sus propias tablas, con la conexión de `labden_auth`. Si se usa, `labden_auth` necesitaría escribir
-la relación persona–laboratorio, y podría meter a alguien en un laboratorio antes de crearle la sesión. *Propuesta:*
-no usar ese complemento para pertenencia e invitaciones; esas dos cosas van por nuestras tablas y funciones
-(`aceptar_invitacion`), ya probadas.
+**C5, decidido por David (2026-12-10):** no se usa el complemento de organizaciones de Better Auth. Miembros e
+invitaciones van por nuestras tablas y funciones (`aceptar_invitacion`), ya probadas; así `labden_auth` nunca escribe
+la relación persona–laboratorio.
+
+**Pendiente de David (condición 2 de la ronda 3, custodia de `labden_auth`):** si el módulo de inicio de sesión corre
+en el mismo proceso que el resto de la aplicación, quien logre ejecutar código en ese proceso tiene las dos
+conexiones, y la separación de cuentas solo protege contra una inyección de SQL por la conexión de `labden_app`. Dos
+caminos: (a) un servicio de inicio de sesión aparte, con su propia cuenta de servicio y su propio secreto; (b) el mismo
+proceso, declarando ese límite por escrito y con una regla que solo deja al módulo de inicio de sesión importar la
+conexión de `labden_auth`.
 
 ## Consecuencias
-- **ADR-0003 (ajuste propuesto):** Better Auth debe conectarse con `labden_auth`, en una conexión aparte de la del
-  resto de la aplicación, y (según C5) sin su complemento de organizaciones para pertenencia e invitaciones. Antes de aceptar se confirma en su documentación que admite un adaptador o conexión propios,
-  y que puede guardar solo el **hash** del token de sesión (si guarda el token tal cual, su tabla queda solo para
-  `labden_auth` y la tabla `sesiones` con el hash la escribe el mismo módulo).
-- **ADR-0005 (ajuste propuesto):** la sesión en Postgres guarda el hash del token, no el token, y lleva modo y
-  vencimientos; el cambio de laboratorio abre una sesión nueva desde el módulo de inicio de sesión, no la aplicación.
+- **ADR-0003 (ajustado):** Better Auth se conecta con `labden_auth`, en una conexión aparte de la del resto de la
+  aplicación, y sin su complemento de organizaciones (C5). **Debe guardar solo el hash del token de sesión**; ninguna
+  tabla guarda el token tal cual. Si al implementar resulta que Better Auth no puede, se detiene esa parte y se
+  consulta a David.
+- **ADR-0005 (ajustado):** la sesión en Postgres guarda el hash del token, no el token, y lleva modo, vencimientos,
+  hora de inicio de sesión, último uso y retiro; el cambio de laboratorio abre una sesión nueva desde el módulo de
+  inicio de sesión, no la aplicación. Los dos ajustes rigen desde que este ADR se acepta.
+- **Una sesión puede revivir tras una re-alta:** si a una persona se le da de baja y se le vuelve a dar de alta en
+  menos de 12 horas, su sesión anterior, si no se cerró, vuelve a servir. Por eso la baja también cierra las sesiones
+  (ADR-0005); la base corta el acceso mientras dura la baja, pero no borra la sesión.
 - **`labden_auth` es la cuenta más sensible:** puede crear sesiones para cualquier persona en sus laboratorios y abrir
   acompañamientos para cualquier operador. Sus credenciales viven solo en el módulo de inicio de sesión, y su custodia
-  entra en la auditoría externa.
+  entra en la revisión experta antes de la ola 1b.
 - Con un intermediario de conexiones en modo transacción, `set_config(..., true)` sigue funcionando porque vive en la
   transacción; un valor de sesión (sin `true`) **no** se permite.
 - Restaurar un solo laboratorio (GEN-171): cumplimiento pendiente (ADR-0006).
 - Para cambiar de opinión: pasar a la opción 3 más adelante es posible copiando por `laboratorio_id`.
 
-## Pendiente para aceptar
-- Auditoría externa de David (revisión por una persona con experiencia en seguridad de PostgreSQL).
+## Pendiente antes de migrar clientes reales (ola 1b) o al implementar
+- Revisión de seguridad por una persona experta en PostgreSQL.
 - Repetir la prueba de concepto en Cloud SQL: cuentas sin `BYPASSRLS`, `FORCE` sobre el dueño, `sha256()` disponible y
   `pg_dump` con `labden_respaldo`.
 - Confirmar con Better Auth: conexión propia, token de sesión guardado como hash y de al menos 128 bits, y la
   decisión C5.
-- Confirmar en Cloud SQL que Query Insights y pgaudit no guardan los valores de los parámetros (C1).
+- Confirmar en Cloud SQL que Query Insights y pgaudit no guardan los valores de los parámetros (C1), y fijar también
+  `auto_explain.log_parameter_max_length = 0`. Al implementar se repite la prueba de los registros con el controlador
+  real de la aplicación, no solo con `psql`.
 
 ## Fuentes (consultadas 2026-12-10)
 - https://www.postgresql.org/docs/current/ddl-rowsecurity.html
