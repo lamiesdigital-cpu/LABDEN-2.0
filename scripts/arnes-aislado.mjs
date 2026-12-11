@@ -3,6 +3,9 @@
 // al terminar, pase o falle. Nunca toca la base de trabajo ni la nube (AGENTS.md §6). La contraseña se genera al vuelo
 // y solo vive mientras vive el contenedor; el puerto se publica solo en 127.0.0.1. La imagen va fijada por su digest.
 // Ctrl+C, SIGTERM o SIGHUP no dejan el contenedor vivo: las señales se anotan y el bloque `finally` lo borra igual.
+// Además de la URL, entrega al comando el nombre del contenedor (LABDEN_BD_PRUEBA_CONTENEDOR, para pg_dump y el registro
+// del servidor) y una contraseña distinta y al azar por cada cuenta de base de LABDEN (LABDEN_CLAVE_DUENO, _APP, _AUTH y
+// _RESPALDO), que viven solo mientras vive el contenedor (plan de P3, sección 5.4).
 // Uso: node scripts/arnes-aislado.mjs -- <comando> [argumentos…]
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -46,7 +49,16 @@ try {
   // Deja correr el bucle de eventos para atender una señal que llegó mientras arrancaba la base.
   await new Promise((listo) => setImmediate(listo));
   if (senal) throw new Error(`interrumpido por ${senal} antes de lanzar el comando`);
-  hijo = spawn(programa, argumentos, { stdio: 'inherit', env: { ...process.env, LABDEN_BD_PRUEBA_URL: url } });
+  const claves = Object.fromEntries(
+    ['DUENO', 'APP', 'AUTH', 'RESPALDO'].map((cuenta) => [
+      `LABDEN_CLAVE_${cuenta}`,
+      randomBytes(24).toString('base64url'),
+    ]),
+  );
+  hijo = spawn(programa, argumentos, {
+    stdio: 'inherit',
+    env: { ...process.env, ...claves, LABDEN_BD_PRUEBA_URL: url, LABDEN_BD_PRUEBA_CONTENEDOR: nombre },
+  });
   const [estado, senalHijo] = await new Promise((listo, falla) => {
     hijo.on('error', falla);
     hijo.on('exit', (c, s) => listo([c, s]));

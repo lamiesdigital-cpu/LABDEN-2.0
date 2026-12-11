@@ -20,6 +20,11 @@ export default defineConfig({
           include: ['pruebas/con-base/**/*.prueba.ts'],
           environment: 'node',
           fileParallelism: false,
+          // Crea las cuentas y las dos bases plantilla una sola vez por corrida (pruebas/con-base/apoyo/global.ts).
+          globalSetup: ['pruebas/con-base/apoyo/global.ts'],
+          // El arranque del contenedor y las plantillas toman unos segundos; cada prueba con base tiene más margen.
+          testTimeout: 30_000,
+          hookTimeout: 120_000,
         },
       },
     ],

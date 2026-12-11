@@ -15,6 +15,8 @@
     "build": "npm run build --workspaces --if-present",
     "pruebas": "vitest run --project sin-base",
     "verificar": "npm run lint && npm run tipos && npm run build && npm run pruebas",
+    "bd:migrar": "node db/migrar.ts",
+    "bd:instalar": "node db/instalar.ts",
     "pruebas:base": "node scripts/arnes-aislado.mjs -- npx vitest run --project con-base --reporter=default --reporter=json --outputFile.json=test-results/con-base.json && node scripts/sin-omitidas.mjs test-results/con-base.json"
   },
   "devDependencies": {
@@ -25,6 +27,7 @@
     "prettier": "3.10.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
   }
 }

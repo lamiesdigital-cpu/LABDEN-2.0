@@ -284,3 +284,12 @@ ADR-0008 (aceptado por David el 2026-12-11) ajusta este ADR; lo decidido arriba 
 - El correo se guarda normalizado (ADR-0008, sección 1).
 - En «Pendiente», la línea «Confirmar con Better Auth: … token de sesión guardado como hash y de al menos 128 bits» se
   resuelve así: token de 256 bits guardado como hash (ADR-0008).
+
+## Nota posterior (2026-12-11): plan de P3, decisión D-P3-2
+David aprueba, para la construcción de P3 (`docs/planes/cimientos-p3-base.md`, sección 16), tres desvíos más estrictos o
+complementarios que lo decidido arriba; lo demás no cambia:
+- `labden_app` no tiene `SELECT` sobre `cuentas` ni ve `persona_laboratorio.persona_id`: el nombre que ve es el de la
+  relación (ACC-003). Arriba decía que veía `id` y `nombre` de `cuentas`.
+- `labden_app` no ejecuta `sesion_actual()`; las políticas usan `laboratorio_actual()`, `modo_actual()` y
+  `relacion_actual()`.
+- `persona_laboratorio` tiene un `id` propio, la identidad opaca por laboratorio que ve la aplicación.

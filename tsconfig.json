@@ -1,5 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "noEmit": true },
-  "include": ["vitest.config.ts", "eslint.config.js", "scripts/*.mjs", "pruebas/sin-base", "pruebas/con-base"]
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["vitest.config.ts", "eslint.config.js", "scripts/*.mjs", "db", "pruebas/sin-base", "pruebas/con-base"]
 }

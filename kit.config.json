@@ -50,10 +50,24 @@
       "packages/config/",
       "apps/web/src/proxy.ts",
       "package.json",
-      "package-lock.json"
+      "package-lock.json",
+      "db/",
+      "scripts/arnes-aislado.mjs",
+      "pruebas/con-base/apoyo/"
     ],
     "suites": [
-      "pruebas/con-base/humo-base.prueba.ts"
+      "pruebas/con-base/humo-base.prueba.ts",
+      "pruebas/con-base/cuentas-de-base.prueba.ts",
+      "pruebas/con-base/matriz-permisos.prueba.ts",
+      "pruebas/con-base/cobertura-rls.prueba.ts",
+      "pruebas/con-base/nucleo-de-sesion.prueba.ts",
+      "pruebas/con-base/estado-del-factor.prueba.ts",
+      "pruebas/con-base/control-ingenuo.prueba.ts",
+      "pruebas/con-base/separacion-basica.prueba.ts",
+      "pruebas/con-base/bitacora.prueba.ts",
+      "pruebas/con-base/cuentas.prueba.ts",
+      "pruebas/con-base/ejecutor.prueba.ts",
+      "pruebas/con-base/limites-de-sesion.prueba.ts"
     ]
   },
   "limitesVerificador": {

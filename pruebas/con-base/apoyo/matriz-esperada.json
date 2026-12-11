@@ -1,0 +1,371 @@
+{
+  "tablasGlobales": [
+    "codigos_respaldo",
+    "concesiones_alta",
+    "credenciales",
+    "enlaces",
+    "factores_totp",
+    "intentos",
+    "llaves_acceso",
+    "migraciones_aplicadas",
+    "operadores",
+    "registro_sesiones",
+    "retos_webauthn",
+    "sesiones",
+    "tipos_accion"
+  ],
+  "tablas": {
+    "labden.bitacora": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.codigos_respaldo": {
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.concesiones_alta": {
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.credenciales": {
+      "labden_auth": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {
+          "UPDATE": ["hash", "origen", "actualizada_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.cuentas": {
+      "labden_auth": {
+        "tabla": ["SELECT"],
+        "columnas": {
+          "INSERT": ["correo", "nombre"],
+          "UPDATE": ["nombre", "ultimo_factor_pasado_en"]
+        }
+      },
+      "labden_funciones": {
+        "tabla": ["SELECT"],
+        "columnas": {
+          "UPDATE": ["factor_reiniciado_en", "protegido_suspendido_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.enlaces": {
+      "labden_auth": {
+        "tabla": ["SELECT"],
+        "columnas": {
+          "INSERT": ["hash", "tipo", "cuenta_id", "cadena_id", "vence"],
+          "UPDATE": ["cadena_id", "usado_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.factores_totp": {
+      "labden_auth": {
+        "tabla": ["DELETE", "SELECT"],
+        "columnas": {
+          "INSERT": ["cuenta_id", "secreto_cifrado", "version_llave"],
+          "UPDATE": ["ultimo_paso"]
+        }
+      },
+      "labden_funciones": {
+        "tabla": ["DELETE", "SELECT"],
+        "columnas": {
+          "UPDATE": ["confirmado_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.intentos": {
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.laboratorios": {
+      "labden_app": {
+        "tabla": [],
+        "columnas": {
+          "SELECT": ["id", "nombre", "zona_horaria", "limite_sin_uso", "limite_maximo"]
+        }
+      },
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.llaves_acceso": {
+      "labden_auth": {
+        "tabla": ["DELETE", "SELECT"],
+        "columnas": {
+          "INSERT": ["cuenta_id", "credencial_id", "llave_publica", "transportes"],
+          "UPDATE": ["contador"]
+        }
+      },
+      "labden_funciones": {
+        "tabla": ["DELETE", "SELECT"],
+        "columnas": {
+          "UPDATE": ["confirmado_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.migraciones_aplicadas": {
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.operadores": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.persona_laboratorio": {
+      "labden_app": {
+        "tabla": [],
+        "columnas": {
+          "SELECT": ["laboratorio_id", "id", "tipo", "estado", "nombre", "contacto_trabajo"]
+        }
+      },
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT", "UPDATE"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.registro_sesiones": {
+      "labden_funciones": {
+        "tabla": ["INSERT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.retos_webauthn": {
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.sesiones": {
+      "labden_auth": {
+        "tabla": ["DELETE", "SELECT"],
+        "columnas": {
+          "INSERT": [
+            "token_hash",
+            "persona_id",
+            "laboratorio_id",
+            "modo",
+            "modo_vence",
+            "autenticada_en",
+            "retirada_en",
+            "vence",
+            "estado_factor",
+            "factor_pasado_en",
+            "renovada_de",
+            "cadena_id",
+            "intentos_factor",
+            "agente_usuario"
+          ],
+          "UPDATE": ["modo_vence", "retirada_en", "vence", "intentos_factor"]
+        }
+      },
+      "labden_funciones": {
+        "tabla": ["SELECT"],
+        "columnas": {
+          "UPDATE": ["ultimo_uso"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.tipos_accion": {
+      "labden_funciones": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    }
+  },
+  "funciones": {
+    "labden.bitacora_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.enlaces_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.escribir_bitacora(p_laboratorio uuid, p_persona uuid, p_modo text, p_accion text, p_sobre_tipo text, p_sobre_id uuid, p_detalle jsonb)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.laboratorio_actual()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app", "labden_dueno"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.laboratorios_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.llaves_acceso_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.mis_laboratorios()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.modo_actual()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app", "labden_dueno"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.operadores_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.persona_laboratorio_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.registrar_evento(p_accion text, p_sobre_tipo text, p_sobre_id uuid, p_detalle jsonb)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.registrar_sesion()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.relacion_actual()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app", "labden_dueno"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.sesion_actual()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.sesion_pendiente()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_auth"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.sesion_resolver(p_alta boolean)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.sesion_vigente_para_alta()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_auth"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.sesion_vigente()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.solo_agregar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.tiene_factor(p_persona uuid)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.tocar_sesion()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.validar_sesion()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    }
+  }
+}
