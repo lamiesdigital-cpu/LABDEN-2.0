@@ -279,7 +279,7 @@ D-0008-13, que cambian ACC-032 y ACC-036, y decide la segunda parte de D-0008-2 
   (D-0008-8). Ese mismo día David decide la segunda parte de D-0008-2: ACC-057 nuevo (cerrar las sesiones de otra
   persona solo en el propio laboratorio) y ACC-041 aclara que su «lo único» es sobre la contraseña. Y D-P3-1 (plan de
   P3): ACC-044 dice qué pasa con los permisos que agregan los módulos después.
-- 0.6 (2026-12-11): David decide D-ACC-23 (el rol Administrador de origen recibe solo los permisos nuevos; en los
+- 0.6 (2026-12-11): David decide D-ACC-23 (el rol Administrador recibe solo los permisos nuevos; en los
   demás roles, la sugerencia respeta GEN-018 y GEN-019) y D-ACC-24 (freno de 1 aviso cada 5 minutos en ACC-032 y
   ACC-057). Cambian ACC-032, ACC-044 y ACC-057. Quedan para David D-ACC-25 (sugerencia vieja), D-ACC-26 (qué
   rol es el Administrador) y D-ACC-27 (choques de D-ACC-23 con otras reglas).
