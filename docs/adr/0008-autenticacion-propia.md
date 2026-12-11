@@ -1,7 +1,7 @@
 # ADR-0008: Autenticación y sesiones propias, sin Better Auth
 
-- **Estado:** aceptado (David, 2026-12-11), revisado en 3 rondas. Queda pendiente solo la segunda parte de D-0008-2
-  (sección 13), que no se construye mientras David no la decida.
+- **Estado:** aceptado (David, 2026-12-11), revisado en 3 rondas. Quedan pendientes la segunda parte de D-0008-2 y el
+  OK a `bcryptjs` (sección 13); ninguno de los dos se construye ni se instala mientras David no los decida.
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Sustituye:** en ADR-0003, la opción 1 («Better Auth en nuestra base») y su «Ajuste por ADR-0002» en lo que dice de
@@ -197,7 +197,7 @@ La ventana de gracia de 30 s y la detección de reutilización (GEN-042) no camb
 - **Al dar de alta un factor desde una sesión `sin_factor`:** pasa tanto en la primera alta (ACC-036) como en el alta
   después de un reinicio (ACC-033).
   - La sesión que lo hizo se renueva como `pasado`.
-  - **Las demás sesiones de la persona se cierran**, en la misma transacción del alta (propuesta D-0008-8): eran `sin_factor` y ahora la persona tiene
+  - **Las demás sesiones de la persona se cierran**, en la misma transacción del alta (D-0008-8, aceptada por David el 2026-12-11): eran `sin_factor` y ahora la persona tiene
     factor. Si siguieran abiertas, contradirían «quien tiene factor lo pasa siempre al entrar».
   - **Esta regla sostiene el cierre de B1** (ronda 1): si David la rechaza, quedarían vivas hasta 12 horas sesiones
     `sin_factor` de quien ya tiene factor, incluida la de un tercero que solo tenía la contraseña.
@@ -205,8 +205,8 @@ La ventana de gracia de 30 s y la detección de reutilización (GEN-042) no camb
   - se borran también sus códigos de respaldo;
   - la sesión se renueva como `sin_factor`;
   - las demás sesiones se cierran.
-  - **Dar de alta otro factor después** sigue la regla de la primera alta, con un enlace al correo (propuesta
-    D-0008-12). Si no, ACC-036 no tiene camino: pide pasar un factor que ya no existe.
+  - **Dar de alta otro factor después** sigue la regla de la primera alta, con un enlace al correo (D-0008-12,
+    aceptada el 2026-12-11). Si no, ACC-036 no tiene camino: pide pasar un factor que ya no existe.
 
 #### 2.6 Quién lee `sesiones`
 - La lee `labden_auth`. La tabla no tiene seguridad por filas porque la aplicación no tiene ningún permiso sobre ella
@@ -447,8 +447,8 @@ servidor de Next.js inicia sesión en nombre del navegador.
   - el correo de la persona, o su parte antes de la arroba;
   - el nombre del laboratorio en el que se registra.
 - La lista vive en el código, junto a la regla, y se prueba.
-- **Propuesta:** la SPEC (GEN-034) habla de contraseñas comunes o filtradas, no de palabras del contexto. Decide David
-  (D-0008-4).
+- La SPEC (GEN-034) habla de contraseñas comunes o filtradas, no de palabras del contexto. David lo acepta (D-0008-4,
+  2026-12-11); GEN-034 se ajusta en el PR de la SPEC de D-0008-13.
 
 ### 9. Criterio de aceptación: OWASP ASVS 5.0 nivel 2, V6 y V7
 **Fuente:** capítulos `0x15-V6-Authentication.md` y `0x16-V7-Session-Management.md` de OWASP ASVS, carpeta `5.0/en` de
@@ -461,40 +461,39 @@ versión publicada.
 - no hay 6.5.6 a 6.5.8 de nivel 1 o 2.
 
 Cada fila se vuelve una prueba en P5 o P6, que cita su ID. «No aplica» dice por qué. **Desviación** quiere decir que no
-se cumple tal cual y que espera la decisión de David (D-0008-10). Si David rechaza una desviación, la fila se cumple tal
-como la pide ASVS, y el plan P5 o P6 se ajusta antes de construir.
+se cumple tal cual; David aceptó todas las de esta tabla el 2026-12-11 (D-0008-10).
 
 | ASVS | Estado | Cómo se cumple |
 |---|---|---|
 | 6.1.1, 6.3.1 | Cumple | Freno de GEN-033 (sección 3), con contador aparte para el factor, sin bloqueo total. Hash de relleno para cuentas inexistentes. |
-| 6.1.2, 6.2.11 | Cumple si se aprueba D-0008-4 | Lista de palabras del contexto (sección 8). |
+| 6.1.2, 6.2.11 | Cumple (D-0008-4, aceptada) | Lista de palabras del contexto (sección 8). |
 | 6.1.3, 6.3.4 | Cumple | Vías de entrada documentadas: contraseña y factor (este ADR), recuperación (GEN-036) e invitación (GEN-031). No hay otras. |
 | 6.2.1 a 6.2.7, 6.2.9, 6.2.10 | Cumple | GEN-034: 15 caracteres mínimo, máximo 256 (64 o más permitidos), sin reglas de composición. GEN-040 y ACC-011: cambio con la actual. Campos `type=password`, pegar y gestores permitidos, ver mientras se escribe (P10). Sin rotación periódica. |
 | 6.2.8 | **Desviación** | ASVS pide verificar la contraseña tal como se escribió, sin cambios. Aquí las nuevas se normalizan a NFC, para que la misma contraseña escrita en dos teclados distintos sea la misma. Las de WL se verifican sin normalizar (sección 1). |
 | 6.2.12 | **Desviación parcial** | Se consulta Have I Been Pwned por rango (ADR-0005). Si el servicio no responde, se acepta la contraseña solo con la lista local y queda anotado para revisarla en el siguiente cambio. Bloquear el alta por una caída externa dejaría fuera a la gente. |
 | 6.3.2 | Cumple | No hay cuentas por defecto. Los operadores los crea el **script de instalación** (plan D8), sin contraseña, y la fijan por un enlace de recuperación. |
-| 6.3.3 | **Desviación** | ASVS pide segundo factor para entrar a la aplicación. Aquí es obligatorio solo para GEN-038 y opcional para los demás, incluido el portal (ADR-0004, ACC-072). Control compensatorio: quien tiene factor lo pasa siempre (sección 2), y la reconfirmación de GEN-039. Decide David (D-0008-5). |
+| 6.3.3 | **Desviación** | ASVS pide segundo factor para entrar a la aplicación. Aquí es obligatorio solo para GEN-038 y opcional para los demás, incluido el portal (ADR-0004, ACC-072). Control compensatorio: quien tiene factor lo pasa siempre (sección 2), y la reconfirmación de GEN-039. Aceptada por David (D-0008-5). |
 | 6.4.1 | Cumple | Enlaces de alta e invitación de un solo uso que vencen. No hay contraseñas iniciales. |
 | 6.4.2 | Cumple | Sin pistas ni preguntas secretas. |
 | 6.4.3 | Cumple | La recuperación de contraseña no quita el segundo factor: tras recuperar, la persona entra con contraseña y factor. |
 | 6.4.4 | Cumple | Perder el factor: reinicio por un titular a solicitud de la persona, con reconfirmación y enlace al correo (ACC-032, ACC-033), o rescate (GEN-051). El operador, pendiente (ACC-035). |
 | 6.5.1 | Cumple | TOTP con último paso guardado de forma atómica; códigos de respaldo, retos y enlaces consumidos de forma atómica. |
 | 6.5.2, 6.5.3, 6.5.4 | Cumple | Códigos de respaldo de 120 bits con `sha256`; todos los secretos con `randomBytes`. |
-| 6.5.5 | **Desviación** | TOTP de 30 s, cumple. Los enlaces por correo no son un factor de autenticación: son recuperación o confirmación del correo, con 15 minutos (GEN-036). ASVS pide 10 minutos para los códigos fuera de banda. Decide David (D-0008-6). |
+| 6.5.5 | **Desviación** | TOTP de 30 s, cumple. Los enlaces por correo no son un factor de autenticación: son recuperación o confirmación del correo, con 15 minutos (GEN-036). ASVS pide 10 minutos para los códigos fuera de banda. Aceptada por David (D-0008-6). |
 | 6.6.1 | No aplica | Sin SMS (ADR-0004). |
 | 6.6.2, 6.6.3 | Cumple | Enlaces atados a su tipo, a su cuenta y, los de alta, a la sesión que los pidió; de 256 bits; con freno de GEN-033. |
 | 6.8.x | No aplica | No hay proveedores de identidad externos. |
 | 7.1.1, 7.3.1, 7.3.2 | Cumple | 30 minutos sin uso, 12 horas máximo, más estricto por laboratorio (GEN-037). Coincide con NIST SP 800-63B rev. 4 para AAL2. |
-| 7.1.2 | Decide David | La SPEC no fija un máximo de sesiones simultáneas. Propuesta: sin máximo, con la lista visible de 7.5.2 (D-0008-1). |
+| 7.1.2 | Cumple (D-0008-1, aceptada) | La SPEC no fija un máximo de sesiones simultáneas. Sin máximo, con la lista visible de 7.5.2 (D-0008-1). |
 | 7.1.3, 7.6.1 | No aplica | No hay inicio de sesión federado. |
 | 7.2.1 a 7.2.3 | Cumple | La base verifica la sesión (`sesion_actual()`); token opaco de 256 bits. |
 | 7.2.4 | **Desviación parcial** | Se renueva al entrar, al pasar el factor, al cambiar de laboratorio y al cambiar permisos. No se renueva al reconfirmar (sección 7). La ventana de gracia de 30 s deja vivo el token viejo ese tiempo (ADR-0005). |
 | 7.4.1, 7.4.2 | Cumple | Cerrar sesión borra la fila. Suspender o dar de baja cierra las sesiones de ese laboratorio (ACC-054), y la base corta el acceso al instante. Desactivar la cuenta cierra todas. |
-| 7.4.3 | Decide David | Al cambiar o quitar un factor se **ofrece** cerrar las demás sesiones (D-0008-2). La primera alta las cierra siempre (D-0008-8). |
+| 7.4.3 | Cumple (D-0008-2, primera parte, y D-0008-8, aceptadas) | Al cambiar o quitar un factor se **ofrece** cerrar las demás sesiones (D-0008-2). La primera alta las cierra siempre (D-0008-8). |
 | 7.4.4 | Cumple | Botón de salir visible en toda pantalla con sesión (P10). |
 | 7.4.5 | **Pendiente** (D-0008-2, segunda parte) | Un titular del permiso protegido cierra las sesiones de una persona **en su laboratorio**; el operador, en ADM (ola 1b) (D-0008-2). |
 | 7.5.1 | **Desviación parcial** | Cambiar factores y códigos exige pasar el factor existente (ACC-036), no la contraseña ni una reconfirmación aparte. ASVS pide reconfirmar. Cambiar la contraseña sí pide la actual (ACC-011). |
-| 7.5.2 | Decide David | La persona ve sus sesiones activas (dispositivo aproximado por agente de usuario, hora; sin ubicación, como D-AUD-9) y cierra una o todas tras reconfirmar (GEN-041) (D-0008-1). |
+| 7.5.2 | Cumple (D-0008-1, aceptada) | La persona ve sus sesiones activas (dispositivo aproximado por agente de usuario, hora; sin ubicación, como D-AUD-9) y cierra una o todas tras reconfirmar (GEN-041) (D-0008-1). |
 | 7.6.2 | Cumple | Ninguna sesión se crea sin una acción de la persona. |
 
 ### 10. Bibliotecas (D1: se marcan antes de instalar)
@@ -599,7 +598,9 @@ El mapeo exacto contra la lista de tablas de ADR-0002 va en el plan de P3.
     (ADR-0008)».
 - **ADR-0005:**
   - el token tiene 256 bits (ADR-0005 no fijaba un número; el piso de 128 bits venía de ADR-0002 y ADR-0003);
-  - cerrar sesión borra la fila.
+  - cerrar sesión borra la fila;
+  - si Have I Been Pwned no responde, la contraseña se vuelve a revisar en el siguiente cambio, no en el siguiente
+    inicio de sesión (sección 9, 6.2.12; desviación aceptada en D-0008-10).
 - **ADR-0004:** su fuente sobre Better Auth deja de aplicar. La reconfirmación ya decía «no nativa»: se escribe y se
   prueba aparte.
 - **Plan de cimientos:**
@@ -620,15 +621,15 @@ propuestas salvo las que rebajaran una regla de la SPEC o de un ADR aceptado, qu
 | D-0008-1 | ¿Máximo de sesiones simultáneas por cuenta? ¿La persona ve la lista de sus sesiones? | Sin máximo; sí a la lista, con cierre de una o todas (GEN-041) tras reconfirmar | **Aceptada** la propuesta: sin máximo; lista visible, con cierre de una o todas tras reconfirmar. |
 | D-0008-2 | Al cambiar un factor (no al quitar el último, que ya cierra las demás, 2.5), ¿se ofrece cerrar las demás sesiones? ¿Un titular puede cerrar las sesiones de una persona en su laboratorio? | Sí a los dos | **Primera parte aceptada:** al cambiar un factor se ofrece cerrar las demás. **Segunda parte pendiente:** que un titular cierre sesiones ajenas choca con ACC-041 («lo único que un titular … puede hacer es mandar el enlace»); se le pregunta a David y no se construye mientras tanto. |
 | D-0008-3 | *(Retirada en la ronda 2: cambiar el correo no está en la SPEC y no se construye; sección 7.)* | — | Retirada. |
-| D-0008-4 | ¿Se rechazan las contraseñas con palabras del contexto (sección 8)? | Sí | **Aceptada:** sí. |
+| D-0008-4 | ¿Se rechazan las contraseñas con palabras del contexto (sección 8)? | Sí | **Aceptada:** sí; GEN-034 se ajusta en el PR de la SPEC de D-0008-13. |
 | D-0008-5 | ASVS 6.3.3 pide segundo factor para todos; ADR-0004 lo hace obligatorio solo con GEN-038. ¿Se mantiene? | Se mantiene, como desviación documentada | **Aceptada:** se mantiene ADR-0004, como desviación documentada. |
 | D-0008-6 | ¿Los enlaces por correo vencen a los 10 minutos de ASVS o a los 15 de GEN-036? | 15 (GEN-036), como desviación documentada | **Aceptada:** 15 minutos (GEN-036), como desviación documentada. |
 | D-0008-7 | OK a `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0 (ahora) y a `bcryptjs` 3.0.3 (ola 1b) | Sí | **OK** a `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0, con versión fija. `bcryptjs`: **sin OK**, se pregunta antes de la ola 1b. |
-| D-0008-8 | Al dar de alta un factor desde una sesión sin factor (primera alta o después de un reinicio), ¿se cierran las demás sesiones de la persona? **Sostiene el cierre de B1:** si es «no», quedan vivas sesiones sin factor de quien ya tiene factor. | Sí (2.5) | **Sí** (David, explícito). |
+| D-0008-8 | Al dar de alta un factor desde una sesión sin factor (primera alta o después de un reinicio), ¿se cierran las demás sesiones de la persona? **Sostiene el cierre de B1:** si es «no», quedan vivas sesiones sin factor de quien ya tiene factor. | Sí (2.5) | **Sí** (David, explícito); ACC-036 lo recoge en el PR de la SPEC de D-0008-13. |
 | D-0008-9 | ¿Cifrar el secreto TOTP con `aes-256-gcm` de `crypto` cabe en «nada de criptografía hecha a mano»? Es una primitiva estándar de Node, compuesta con nonce aleatorio y dato asociado. | Sí; la alternativa (KMS de Google) agrega un servicio pagado y una llamada de red en cada verificación | **Sí** (David, explícito): cuenta como criptografía estándar, no hecha a mano. |
 | D-0008-10 | ¿Se aceptan las desviaciones de ASVS de la sección 9 (6.2.8, 6.2.12, 6.3.3, 6.5.5, 7.2.4, 7.5.1) y los riesgos asumidos? Con solo la contraseña, un tercero puede: retrasar hasta 15 minutos cada entrada del dueño (sección 3); invalidar sus enlaces de alta pidiendo otros (sección 3); ocupar sus filas `pendiente` (2.4); ver los nombres de sus laboratorios (2.3). Con solo el correo, un tercero entra en una cuenta sin factor y puede dar de alta uno (sección 4; lo permite la SPEC). La salida de la persona en todos: recuperar la contraseña, que cierra todo (ACC-012). | Sí, cada una con su control compensatorio | **Sí** (David, explícito): desviaciones y riesgos asumidos, tal como están escritos. |
 | D-0008-11 | ¿Se adelanta la revisión experta (ADR-0002) para que cubra P5 y P6, antes de abrir la ola 1a a usuarios, en vez de esperar a la ola 1b? | Sí | **Aceptada:** sí. |
-| D-0008-12 | Quien quitó su último factor y quiere dar de alta otro: ¿sigue la regla de la primera alta, con enlace al correo? ACC-036 solo prevé «nunca tuvo ninguno». | Sí (2.5) | **Aceptada:** sí. |
+| D-0008-12 | Quien quitó su último factor y quiere dar de alta otro: ¿sigue la regla de la primera alta, con enlace al correo? ACC-036 solo prevé «nunca tuvo ninguno». | Sí (2.5) | **Aceptada:** sí; ACC-036 se ajusta en el PR de la SPEC de D-0008-13. |
 | D-0008-13 | **Cambio a la SPEC, sugerido por Fable:** ¿se avisa a la persona por correo **cuando se crea** una solicitud de reinicio de su factor (ACC-032), no solo cuando se atiende? Quien tiene solo su contraseña puede crearla. | Sí; si David lo aprueba, ACC-032 se ajusta en un PR de la SPEC | **Aceptada:** sí; ACC-032 se ajusta en un PR de la SPEC. |
 
 ## Opciones consideradas
@@ -715,7 +716,7 @@ propuestas salvo las que rebajaran una regla de la SPEC o de un ADR aceptado, qu
   es local no arranca.
 - **Correo:** dos correos que solo difieren en mayúsculas son la misma cuenta.
 
-**Revisión experta:** ADR-0002 la pedía antes de la ola 1b. Se propone adelantarla (D-0008-11).
+**Revisión experta:** ADR-0002 la pedía antes de la ola 1b. David decide adelantarla (D-0008-11, 2026-12-11).
 
 **Para cambiar de opinión:** cada biblioteca va envuelta en un módulo propio. Pasar después a un proveedor externo
 exige migrar cuentas, igual que antes.

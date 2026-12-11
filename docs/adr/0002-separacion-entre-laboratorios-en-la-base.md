@@ -283,5 +283,4 @@ ADR-0008 (aceptado por David el 2026-12-11) ajusta este ADR; lo decidido arriba 
   5. comprobar los permisos de GEN-038 y el permiso protegido contra el estado efectivo y la marca de suspensión.
 - El correo se guarda normalizado (ADR-0008, sección 1).
 - En «Pendiente», la línea «Confirmar con Better Auth: … token de sesión guardado como hash y de al menos 128 bits» se
-  resuelve así: token de 256 bits guardado como hash (ADR-0008). La conexión propia y C5 siguen como están.
-- Las tablas nuevas que pide ADR-0008 están en su sección 11; el mapeo exacto va en el plan de P3.
+  resuelve así: token de 256 bits guardado como hash (ADR-0008).
