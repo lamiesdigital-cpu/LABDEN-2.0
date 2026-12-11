@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { CARPETA_MIGRACIONES, instalar } from '../../db/instalar.ts';
+import { comprobarPertenencias } from '../../db/roles.ts';
 import { urlDeAdmin } from './apoyo/entorno.ts';
 import { crearBase, type BaseDePrueba } from './apoyo/base.ts';
 import { filas, valor } from './apoyo/comprobar.ts';
@@ -193,6 +194,24 @@ describe('cuentas de base', () => {
     } finally {
       await base.admin.query('REVOKE labden_app FROM CURRENT_USER');
     }
+  });
+
+  it('ADR-0002 comprobarPertenencias detecta una T3 con INHERIT dada por otro otorgante (la que instalar no reescribe)', async () => {
+    await base.admin.query('CREATE ROLE labden_prueba_otorgante NOLOGIN');
+    try {
+      await base.admin.query(
+        'GRANT labden_funciones TO labden_prueba_otorgante WITH ADMIN TRUE, INHERIT FALSE, SET FALSE',
+      );
+      await base.admin.query(
+        'GRANT labden_funciones TO labden_dueno WITH INHERIT TRUE, SET TRUE GRANTED BY labden_prueba_otorgante',
+      );
+      await expect(comprobarPertenencias(base.admin)).rejects.toThrow(/labden_dueno es miembro de labden_funciones/);
+    } finally {
+      await base.admin.query('REVOKE labden_funciones FROM labden_dueno GRANTED BY labden_prueba_otorgante');
+      await base.admin.query('REVOKE labden_funciones FROM labden_prueba_otorgante');
+      await base.admin.query('DROP ROLE labden_prueba_otorgante');
+    }
+    await expect(comprobarPertenencias(base.admin)).resolves.toBeUndefined();
   });
 
   it('instalar dos veces no falla y deja lo mismo', async () => {
