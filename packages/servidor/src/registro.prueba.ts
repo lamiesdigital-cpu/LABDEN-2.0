@@ -57,4 +57,26 @@ describe('registro', () => {
     expect(performance.now() - inicio).toBeLessThan(200);
     expect(limpio.length).toBeLessThan(3000);
   });
+
+  it('no deja ver un correo cortado a la mitad por el recorte', () => {
+    const limpio = borrarDatosPersonales(`${'x '.repeat(1020)}maria.lopez@ejemplo.mx y más`);
+    expect(limpio).not.toContain('maria');
+    expect(limpio).toContain('[recortado]');
+  });
+
+  it('borra un campo sensible aunque su nombre esté dentro de la clave', () => {
+    const lineas: string[] = [];
+    const registro = crearRegistro('PRUEBA', { info: (t) => lineas.push(t), warn: () => 0, error: () => 0 });
+    registro.info('x', {
+      pacienteNombre: 'Ana Pérez',
+      accessToken: 'abc',
+      usuarioEmail: 'e',
+      rfcCliente: 'XAXX',
+      idSesion: 's1',
+      ruta: '/a',
+    });
+    const todo = lineas.join('');
+    for (const fuga of ['Ana Pérez', '"abc"', '"e"', 'XAXX', '"s1"']) expect(todo).not.toContain(fuga);
+    expect(todo).toContain('/a');
+  });
 });
