@@ -46,3 +46,18 @@
     sin BYPASSRLS.
 - **Siguiente:** ronda 2 de los revisores y, con el OK de David, push, PR y CI.
 - **Relevo:** en curso por la sesión principal.
+
+### P1 fusionado; P2 detenido · 2026-12-10
+- **Rama y commit:** P1 fusionado en dev (#16, ce8d073); PR #15 fusionado (7203f54, con D-ACC-22). P2 en
+  `documenta/investigacion-better-auth`, solo en local (sin push).
+- **Hecho:** investigación de P2 en `docs/planes/cimientos-investigacion-better-auth.md`.
+- **Detenido:** Better Auth 1.7.30 guarda el token de sesión en claro y no tiene opción de hash; es la condición de
+  parada de P2 (ADR-0002, ADR-0003, ADR-0005). Los códigos de respaldo también son reversibles. Además, `better-auth`
+  tiene un solo mantenedor en npm (D1) y no se instaló.
+- **Otros resultados:** Argon2id viene de serie en Node 24 (`crypto.argon2`), así que no hace falta biblioteca. El
+  reenvío de Next.js no conserva la IP real de origen. Cloud Run recibe tráfico externo por un solo puerto.
+- **Decisión de David (2026-12-10):** salida 1, sesiones y credenciales propias sin Better Auth, con las condiciones
+  de la sección 6 del documento.
+- **Siguiente:** el ADR nuevo de autenticación propia, con `auditor-de-plan` y `auditor-fable`; David lo aprueba antes
+  de construir.
+- **Relevo:** en curso por la sesión principal.
