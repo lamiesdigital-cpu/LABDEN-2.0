@@ -61,6 +61,8 @@ Lo que dice la documentación oficial de PostgreSQL (versión actual):
   ninguna ruta lo hace por su cuenta. Además, el registro de consultas no guarda valores de parámetros
   (`log_parameter_max_length = 0`), y en Cloud SQL se confirma lo mismo para Query Insights y pgaudit.
 - El token vive solo en su transacción (`set_config(..., true)`); en la siguiente ya no está.
+- Un identificador retirado (al renovarse, ADR-0005) deja de dar acceso en cuanto pasa su ventana de gracia: la
+  función que lee la sesión lo rechaza. *Pendiente de la prueba de concepto:* se agrega con el valor de la ventana.
 - **La pertenencia se vuelve a comprobar en cada consulta (C2):** si el laboratorio da de baja a una persona, su sesión
   abierta deja de ver datos al instante, aunque nadie la haya cerrado. Cerrar las sesiones de una baja le toca al
   módulo de inicio de sesión (ADR-0005), pero la base no depende de eso.
