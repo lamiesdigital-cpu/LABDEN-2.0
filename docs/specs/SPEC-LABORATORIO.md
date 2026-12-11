@@ -156,6 +156,7 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David como dueño 
 | D-LAB-11 | ¿Todo cambio de datos del laboratorio va a la bitácora, con los contactos de rescate sin sus valores? | Sí (la misma propuesta va en la SPEC de AUD, en su PR) | LAB-016 |
 | D-LAB-12 | ¿El enlace de exportación muere también cuando quien lo pidió pierde el permiso o es dado de baja? | Sí | LAB-041 (ola 1b) |
 | Disparador | El límite **sin uso** propio del laboratorio y el recorte de las sesiones abiertas exigen que el disparador de `sesiones` y `tocar_sesion` lean el límite del laboratorio. Se hace en P3 como ajuste de implementación de ADR-0002; si contradice el ADR, se detiene y se propone uno nuevo | — | LAB-020, LAB-021 |
+| D-LAB-13 | Correo de rescate con un alias del correo de un titular (`ana+rescate@…`): ¿se rechaza también? | Sí, comparando sin la parte después de `+`; se avisa que otros proveedores tienen alias que el sistema no puede reconocer | LAB-013 |
 | GEN-005 | Estados del laboratorio | Pendiente; ola 1b con SUS y ADM | LAB-030 |
 | ADR-0006 | Restaurar un solo laboratorio: reemplazar o combinar, y tablas globales | Pendiente | LAB-060 |
 | Teléfono | ¿Por qué medio se avisa al teléfono de rescate (llamada o mensaje)? Lo resuelve la SPEC de NOT con su proveedor | — | Aviso de GEN-051 (no bloquea la ola 1a) |
@@ -172,6 +173,20 @@ GEN-052 también cambia en el PR de ACC (D9): el que se fusione segundo se rebas
 2. **LAB-013 se cruza con ACC:** el momento (b) vive en la operación de dar el permiso protegido (ACC-047), que debe
    citarlo y traer su prueba. La SPEC de MIG aplica la misma comprobación a los contactos de los laboratorios migrados.
 3. **LAB-041 (ola 1b):** su criterio incluye «dado de baja o sin el permiso → no descarga».
+
+## 8c. Condiciones de `revisor-seguridad` (ronda 1, se cumplen al implementar)
+1. **Avisos a los contactos de rescate:** el envío (LAB-016, GEN-051) lo hace una función de la lista cerrada
+   (`labden_plataforma` o NOT), nunca la cuenta de la aplicación; el valor anterior se retiene solo lo necesario para
+   avisar y no se registra.
+2. **Comparación de correos en LAB-013:** se recortan espacios y se comparan en minúsculas y en una forma Unicode
+   normalizada, con una prueba por variante. Qué hacer con los alias con `+`: D-LAB-13.
+3. **Escritura de nombre, logotipo y zona horaria:** permiso de cambio solo sobre esas columnas para la cuenta de la
+   aplicación, con política que exige el laboratorio de la sesión y el modo normal; nunca permiso de cambio sobre la
+   fila completa.
+4. **Logotipo (LAB-012):** la SPEC de ARC excluye SVG para el logotipo, o lo sirve como descarga, con `nosniff` y una
+   política de contenido restrictiva; el nombre del archivo guardado nunca viene del usuario.
+5. **LAB-021:** la prueba incluye una petición que no pasa por `tocar_sesion`; la función que valida la sesión lee el
+   límite del laboratorio en cada consulta.
 
 ## 9. Registro de cambios
 - 0.1 (2026-12-10): versión inicial.
@@ -191,3 +206,5 @@ GEN-052 también cambia en el PR de ACC (D9): el que se fusione segundo se rebas
   marcado como propuesta (D-LAB-12) con su criterio, cita a AUD-005 quitada, cabecera alineada con el plan (una SPEC
   por PR), LAB-R01 hasta LAB-023, «sin datos» definido en D-LAB-4, error del mínimo en la tabla de errores y LAB-R04
   aclarado.
+- 0.2, seguridad (2026-12-10): `revisor-seguridad` ronda 1 sin importantes; sus 5 detalles menores van como
+  condiciones en la sección 8c y D-LAB-13.
