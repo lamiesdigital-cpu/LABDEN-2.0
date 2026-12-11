@@ -1,8 +1,8 @@
 # Avance de LABDEN 2.0
 
-**Cimientos 25.0 % · Ola 1a 15.0 % · Requisitos probados 0.0 %**
+**Cimientos 25.0 % · Ola 1a 15.0 % · Requisitos probados 22.1 %**
 
-Corte: 2026-12-11, sobre `dev` 086a6f8. Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
+Corte: 2026-12-11, sobre `dev` baed4b9 (P3a fusionado). Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
 sesión (`guardar-sesion`). Pedido por David el 2026-12-10. El estado real sale de Git y de las pruebas; este archivo
 solo lo resume. Por ahora lo actualiza la sesión principal a mano. Agregar el recordatorio a la skill `guardar-sesion`
 o al plan es un cambio de nivel alto (`.claude/`) que va aparte.
@@ -15,7 +15,7 @@ Plan: `docs/planes/cimientos-ola-1a-2026-12-10.md`. Un paso está terminado cuan
 | P0 | SPEC de LAB, ACC y AUD | ✅ terminado (#12, #13, #14, #15) |
 | P1 | Esqueleto del repositorio | ✅ terminado (#16) |
 | P2 | Investigación de Better Auth | ✅ terminado (#17; salida 1: autenticación propia, ADR-0008 aceptado en #20) |
-| P3 | Base, permisos e instalación | 🟡 plan detallado en redacción (rama `agrega/base-p3`; se audita antes de construir) |
+| P3 | Base, permisos e instalación | 🟡 en curso: P3a fusionado (#23: migraciones 0001 a 0003); faltan P3b (0004 a 0008) y P3c (0009 y 0010). Cuenta como terminado cuando estén las tres partes |
 | P4 | Capa de datos de la API | ⬜ pendiente |
 | P5 | Servicio de inicio de sesión | ⬜ pendiente (sobre ADR-0008) |
 | P6 | Segundo factor, reconfirmación y operaciones con comprobante | ⬜ pendiente |
@@ -61,7 +61,7 @@ estados de LAB; el rescate de ACC; y la consulta del operador de AUD.
 | SUS Suscripción y cobro (Stripe) | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | MIG Migración de clientes de WL | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 
-## 3. Avance real: requisitos probados (0.0 %)
+## 3. Avance real: requisitos probados (22.1 %)
 Salida de `node scripts/avance-requisitos.mjs`. Un requisito cuenta como **probado** si una prueba lo cita y el CI del
 mismo commit sale en verde: el script mide la cita y el «pasa» sale del CI. El total cuenta solo las SPEC aprobadas.
 
@@ -73,13 +73,18 @@ prueba que los cite. Corregir el manifiesto es un cambio de nivel alto (`scripts
 
 | Módulo | SPEC | Citados por una prueba / requisitos | % |
 |---|---|---|---|
-| GEN | no aprobada | 10 / 71 | — % |
-| LAB | aprobada | 0 / 23 | 0.0 % |
-| ACC | aprobada | 0 / 39 | 0.0 % |
-| AUD | aprobada | 0 / 24 | 0.0 % |
-| **Total (solo SPEC aprobadas)** | | **0 / 86** | **0.0 %** |
+| GEN | no aprobada | 21 / 71 | — % |
+| LAB | aprobada | 3 / 23 | 13.0 % |
+| ACC | aprobada | 9 / 39 | 23.1 % |
+| AUD | aprobada | 7 / 24 | 29.2 % |
+| **Total (solo SPEC aprobadas)** | | **19 / 86** | **22.1 %** |
 
 Notas:
+- **De dónde sale el salto (P3a, #23):** las 19 citas de LAB, ACC y AUD vienen de las pruebas contra base de
+  `pruebas/con-base/`. Pasaron en local con el arnés aislado (232 aprobadas, ninguna omitida, commit 1e934d0). En cada PR
+  el CI corre solo el job barato, que no incluye las pruebas con base (`AGENTS.md` §7). El «pasa» de esas pruebas en el
+  CI se confirma con la corrida completa antes del pase de `dev` a `main`; hasta entonces, esta medida cuenta pruebas
+  que pasaron en local.
 - **Requisitos GEN:** la SPEC general sigue en «borrador» en su tabla de módulos, así que no entra en el total. Las 10
   citas de GEN vienen de las pruebas de concepto de `pruebas/poc/`, no de código de producción. Esas pruebas citan 11
   ID, pero GEN-006 no cuenta porque su fila está marcada «pendiente».
