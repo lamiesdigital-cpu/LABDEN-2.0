@@ -1,10 +1,10 @@
 # SPEC — Módulo Acceso (prefijo ACC)
 
-- **Versión:** 0.5 (aprobada por David) · **Fecha:** 2026-12-10 · **Depende de:** LAB. AUD depende de él.
+- **Versión:** 0.5 (aprobada por David) · **Fecha:** 2026-12-11 · **Depende de:** LAB. AUD depende de él.
 - **Fuentes:** SPEC general (GEN-006, GEN-009 a GEN-023, GEN-029 a GEN-045, GEN-050 a GEN-052, GEN-120 a GEN-122,
   GEN-130, GEN-202); ADR-0002 (cuentas de base, pertenencias, invitaciones, sesiones), ADR-0003 (identidad y freno de
   intentos), ADR-0004 (segundo factor, reconfirmación y quién reinicia el segundo factor) y ADR-0005 (contraseñas y
-  sesiones); informes de minado de WL (MIN-ROL-002 a MIN-ROL-013, MIN-TEN-005, MIN-TEN-006, MIN-TEN-009, tabla 7.2.1) y
+  sesiones), ADR-0008 (autenticación propia: D-0008-8, D-0008-12 y D-0008-13); informes de minado de WL (MIN-ROL-002 a MIN-ROL-013, MIN-TEN-005, MIN-TEN-006, MIN-TEN-009, tabla 7.2.1) y
   de LID (MIN-ROL-001 a MIN-ROL-011, MIN-ROL-019, MIN-AUT-014 a MIN-AUT-016); plan de los cimientos (P5, P6, P8,
   condiciones A1, A3, A6, A8 y A12) y **decisión D9 de David (2026-12-10)**.
 - **Convenciones:** las mismas de la SPEC general. «Propuesta» quiere decir que ninguna fuente ni decisión lo dice: se

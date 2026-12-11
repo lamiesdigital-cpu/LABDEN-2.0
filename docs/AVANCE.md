@@ -15,7 +15,7 @@ Plan: `docs/planes/cimientos-ola-1a-2026-12-10.md`. Un paso está terminado cuan
 | P0 | SPEC de LAB, ACC y AUD | ✅ terminado (#12, #13, #14, #15) |
 | P1 | Esqueleto del repositorio | ✅ terminado (#16) |
 | P2 | Investigación de Better Auth | ✅ terminado (#17; salida 1: autenticación propia, ADR-0008 aceptado en #20) |
-| P3 | Base, permisos e instalación | 🟡 en plan (auditoría antes de construir) |
+| P3 | Base, permisos e instalación | 🟡 plan detallado en redacción (rama `agrega/base-p3`; se audita antes de construir) |
 | P4 | Capa de datos de la API | ⬜ pendiente |
 | P5 | Servicio de inicio de sesión | ⬜ pendiente (sobre ADR-0008) |
 | P6 | Segundo factor, reconfirmación y operaciones con comprobante | ⬜ pendiente |
