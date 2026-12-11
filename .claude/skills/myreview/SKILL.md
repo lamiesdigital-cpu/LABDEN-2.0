@@ -76,6 +76,6 @@ un subagente nuevo: nadie revisa su propio trabajo en el mismo contexto.
 - La tabla de pruebas del `verificador` (aprobadas, fallidas, omitidas, no ejecutadas).
 - El resultado de `revisor-seguridad` (o «no aplica: riesgo bajo o medio»).
 - Número de ronda de cada revisor. Tope de 3 rondas (REVIEW.md). Correcciones menores después de la última ronda:
-  las condiciones y exclusiones completas están en `AGENTS.md` §1 (manda ese texto); se listan con su hallazgo, el
-  commit revisado y `git diff --stat <commit revisado>..<commit final>`.
+  las condiciones y exclusiones completas están en `AGENTS.md` §1 (manda ese texto); se listan con su hallazgo y su
+  commit, más el commit revisado y `git diff --stat <commit revisado>..<commit final>`.
 - Lo que no se pudo verificar. No se declara verde lo que no se comprobó.
