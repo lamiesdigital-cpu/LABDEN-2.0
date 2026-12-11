@@ -73,9 +73,18 @@ test('el script sale con 1 si .nvmrc y kit.config.json piden versiones distintas
   assert.match(r.stderr, /kit\.config\.json/);
 });
 
-test('sin .nvmrc manda kit.config.json', () => {
+test('sin .nvmrc manda kit.config.json, y el mensaje lo nombra', () => {
   assert.equal(correr({ nodeKit: mayor }).status, 0);
-  assert.equal(correr({ nodeKit: otra }).status, 1);
+  const r = correr({ nodeKit: otra });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /kit\.config\.json/);
+  assert.doesNotMatch(r.stderr, /\.nvmrc/);
+});
+
+test('con dos fuentes compatibles manda la más específica', () => {
+  assert.equal(correr({ nvmrc: mayor, nodeKit: `${mayor}.9999` }).status, 1);
+  assert.equal(correr({ nvmrc: `${mayor}.9999`, nodeKit: mayor }).status, 1);
+  assert.equal(correr({ nvmrc: mayor, nodeKit: actual }).status, 0);
 });
 
 test('sin .nvmrc ni kit.config.json avisa y deja pasar (proyectos del kit sin versión fijada)', () => {
