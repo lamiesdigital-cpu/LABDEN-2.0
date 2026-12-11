@@ -57,6 +57,7 @@ CREATE TABLE labden.persona_laboratorio (
 CREATE TABLE labden.invitaciones (
   laboratorio_id uuid NOT NULL REFERENCES labden.laboratorios(id),
   token_hash bytea PRIMARY KEY,
+  correo text NOT NULL,                           -- la invitación es personal (GEN-031)
   vence timestamptz NOT NULL,
   usada boolean NOT NULL DEFAULT false
 );
@@ -89,7 +90,6 @@ GRANT SELECT ON labden.sesiones, labden.operadores, labden.cuentas, labden.labor
   labden.persona_laboratorio, labden.invitaciones TO labden_funciones;
 GRANT INSERT ON labden.laboratorios, labden.persona_laboratorio, labden.bitacora TO labden_funciones;
 GRANT UPDATE (usada) ON labden.invitaciones TO labden_funciones;
-GRANT SELECT ON labden.bitacora TO labden_funciones;
 GRANT CREATE ON SCHEMA labden TO labden_funciones;   -- solo mientras se crean las funciones
 SET ROLE labden_funciones;
 
@@ -100,8 +100,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   SELECT s.persona_id, s.laboratorio_id, s.modo
   FROM labden.sesiones s
   WHERE s.token_hash = sha256(convert_to(nullif(current_setting('app.sesion', true), ''), 'UTF8'))
-    AND s.vence > now()
-    AND (s.modo = 'normal' OR s.modo_vence > now())
+    AND s.vence > statement_timestamp()              -- hora de cada sentencia, no del inicio de la transacción
+    AND (
+      -- C2: la pertenencia se vuelve a comprobar en cada consulta; una baja corta el acceso al instante.
+      (s.modo = 'normal' AND (s.laboratorio_id IS NULL OR EXISTS (
+         SELECT 1 FROM labden.persona_laboratorio pl
+         WHERE pl.persona_id = s.persona_id AND pl.laboratorio_id = s.laboratorio_id AND pl.activa)))
+      OR (s.modo = 'acompanamiento' AND s.modo_vence > statement_timestamp()
+          AND EXISTS (SELECT 1 FROM labden.operadores o WHERE o.persona_id = s.persona_id))
+    )
 $$;
 
 CREATE FUNCTION labden.laboratorio_actual() RETURNS uuid
@@ -124,13 +131,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   JOIN labden.laboratorios l ON l.id = pl.laboratorio_id
 $$;
 
--- Operación del operador (GEN-008): solo si la sesión es de un operador; deja bitácora.
+-- Operación del operador (GEN-008): solo si la sesión es de un operador en modo normal (C7: ninguna función escribe
+-- en acompañamiento); deja bitácora.
 CREATE FUNCTION labden.crear_laboratorio(p_id uuid, p_nombre text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE v_persona uuid;
 BEGIN
   SELECT s.persona_id INTO v_persona FROM labden.sesion_actual() s
-  WHERE s.persona_id IN (SELECT o.persona_id FROM labden.operadores o);
+  WHERE s.modo = 'normal' AND s.persona_id IN (SELECT o.persona_id FROM labden.operadores o);
   IF v_persona IS NULL THEN
     RAISE EXCEPTION 'operación reservada al operador' USING ERRCODE = '42501';
   END IF;
@@ -138,14 +146,19 @@ BEGIN
   INSERT INTO labden.bitacora (laboratorio_id, persona_id, accion) VALUES (p_id, v_persona, 'crear_laboratorio');
 END $$;
 
--- GEN-031: aceptar una invitación. La ejecuta solo el módulo de inicio de sesión.
+-- GEN-031: aceptar una invitación. La ejecuta solo el módulo de inicio de sesión. Es personal (el correo debe ser el de
+-- la persona) y un operador no la puede aceptar (GEN-011: el operador no pertenece a ningún laboratorio).
 CREATE FUNCTION labden.aceptar_invitacion(p_token text, p_persona uuid) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE v_lab uuid;
 BEGIN
-  UPDATE labden.invitaciones SET usada = true
-  WHERE token_hash = sha256(convert_to(p_token, 'UTF8')) AND NOT usada AND vence > now()
-  RETURNING laboratorio_id INTO v_lab;
+  IF EXISTS (SELECT 1 FROM labden.operadores WHERE persona_id = p_persona) THEN
+    RAISE EXCEPTION 'invitación inválida' USING ERRCODE = '42501';
+  END IF;
+  UPDATE labden.invitaciones i SET usada = true
+  WHERE i.token_hash = sha256(convert_to(p_token, 'UTF8')) AND NOT i.usada AND i.vence > statement_timestamp()
+    AND lower(i.correo) = (SELECT lower(c.correo) FROM labden.cuentas c WHERE c.id = p_persona)
+  RETURNING i.laboratorio_id INTO v_lab;
   IF v_lab IS NULL THEN
     RAISE EXCEPTION 'invitación inválida' USING ERRCODE = '42501';
   END IF;
@@ -159,6 +172,12 @@ END $$;
 CREATE FUNCTION labden.validar_sesion() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+  -- C3 y GEN-006: una sesión nunca cambia de persona, de modo ni de laboratorio; elegir laboratorio abre una sesión
+  -- nueva (otro token). Solo se pueden mover sus vencimientos (renovar).
+  IF TG_OP = 'UPDATE' AND (NEW.token_hash <> OLD.token_hash OR NEW.persona_id <> OLD.persona_id
+       OR NEW.modo <> OLD.modo OR NEW.laboratorio_id IS DISTINCT FROM OLD.laboratorio_id) THEN
+    RAISE EXCEPTION 'una sesión no cambia de persona, modo ni laboratorio' USING ERRCODE = '42501';
+  END IF;
   IF NEW.laboratorio_id IS NULL THEN
     IF NEW.modo <> 'normal' THEN RAISE EXCEPTION 'acompañamiento sin laboratorio' USING ERRCODE = '42501'; END IF;
     RETURN NEW;
@@ -170,11 +189,25 @@ BEGIN
     END IF;
   ELSE
     IF NOT EXISTS (SELECT 1 FROM labden.operadores WHERE persona_id = NEW.persona_id)
-       OR NEW.modo_vence IS NULL OR NEW.modo_vence > now() + interval '15 minutes' THEN
+       OR NEW.modo_vence IS NULL OR NEW.modo_vence > statement_timestamp() + interval '15 minutes'
+       OR NEW.modo_vence > NEW.vence THEN
       RAISE EXCEPTION 'acompañamiento no permitido' USING ERRCODE = '42501';
     END IF;
   END IF;
   RETURN NEW;
+END $$;
+
+-- El inicio y cada renovación del acompañamiento quedan en la bitácora del laboratorio por la propia base (GEN-110);
+-- si no se puede escribir, la sesión no se crea.
+CREATE FUNCTION labden.registrar_acompanamiento() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NEW.modo = 'acompanamiento' THEN
+    INSERT INTO labden.bitacora (laboratorio_id, persona_id, accion)
+    VALUES (NEW.laboratorio_id, NEW.persona_id,
+            CASE TG_OP WHEN 'INSERT' THEN 'inicio de acompañamiento' ELSE 'renovación de acompañamiento' END);
+  END IF;
+  RETURN NULL;
 END $$;
 
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA labden FROM PUBLIC;
@@ -186,6 +219,10 @@ REVOKE CREATE ON SCHEMA labden FROM labden_funciones;
 
 CREATE TRIGGER sesiones_validar BEFORE INSERT OR UPDATE ON labden.sesiones
   FOR EACH ROW EXECUTE FUNCTION labden.validar_sesion();
+CREATE TRIGGER sesiones_bitacora AFTER INSERT OR UPDATE ON labden.sesiones
+  FOR EACH ROW EXECUTE FUNCTION labden.registrar_acompanamiento();
+-- Las funciones nuevas de labden_funciones no nacen ejecutables por todos.
+ALTER DEFAULT PRIVILEGES FOR ROLE labden_funciones REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- Seguridad por filas -------------------------------------------------------------------------------------------------
 SET ROLE labden_dueno;
@@ -263,7 +300,8 @@ RESET ROLE;
 REVOKE ALL ON ALL TABLES IN SCHEMA labden FROM PUBLIC;
 -- Aplicación: datos de laboratorio, y de cuentas solo id y nombre. Nada de credenciales, sesiones ni operadores.
 GRANT SELECT, INSERT, UPDATE, DELETE ON labden.ordenes TO labden_app;
-GRANT SELECT, INSERT ON labden.pagos, labden.bitacora TO labden_app;
+GRANT SELECT, INSERT ON labden.pagos TO labden_app;
+GRANT SELECT, INSERT (laboratorio_id, persona_id, accion) ON labden.bitacora TO labden_app;   -- la hora la pone la base
 GRANT SELECT ON labden.persona_laboratorio, labden.laboratorios TO labden_app;
 GRANT SELECT (id, nombre) ON labden.cuentas TO labden_app;
 -- Módulo de inicio de sesión (B2): cuentas, credenciales y sesiones. Nada de datos de laboratorio.
@@ -271,3 +309,8 @@ GRANT SELECT, INSERT, UPDATE ON labden.cuentas, labden.credenciales TO labden_au
 GRANT SELECT, INSERT, UPDATE, DELETE ON labden.sesiones TO labden_auth;
 -- Respaldo: solo lectura de todo.
 GRANT SELECT ON ALL TABLES IN SCHEMA labden TO labden_respaldo;
+-- Nadie crea objetos ni tablas temporales con las cuentas de servicio (GEN-103).
+REVOKE TEMPORARY ON DATABASE reforzado FROM PUBLIC;
+-- C6: una transacción no puede quedarse abierta para estirar una sesión o un acompañamiento.
+ALTER ROLE labden_app SET transaction_timeout = '30s';
+ALTER ROLE labden_app SET idle_in_transaction_session_timeout = '10s';

@@ -64,7 +64,8 @@ INSERT INTO labden.ordenes VALUES
   ('a0000000-0000-0000-0000-000000000000', 'a2000000-0000-0000-0000-000000000000', 'A-1', 'Orden de A'),
   ('b0000000-0000-0000-0000-000000000000', 'b2000000-0000-0000-0000-000000000000', 'B-1', 'Orden de B');
 INSERT INTO labden.invitaciones VALUES
-  ('b0000000-0000-0000-0000-000000000000', sha256(convert_to('invitacion-b', 'UTF8')), now() + interval '1 day', false);
+  ('b0000000-0000-0000-0000-000000000000', sha256(convert_to('invitacion-b', 'UTF8')), 'ana@ejemplo.test',
+   now() + interval '1 day', false);
 
 -- Las sesiones las crea el módulo de inicio de sesión (labden_auth); el disparador valida cada una.
 SET ROLE labden_auth;
@@ -72,7 +73,8 @@ INSERT INTO labden.sesiones (token_hash, persona_id, laboratorio_id, vence) VALU
   (sha256(convert_to('tok-ana', 'UTF8')), 'a1000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', now() + interval '12 hours'),
   (sha256(convert_to('tok-beto', 'UTF8')), 'b1000000-0000-0000-0000-000000000000', 'b0000000-0000-0000-0000-000000000000', now() + interval '12 hours'),
   (sha256(convert_to('tok-dora', 'UTF8')), 'd1000000-0000-0000-0000-000000000000', NULL, now() + interval '12 hours'),
-  (sha256(convert_to('tok-oscar', 'UTF8')), '01000000-0000-0000-0000-000000000000', NULL, now() + interval '12 hours');
+  (sha256(convert_to('tok-oscar', 'UTF8')), '01000000-0000-0000-0000-000000000000', NULL, now() + interval '12 hours'),
+  (sha256(convert_to('tok-ana-vencida', 'UTF8')), 'a1000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000000', now() - interval '1 minute');
 INSERT INTO labden.sesiones (token_hash, persona_id, laboratorio_id, modo, modo_vence, vence) VALUES
   (sha256(convert_to('tok-oscar-acomp', 'UTF8')), '01000000-0000-0000-0000-000000000000',
    'a0000000-0000-0000-0000-000000000000', 'acompanamiento', now() + interval '15 minutes', now() + interval '12 hours'),
@@ -155,9 +157,20 @@ SELECT prueba.falla('B1: un acompañamiento no puede durar más de 15 minutos',
      (sha256(convert_to('y', 'UTF8')), '01000000-0000-0000-0000-000000000000', 'b0000000-0000-0000-0000-000000000000',
       'acompanamiento', now() + interval '2 hours', now() + interval '12 hours')$q$);
 -- Dora elige laboratorio B: permitido porque pertenece a B.
-WITH u AS (UPDATE labden.sesiones SET laboratorio_id = 'b0000000-0000-0000-0000-000000000000'
-           WHERE token_hash = sha256(convert_to('tok-dora', 'UTF8')) RETURNING 1)
-SELECT prueba.igual('Dora puede elegir B porque trabaja con B', (SELECT count(*) FROM u), 1::bigint);
+SELECT prueba.falla('C3: una sesión no cambia de laboratorio en su misma fila (ni de nulo a B)',
+  $q$UPDATE labden.sesiones SET laboratorio_id = 'b0000000-0000-0000-0000-000000000000'
+     WHERE token_hash = sha256(convert_to('tok-dora', 'UTF8'))$q$);
+SELECT prueba.falla('C3: una sesión no cambia de persona',
+  $q$UPDATE labden.sesiones SET persona_id = 'b1000000-0000-0000-0000-000000000000'
+     WHERE token_hash = sha256(convert_to('tok-dora', 'UTF8'))$q$);
+-- Dora elige B: el módulo de inicio de sesión le abre una sesión nueva (otro token) para B. Permitido: trabaja con B.
+INSERT INTO labden.sesiones (token_hash, persona_id, laboratorio_id, vence) VALUES
+  (sha256(convert_to('tok-dora-b', 'UTF8')), 'd1000000-0000-0000-0000-000000000000',
+   'b0000000-0000-0000-0000-000000000000', now() + interval '12 hours');
+SELECT prueba.igual('Dora abre una sesión nueva para B porque trabaja con B',
+  (SELECT count(*) FROM labden.sesiones WHERE token_hash = sha256(convert_to('tok-dora-b', 'UTF8'))), 1::bigint);
+SELECT prueba.falla('el módulo de inicio de sesión no puede hacer operador a nadie',
+  $q$INSERT INTO labden.operadores VALUES ('a1000000-0000-0000-0000-000000000000')$q$);
 RESET ROLE;
 
 -- 3. B2: solo el módulo de inicio de sesión lee hashes; ese módulo no ve datos de laboratorio ------------------------
@@ -233,6 +246,42 @@ DO $$ BEGIN
   PERFORM set_config('app.sesion', 'tok-oscar-vencido', true);
   PERFORM prueba.igual('acompañamiento vencido: no ve nada', (SELECT count(*) FROM labden.ordenes), 0::bigint);
 END $$;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-oscar-acomp', true);
+  PERFORM prueba.falla('C7: en acompañamiento el operador tampoco escribe por una función',
+    $q$SELECT labden.crear_laboratorio('e0000000-0000-0000-0000-000000000000', 'Laboratorio E')$q$);
+END $$;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-ana-vencida', true);
+  PERFORM prueba.igual('sesión normal vencida: no ve nada', (SELECT count(*) FROM labden.ordenes), 0::bigint);
+END $$;
+RESET ROLE;
+SELECT prueba.igual('el inicio de cada acompañamiento quedó en la bitácora por la propia base',
+  (SELECT count(*) FROM labden.bitacora WHERE accion = 'inicio de acompañamiento'), 2::bigint);
+-- C2: una baja corta el acceso al instante, aunque la sesión siga en la tabla.
+UPDATE labden.persona_laboratorio SET activa = false
+WHERE persona_id = 'a1000000-0000-0000-0000-000000000000' AND laboratorio_id = 'a0000000-0000-0000-0000-000000000000';
+SET ROLE labden_app;
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-ana', true);
+  PERFORM prueba.igual('C2: Ana dada de baja ya no ve nada con su sesión abierta', (SELECT count(*) FROM labden.ordenes), 0::bigint);
+END $$;
+RESET ROLE;
+UPDATE labden.persona_laboratorio SET activa = true
+WHERE persona_id = 'a1000000-0000-0000-0000-000000000000' AND laboratorio_id = 'a0000000-0000-0000-0000-000000000000';
+SET ROLE labden_app;
+-- La aplicación no crea objetos ni tablas temporales (GEN-103), y la hora de la bitácora la pone la base.
+DO $$ BEGIN
+  PERFORM set_config('app.sesion', 'tok-ana', true);
+  PERFORM prueba.falla('la aplicación no puede crear tablas', $q$CREATE TABLE labden.intrusa (x int)$q$);
+  PERFORM prueba.falla('la aplicación no puede crear tablas temporales', $q$CREATE TEMP TABLE intrusa (x int)$q$);
+  PERFORM prueba.falla('la aplicación no puede poner la hora de la bitácora',
+    $q$INSERT INTO labden.bitacora (laboratorio_id, persona_id, accion, en) VALUES
+       ('a0000000-0000-0000-0000-000000000000', 'a1000000-0000-0000-0000-000000000000', 'x', '2000-01-01')$q$);
+END $$;
+-- El token vive solo en su transacción (set_config con true): en la siguiente ya no está.
+SELECT set_config('app.sesion', 'tok-ana', true);
+SELECT prueba.igual('el token no sobrevive a su transacción', current_setting('app.sesion', true), '');
 
 -- 6. Operador: crear laboratorio solo desde una sesión de operador (GEN-008) -----------------------------------------
 DO $$ BEGIN
@@ -249,6 +298,10 @@ RESET ROLE;
 
 -- 7. Invitaciones (GEN-031): solo el módulo de inicio de sesión, una vez --------------------------------------------
 SET ROLE labden_auth;
+SELECT prueba.falla('la invitación es personal: Beto no puede usar la de Ana',
+  $q$SELECT labden.aceptar_invitacion('invitacion-b', 'b1000000-0000-0000-0000-000000000000')$q$);
+SELECT prueba.falla('un operador no puede aceptar invitaciones',
+  $q$SELECT labden.aceptar_invitacion('invitacion-b', '01000000-0000-0000-0000-000000000000')$q$);
 SELECT prueba.igual('el módulo de inicio de sesión acepta la invitación de B para Ana',
   labden.aceptar_invitacion('invitacion-b', 'a1000000-0000-0000-0000-000000000000'), 'b0000000-0000-0000-0000-000000000000'::uuid);
 SELECT prueba.falla('una invitación no se usa dos veces',
