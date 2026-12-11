@@ -1,6 +1,6 @@
 # Avance de LABDEN 2.0
 
-**Cimientos 25.0 % · Ola 1a 15.0 % · Requisitos probados 22.1 %**
+**Cimientos 25.0 % · Ola 1a 15.0 % · Requisitos probados 0.0 %** (citados 22.1 %: pasan en local, falta el CI completo)
 
 Corte: 2026-12-11, sobre `dev` baed4b9 (P3a fusionado). Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
 sesión (`guardar-sesion`). Pedido por David el 2026-12-10. El estado real sale de Git y de las pruebas; este archivo
@@ -61,7 +61,7 @@ estados de LAB; el rescate de ACC; y la consulta del operador de AUD.
 | SUS Suscripción y cobro (Stripe) | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | MIG Migración de clientes de WL | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 
-## 3. Avance real: requisitos probados (22.1 %)
+## 3. Avance real: requisitos probados (0.0 %; citados 22.1 %)
 Salida de `node scripts/avance-requisitos.mjs`. Un requisito cuenta como **probado** si una prueba lo cita y el CI del
 mismo commit sale en verde: el script mide la cita y el «pasa» sale del CI. El total cuenta solo las SPEC aprobadas.
 
@@ -80,14 +80,14 @@ prueba que los cite. Corregir el manifiesto es un cambio de nivel alto (`scripts
 | **Total (solo SPEC aprobadas)** | | **19 / 86** | **22.1 %** |
 
 Notas:
-- **De dónde sale el salto (P3a, #23):** las 19 citas de LAB, ACC y AUD vienen de las pruebas contra base de
-  `pruebas/con-base/`. Pasaron en local con el arnés aislado (232 aprobadas, ninguna omitida, commit 1e934d0). En cada PR
-  el CI corre solo el job barato, que no incluye las pruebas con base (`AGENTS.md` §7). El «pasa» de esas pruebas en el
-  CI se confirma con la corrida completa antes del pase de `dev` a `main`; hasta entonces, esta medida cuenta pruebas
-  que pasaron en local.
-- **Requisitos GEN:** la SPEC general sigue en «borrador» en su tabla de módulos, así que no entra en el total. Las 10
-  citas de GEN vienen de las pruebas de concepto de `pruebas/poc/`, no de código de producción. Esas pruebas citan 11
-  ID, pero GEN-006 no cuenta porque su fila está marcada «pendiente».
-- **Pruebas de P1 que no se cuentan:** citan GEN-015, GEN-043, GEN-130, GEN-133 y GEN-150, pero viven en `apps/` y
-  `packages/`. El manifiesto (`kit.config.json`, `spec.carpetasDePruebas`) solo revisa `pruebas/`, `tests/` y
+- **Citados no es probados (P3a, #23):** las 19 citas de LAB, ACC y AUD vienen de las pruebas contra base de
+  `pruebas/con-base/`. Pasaron en local con el arnés aislado: 232 aprobadas y ninguna omitida, en el commit 1e934d0, que
+  tiene el mismo árbol que `dev` baed4b9 (`d221463`). El CI de cada PR corre solo el job barato, que no incluye las
+  pruebas con base (`AGENTS.md` §7). Con la regla de esta sección, ninguna cuenta como probada todavía. Pasarán a
+  probadas cuando la corrida completa del CI salga en verde; esa corrida se lanza antes del pase de `dev` a `main`.
+- **Requisitos GEN:** la SPEC general sigue en «borrador» en su tabla de módulos, así que no entra en el total. Las
+  pruebas de `pruebas/` citan 22 ID de GEN: 11 de las pruebas de concepto de `pruebas/poc/` y el resto de
+  `pruebas/con-base/` y `pruebas/sin-base/`. GEN-006 no cuenta porque su fila está marcada «pendiente», y quedan 21.
+- **Pruebas de P1 que no se cuentan:** citan GEN-015, GEN-043, GEN-130 y GEN-133, pero viven en `apps/` y `packages/`
+  (GEN-150 ya cuenta, porque desde P3a también lo citan pruebas de `pruebas/`). El manifiesto (`kit.config.json`, `spec.carpetasDePruebas`) solo revisa `pruebas/`, `tests/` y
   `e2e/`, así que esas pruebas no cuentan. Agregar esas carpetas es un cambio de nivel alto que decide David.
