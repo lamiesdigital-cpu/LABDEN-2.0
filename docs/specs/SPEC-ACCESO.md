@@ -1,6 +1,6 @@
 # SPEC — Módulo Acceso (prefijo ACC)
 
-- **Versión:** 0.1 (borrador) · **Fecha:** 2026-12-10 · **Depende de:** LAB. AUD depende de él.
+- **Versión:** 0.2 (borrador) · **Fecha:** 2026-12-10 · **Depende de:** LAB. AUD depende de él.
 - **Fuentes:** SPEC general (GEN-006, GEN-009 a GEN-023, GEN-029 a GEN-045, GEN-050 a GEN-052, GEN-120 a GEN-122,
   GEN-130, GEN-202); ADR-0002 (cuentas de base, pertenencias, invitaciones, sesiones), ADR-0003 (identidad y freno de
   intentos), ADR-0004 (segundo factor, reconfirmación y quién reinicia el segundo factor) y ADR-0005 (contraseñas y
@@ -19,8 +19,8 @@ el inicio de sesión, el segundo factor, los roles y permisos, y el alta y la ba
 portal. Las reglas comunes ya están en la SPEC general (GEN-010 a GEN-052); aquí se fija lo que la SPEC general dejó a
 este módulo y cómo se comprueba.
 
-**Qué entra en la ola 1a** (cimientos, plan P5, P6 y P8): todo lo de las secciones 3.1 a 3.7, salvo lo marcado como de
-otra ola.
+**Qué entra en la ola 1a** (cimientos, plan P5, P6 y P8): todo lo de las secciones 3.1 a 3.9, salvo lo marcado como de
+otra ola o como pendiente de una decisión de David (sección 7).
 
 **Qué no entra en la ola 1a:**
 - el rescate del permiso protegido (GEN-051): ola 1b, con ADM (ACC-090);
@@ -34,8 +34,8 @@ otra ola.
 | ACC-R01 | **Operador de la plataforma** | Entrar con segundo factor (GEN-038). Lo de LAB-R01. El rescate (GEN-051, ola 1b). | Pertenecer a un laboratorio ni aceptar una invitación (GEN-011; ADR-0002, pieza 6). Dar, quitar o ver permisos, roles o personas de un laboratorio fuera del rescate. |
 | ACC-R02 | **Titular del permiso protegido** (GEN-020) | Todo lo de GEN-052 (sección 8): invitar personal y elegir sus roles; dar y quitar roles; crear, editar y borrar roles; dar y quitar el permiso protegido; suspender, reactivar y dar de baja; mandar a otra persona el enlace de recuperación de su contraseña; reiniciar el segundo factor de otra persona. **Cada una con reconfirmación** (GEN-039). | Dar lo que no tiene (GEN-018). Cambiar lo suyo (GEN-019). Fijar, cambiar o conocer la contraseña de otra persona (D9). Quitarse el permiso protegido o quitárselo al último titular (GEN-020). |
 | ACC-R03 | Personal con **«gestionar el equipo»** (GEN-009) | Ver la lista del equipo y editar los datos de trabajo que no dan acceso (ACC-060). | Nada de ACC-R02. |
-| ACC-R04 | Personal con **«gestionar clientes del portal»** (GEN-050) | Invitar dentistas al portal (ACC-070). Suspender y reactivar usuarios del portal (*propuesta*, D-ACC-6). | Dar permisos internos a nadie (GEN-029). |
-| ACC-R05 | Todo el personal y los usuarios del portal | Entrar, salir, cerrar en todos lados, cambiar su contraseña, recuperarla, dar de alta y cambiar su segundo factor, y ver sus propios permisos. | Ver permisos ni datos de acceso de otras personas. |
+| ACC-R04 | Personal con **«gestionar clientes del portal»** (GEN-050) | Invitar dentistas al portal (ACC-070). Suspender y reactivar usuarios del portal (*propuesta*, D-ACC-6). | Dar permisos internos a nadie (GEN-029). Invitar personal interno ni actuar sobre una relación de personal (ACC-071). |
+| ACC-R05 | Todo el personal y los usuarios del portal | Entrar, salir, cerrar en todos lados, cambiar su contraseña, recuperarla, dar de alta y cambiar su segundo factor (con las condiciones de ACC-036), y ver sus propios permisos. | Ver permisos ni datos de acceso de otras personas. |
 | ACC-R06 | **Cuentas de procesos automáticos** | Ejecutar su tarea. | Iniciar sesión ni tener permisos de persona (GEN-023). |
 
 Los permisos de este módulo (gestionar el equipo, gestionar clientes del portal) y qué rol de partida los trae están en
@@ -70,16 +70,17 @@ prueba con su ID. Aquí solo va lo que la SPEC general dejó abierto.
 |---|---|---|---|
 | ACC-030 | Quien tenga un permiso de GEN-038 debe tener el segundo factor **dado de alta y pasado en esa sesión** para usar ese permiso. Si recibe el permiso cuando ya había entrado, no lo puede usar hasta pasarlo. | Prueba por la ruta real: dar un permiso de dinero a alguien con sesión abierta sin segundo factor; la acción se rechaza hasta que lo pasa. | GEN-038; ADR-0004; plan A8 |
 | ACC-031 | Métodos: llaves de acceso (preferido) y códigos de una aplicación (TOTP), más **códigos de respaldo de un solo uso**. Nunca SMS ni correo como segundo factor. | Prueba: cada código de respaldo sirve una sola vez. | ADR-0004 |
-| ACC-032 | **Reinicio del segundo factor de otra persona** (si perdió el factor y sus códigos de respaldo): lo hace un **titular del permiso protegido de un laboratorio con el que esa persona trabaja**, con reconfirmación (GEN-039). Queda en la bitácora de ese laboratorio y **se le avisa a la persona** por correo. Nunca se reinicia por un atajo de correo. | Prueba: un titular de otro laboratorio recibe «no encontrado»; sin reconfirmación se rechaza; el aviso sale; la bitácora lo registra. | ADR-0004 (David, 2026-12-10) |
-| ACC-033 | Después de un reinicio hecho por otra persona, la persona **no puede dar de alta su nuevo segundo factor** hasta abrir un **enlace de un solo uso enviado a su correo**, que vence como el de recuperación (15 minutos, GEN-036). Mientras tanto no puede usar ningún permiso que exija segundo factor, **en ningún laboratorio**. | Prueba: tras el reinicio, intentar dar de alta el factor sin el enlace se rechaza; con el enlace, se permite; un enlace usado o vencido no sirve. | **D9 (b), David 2026-12-10** |
-| ACC-034 | Un **titular del permiso protegido** que pierde su segundo factor y sus códigos lo recupera con **otro titular de su laboratorio** (ACC-032). Si no hay otro titular, por el **rescate** (GEN-051, ola 1b). | Prueba (ola 1a): con dos titulares, uno reinicia el factor del otro. | ADR-0004 |
+| ACC-032 | **Reinicio del segundo factor de otra persona** (si perdió el factor y sus códigos de respaldo): lo hace un **titular del permiso protegido de un laboratorio donde esa persona tiene una relación activa**, con reconfirmación (GEN-039). Sobre una relación suspendida, dada de baja o de otro laboratorio responde «no encontrado». Queda en la bitácora de ese laboratorio y **se le avisa a la persona** por correo. El reinicio **quita la marca de «segundo factor pasado»** de todas las sesiones abiertas de la persona, en todos sus laboratorios. Nunca se reinicia por un atajo de correo. **No sirve para quien es titular del permiso protegido** (ACC-034). | Prueba: un titular de otro laboratorio, o sobre una relación dada de baja, recibe «no encontrado»; sin reconfirmación se rechaza; el aviso sale; la bitácora lo registra; una sesión abierta en otro laboratorio pierde el uso de sus permisos con segundo factor. | ADR-0004 (David, 2026-12-10); relación activa y marca de las sesiones: Fable, ronda 1 (B4) |
+| ACC-033 | Después de un reinicio hecho por otra persona, la persona **no puede dar de alta su nuevo segundo factor** hasta abrir un **enlace de un solo uso enviado a su correo**, que vence como el de recuperación (15 minutos, GEN-036). El sistema manda el primero al reiniciar; si vence, la persona **pide otro** desde su sesión (con contraseña), con el freno de GEN-033 (como máximo 1 cada 5 minutos). Mientras tanto no puede usar ningún permiso que exija segundo factor, **en ningún laboratorio**. | Prueba: tras el reinicio, dar de alta el factor sin el enlace se rechaza; con el enlace, se permite; un enlace usado o vencido no sirve; pedir otro funciona y respeta el freno. | **D9 (b), David 2026-12-10**. Cómo se vuelve a pedir: *propuesta* (D-ACC-11) |
+| ACC-034 | Un **titular del permiso protegido** que pierde su segundo factor y sus códigos lo recupera **solo por el rescate** (GEN-051, ola 1b), como dice ADR-0004; nunca con otro titular. Como un laboratorio no puede saber si la persona es titular en otro (GEN-006), un reinicio pedido en A sobre alguien que es titular en B **se hace igual y responde lo mismo**, pero el factor nuevo **no le devuelve el permiso protegido en B**: ahí queda sin usar hasta que pase el rescate de B. En la ola 1a, sin rescate, queda sin usar. | Prueba: el titular de A reinicia a X, titular en B; la respuesta es idéntica a la de alguien que no es titular; X da de alta su factor y en B el permiso protegido se rechaza. | ADR-0004 (titulares por el rescate); GEN-006. Corrige la versión 0.1, que contradecía ese ADR (revisor, importante 1; Fable B5). Cómo se respeta GEN-006: *propuesta* (D-ACC-13) |
 | ACC-035 | **Operador de la plataforma** que pierde su segundo factor: **pendiente**, decide David (ADR-0004). Mientras tanto no hay camino en el sistema. | — | ADR-0004 |
+| ACC-036 | **Cambiar el propio segundo factor:** agregar, cambiar o quitar un factor, y generar códigos de respaldo nuevos, exige haber pasado **en esa sesión** un factor ya dado de alta o un código de respaldo. Solo hay dos excepciones: la **primera alta** (la persona aún no tiene ninguno) y el alta **después de ACC-033** (con el enlace). Quien ya tiene un factor dado de alta lo pasa **siempre al entrar**, no solo al usar un permiso que lo exija. | Prueba: con un factor dado de alta y una sesión que solo pasó la contraseña, dar de alta otro factor se rechaza; regenerar códigos sin pasar el factor se rechaza. | Fable, ronda 1 (B1): sin esto, quien obtiene la contraseña da de alta su propio factor y anula GEN-038. Pedirlo siempre al entrar: *propuesta* (D-ACC-11) |
 
 ### 3.4 Contraseña de otra persona (decisión D9)
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
 | ACC-040 | **Nadie fija, cambia ni conoce la contraseña de otra persona**, ni el operador ni un titular. No existe ninguna operación que reciba la contraseña de otro. | Prueba: no hay ruta que lo acepte (revisión del catálogo de rutas); el catálogo de operaciones no tiene una. | **D9 (1), David 2026-12-10**; corrige WL MIN-ROL-009 y MIN-ROL-010 |
-| ACC-041 | Lo único que un titular del permiso protegido puede hacer es **mandar el enlace de recuperación** (GEN-036) al correo de una persona de su laboratorio, con reconfirmación (GEN-039). Queda en la bitácora. Vale el freno de GEN-033 (como máximo 1 enlace cada 5 minutos por cuenta). Mandarlo **no cierra** las sesiones de la persona; usarlo, sí (ACC-012). | Prueba: el correo sale solo a la dirección de la cuenta; desde otro laboratorio, «no encontrado»; un segundo envío antes de 5 minutos no manda otro correo. | **D9 (1)**; GEN-033, GEN-036 |
+| ACC-041 | Lo único que un titular del permiso protegido puede hacer es **mandar el enlace de recuperación** (GEN-036) al correo de una persona con **relación activa** en su laboratorio, con reconfirmación (GEN-039). Queda en la bitácora. Vale el freno de GEN-033 (como máximo 1 enlace cada 5 minutos por cuenta), y la respuesta es **idéntica se mande o no el correo**, para que nadie sepa si otro laboratorio pidió un enlace. Mandarlo **no cierra** las sesiones de la persona; usarlo, sí (ACC-012). | Prueba: el correo sale solo a la dirección de la cuenta; desde otro laboratorio o sobre una relación dada de baja, «no encontrado»; un segundo envío antes de 5 minutos no manda otro correo y responde igual. | **D9 (1)**; GEN-033, GEN-036 |
 
 ### 3.5 Roles y permisos
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
@@ -88,14 +89,15 @@ prueba con su ID. Aquí solo va lo que la SPEC general dejó abierto.
 | ACC-043 | Cada laboratorio **crea, edita y borra** sus roles (con el permiso protegido, GEN-052). **Ningún rol puede contener el permiso protegido.** Borrar un rol que alguien tiene le quita esos permisos desde la siguiente petición; queda en la bitácora con la lista de afectados. | Prueba: un rol con el permiso protegido se rechaza; borrar un rol en uso quita los permisos. | GEN-012, GEN-020; LID MIN-ROL-006. Lo de borrar un rol en uso es *propuesta* (D-ACC-3) |
 | ACC-044 | **Permisos de los cimientos** y qué rol de partida los trae (el resto de los permisos los agrega la SPEC de cada módulo, partiendo de la tabla 7.2.1 del minado de WL, GEN-013): **configurar el laboratorio** (LAB): Administrador y Gerente; **gestionar el equipo** (GEN-009): Administrador y Gerente; **gestionar clientes del portal** (GEN-050): Administrador, Gerente, Recepción y Recepción y aprobación; **consultar la bitácora** (AUD): lo fija la SPEC de AUD. | Prueba: un laboratorio nuevo trae esos permisos en esos roles y en ningún otro. | GEN-009, GEN-013, GEN-050; WL tabla 7.2.1 (`manage_team` gestiona el equipo y configura; Gerente y las dos Recepciones gestionan dentistas). Recepción y aprobación es *propuesta* (D-ACC-4) |
 | ACC-045 | **Nadie otorga lo que no tiene** (GEN-018): nadie da a otro un rol con un permiso que él no tenga, ni agrega a un rol un permiso que él no tenga, ni invita a alguien con un rol así. | Prueba: un titular sin «ver saldos» no puede dar un rol que lo trae ni agregarlo a un rol. | GEN-018; WL MIN-ROL-008 |
+| ACC-049 | **Permisos que se pierden sin salida.** Con ACC-045 y ACC-046 juntas, un laboratorio puede quedarse sin nadie que tenga un permiso, sin forma de recuperarlo: por ejemplo, el único Administrador sale y el titular que queda no tiene «borrar pagos», así que no lo puede dar. **Pendiente** (D-ACC-12). Mientras David no decida, P8 no se fusiona. | — | Fable, ronda 1 (B3). WL exentaba al Administrador de GEN-018 (MIN-ROL-008) |
 | ACC-046 | **Nadie cambia lo suyo** (GEN-019): ni sus roles, ni su permiso protegido, ni su estado, ni **un rol del que es miembro**. | Prueba: un titular que edita un rol que él tiene recibe «prohibido». | GEN-019; LID MIN-ROL-007 |
-| ACC-047 | **Permiso protegido** (GEN-020): se da persona por persona, con reconfirmación; lo quita otro titular, nunca uno mismo; **nunca se le quita al último**. Suspender o dar de baja a un titular cuenta como quitárselo: tampoco se puede con el último. La regla del último titular la impone **la base**, con bloqueo, para que dos titulares no se quiten el permiso a la vez. | Prueba en la base: dos transacciones que quitan el permiso a los dos únicos titulares a la vez; una falla. | GEN-020; plan 5b (recomendación adoptada); LID MIN-ROL-008. Lo de suspender a un titular es *propuesta* (D-ACC-5) |
+| ACC-047 | **Permiso protegido** (GEN-020): se da persona por persona, con reconfirmación, y **solo a personal interno**; lo quita otro titular, nunca uno mismo; **nunca se le quita al último**. Cuentan solo los titulares con **relación activa**. Suspender o dar de baja a un titular cuenta como quitárselo: tampoco se puede con el último. La regla del último titular la impone **la base**, con bloqueo, para que dos titulares no se quiten el permiso a la vez. Al dar el permiso se comprueba que el correo de la cuenta **no sea el de rescate** del laboratorio (LAB-013, momento b). | Prueba en la base: dos transacciones que quitan el permiso a los dos únicos titulares a la vez; una falla. Prueba: dar el permiso a una cuenta con el correo de rescate se rechaza. | GEN-020; plan 5b (recomendación adoptada); LID MIN-ROL-008. Lo de suspender a un titular es *propuesta* (D-ACC-5) |
 | ACC-048 | Toda acción del permiso protegido sobre **otra persona** (GEN-052) exige **reconfirmación** (GEN-039) y es acción crítica: si la bitácora falla, no se hace (GEN-122). La base la impone: la cuenta de la aplicación no escribe directo en roles, permisos ni pertenencias, sino por funciones que exigen modo normal y consumen el sello de la reconfirmación. | Prueba en SQL: la cuenta de la aplicación no puede insertar en esas tablas; la función rechaza sin sello o con el sello de otra sesión. | GEN-039, GEN-052, GEN-122; plan A3, A4 y A12 |
 
 ### 3.6 Personal del laboratorio
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
-| ACC-050 | **Invitar personal interno:** un titular invita por correo y elige sus roles (ACC-045). La invitación es **personal** (solo la acepta la cuenta con ese correo), **de un solo uso** y **vence a las 72 horas** (GEN-031). La respuesta es la misma exista o no la cuenta (GEN-006). | Prueba: aceptar con otra cuenta falla; usarla dos veces falla; vencida falla; respuestas idénticas con y sin cuenta. | GEN-006, GEN-031; ADR-0002, pieza 6; LID MIN-AUT-014 |
+| ACC-050 | **Invitar personal interno:** un titular invita por correo y elige sus roles (ACC-045). La invitación fija el **tipo de relación** (personal o portal), que no cambia nunca (§4). Al aceptarla se vuelve a comprobar ACC-045 con los permisos que **en ese momento** tiene quien invitó; si ya no los tiene o perdió el permiso protegido, la invitación no se puede aceptar (*propuesta*, D-ACC-14). La invitación es **personal** (solo la acepta la cuenta con ese correo), **de un solo uso** y **vence a las 72 horas** (GEN-031). La respuesta es la misma exista o no la cuenta (GEN-006). | Prueba: aceptar con otra cuenta falla; usarla dos veces falla; vencida falla; respuestas idénticas con y sin cuenta. | GEN-006, GEN-031; ADR-0002, pieza 6; LID MIN-AUT-014 |
 | ACC-051 | Aceptar una invitación con una cuenta que **ya existe** nunca cambia su contraseña ni su segundo factor; si la cuenta es nueva, la persona fija su contraseña con la regla de GEN-034. | Prueba: la contraseña de una cuenta existente no cambia al aceptar. | Plan 5b; GEN-034 |
 | ACC-052 | Una invitación pendiente se puede **revocar** (titular) y se puede **reenviar**: reenviar invalida la anterior. | Prueba: la revocada o la anterior al reenvío no se pueden usar. | *Propuesta* (D-ACC-7) |
 | ACC-053 | La relación de una persona con un laboratorio tiene **tres estados:** activa, suspendida y dada de baja. Suspendida no entra a ese laboratorio y se puede reactivar; dada de baja no entra y no se reactiva (volver requiere una invitación nueva). | Prueba: suspendida, reactivada y vuelta a entrar; dada de baja, la reactivación no existe. | WL estados de usuario (activo, inactivo, suspendido); LID MIN-ROL-008. Los tres estados son *propuesta* (D-ACC-8) |
@@ -106,22 +108,22 @@ prueba con su ID. Aquí solo va lo que la SPEC general dejó abierto.
 ### 3.7 Datos de trabajo y lista del equipo
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
-| ACC-060 | Con **«gestionar el equipo»** se ve la lista del personal del laboratorio (nombre en el laboratorio, roles, estado y si tiene segundo factor) y se editan sus **datos de trabajo que no dan acceso**: el nombre en el laboratorio (ACC-003), el teléfono y el puesto. Dar acceso no está aquí: es del permiso protegido (GEN-052). | Prueba: con el permiso se edita el puesto; sin él, «prohibido»; desde otro laboratorio, «no encontrado». | GEN-009 |
-| ACC-061 | La lista del equipo **no muestra el correo** de la persona a quien no tiene el permiso protegido. | Prueba: con solo «gestionar el equipo», la respuesta no trae correos. | GEN-130 (mínimo de datos personales); ADR-0002 (la aplicación no lee correos). *Propuesta* (D-ACC-9) |
+| ACC-060 | Con **«gestionar el equipo»** se ve la lista del personal del laboratorio (nombre en el laboratorio, roles y estado) y se editan sus **datos de trabajo que no dan acceso**: el nombre en el laboratorio (ACC-003) y su contacto de trabajo. Las **asignaciones** (por ejemplo, a estaciones) las define el módulo que las usa (PRO, ORD). Dar acceso no está aquí: es del permiso protegido (GEN-052). | Prueba: con el permiso se edita el contacto de trabajo; sin él, «prohibido»; desde otro laboratorio, «no encontrado». | GEN-009. Otros campos (como el puesto) o mostrar si tiene segundo factor: *propuesta* (D-ACC-9) |
+| ACC-061 | El correo que ve un titular en la lista del equipo es **el de la invitación**, que es un dato del laboratorio; la aplicación nunca lee el correo de la cuenta (ADR-0002). Quien solo tiene «gestionar el equipo» **no ve correos**. | Prueba: con solo «gestionar el equipo», la respuesta no trae correos; con el permiso protegido, trae el de la invitación. | GEN-130; ADR-0002. *Propuesta* (D-ACC-9) |
 
 ### 3.8 Usuarios del portal (ola 1a: dentista independiente)
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
-| ACC-070 | Con **«gestionar clientes del portal»** (no protegido) se invita a un dentista al portal, con las reglas de ACC-050. Cada invitación queda en la bitácora. Mientras el laboratorio no haya decidido si sus dentistas independientes usan el portal, **se rechaza** (fila 1 de `docs/LISTA-ARRANQUE.md`). | Prueba: con la opción sin configurar, la invitación se rechaza; con ella encendida, sale. | GEN-007, GEN-050; LISTA-ARRANQUE fila 1 |
-| ACC-071 | Los usuarios del portal **nunca reciben permisos internos** del laboratorio: no se les puede dar un rol ni el permiso protegido. | Prueba: dar un rol a un usuario del portal se rechaza. | GEN-029 |
+| ACC-070 | Con **«gestionar clientes del portal»** (no protegido) se invita a un dentista al portal, con las reglas de ACC-050 **salvo elegir roles**: la invitación al portal **nunca lleva roles ni el permiso protegido**, y lo impone la base. Cada invitación queda en la bitácora. Mientras el laboratorio no haya decidido si sus dentistas independientes usan el portal, **se rechaza** (fila 1 de `docs/LISTA-ARRANQUE.md`). | Prueba: con la opción sin configurar, la invitación se rechaza; con ella encendida, sale. | GEN-007, GEN-050; LISTA-ARRANQUE fila 1 |
+| ACC-071 | Los usuarios del portal **nunca reciben permisos internos** del laboratorio: no se les puede dar un rol ni el permiso protegido. Quien solo tiene «gestionar clientes del portal» **no actúa sobre relaciones de personal**: para él, una relación de personal responde «no encontrado». | Prueba en la base: una invitación al portal con roles se rechaza; dar un rol a un usuario del portal se rechaza. Prueba de API: con solo «gestionar clientes del portal», suspender a alguien del personal responde 404. | GEN-029; Fable, ronda 1 (B2) |
 | ACC-072 | El segundo factor es **opcional** para los usuarios del portal (GEN-038). | Prueba: un dentista entra sin segundo factor. | GEN-038 |
-| ACC-073 | Suspender, reactivar y dar de baja a un usuario del portal: con «gestionar clientes del portal», cerrando sus sesiones en ese laboratorio (como ACC-054). | Prueba como ACC-054. | *Propuesta* (D-ACC-6); LID lo pone en el permiso protegido (MIN-ROL-019) |
+| ACC-073 | Suspender, reactivar y dar de baja a un usuario del portal: con «gestionar clientes del portal», solo sobre relaciones de tipo portal (ACC-071), cerrando sus sesiones en ese laboratorio (como ACC-054). | Prueba como ACC-054, más la de ACC-071. | *Propuesta* (D-ACC-6); LID lo exige con `configuracion.usuarios`, que allí es el permiso de administrar accesos (MIN-ROL-019, MIN-ROL-006) |
 
 ### 3.9 Bitácora del módulo
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
 | ACC-080 | Quedan en la bitácora, con quién, qué, cuándo, en qué laboratorio y sobre quién: entradas y salidas, intentos fallidos (sin la contraseña), elegir laboratorio, cambios de contraseña propia, envío y uso de enlaces de recuperación, alta y reinicio del segundo factor, invitaciones (envío, revocación, aceptación), cambios de roles y permisos, y cambios de estado. Qué ve cada quien de esa bitácora: SPEC de AUD. | Prueba: cada acción deja su fila. | GEN-120 |
-| ACC-081 | Lo que pasa **antes de elegir laboratorio** (entrar, fallar, recuperar la contraseña) no es de ningún laboratorio: queda en un registro **de la cuenta**, que ningún laboratorio ve. | Prueba: un intento fallido no aparece en la bitácora de ningún laboratorio. | GEN-006; plan, ronda 2 del auditor («bitácora de cuenta sin laboratorio») |
+| ACC-081 | Lo que pasa **antes de elegir laboratorio** o no es de ningún laboratorio (entrar, fallar, recuperar la contraseña, cambiar la propia contraseña, dar de alta o cambiar el segundo factor, usar un enlace, cierre de todas las sesiones por reutilización de credencial) queda en un registro **de la cuenta**, que ningún laboratorio ve. La lista exacta es la de la función de la base de P3. | Prueba: un intento fallido no aparece en la bitácora de ningún laboratorio. | GEN-006; plan, ronda 2 del auditor («bitácora de cuenta sin laboratorio») |
 
 ### 3.10 Rescate del permiso protegido (ola 1b)
 | ID | Requisito | Criterio de aceptación | Fuente |
@@ -132,10 +134,12 @@ prueba con su ID. Aquí solo va lo que la SPEC general dejó abierto.
 - **Cuenta** (global; solo la lee y escribe el servicio de inicio de sesión, `labden_auth`): correo, nombre de la cuenta,
   hash de la contraseña, segundo factor y códigos de respaldo, sesiones, contadores del freno y enlaces de
   recuperación. La aplicación solo ve el identificador y el nombre de las personas de su laboratorio (ADR-0002).
-- **Relación persona–laboratorio** (con `laboratorio_id`): persona, estado (ACC-053), nombre en el laboratorio,
-  teléfono y puesto (ACC-060), fecha de alta.
+- **Relación persona–laboratorio** (con `laboratorio_id`): persona, **tipo** (personal o portal; lo fija la invitación
+  y no cambia nunca), estado (ACC-053), nombre en el laboratorio y contacto de trabajo (ACC-060), correo de la
+  invitación (ACC-061), fecha de alta.
 - **Rol** y **permisos del rol** (con `laboratorio_id`). **Permiso protegido** por persona (con `laboratorio_id`).
-- **Invitación** (con `laboratorio_id`): hash del token, correo destino, roles propuestos, vencimiento, estado.
+- **Invitación** (con `laboratorio_id`): hash del token, correo destino, tipo de relación, roles propuestos (vacío y
+  sin permiso protegido si es de portal, impuesto por la base), quién invitó, vencimiento, estado.
 - **Datos personales:** correo, nombre y teléfono. No van en registros técnicos, direcciones ni mensajes de error
   (GEN-130).
 - **Dinero:** ninguno. Los permisos de dinero (GEN-017) los define cada módulo.
@@ -169,23 +173,42 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC genera
 | ID | Decisión | Propuesta | Bloquea |
 |---|---|---|---|
 | D-ACC-1 | ¿El nombre que edita el laboratorio vive en la relación con ese laboratorio (no en la cuenta)? | Sí; si viviera en la cuenta, A le cambiaría el nombre a la persona en B | ACC-003, ACC-060 |
-| D-ACC-2 | Al cambiar la propia contraseña, ¿la sesión actual sigue (renovada)? | Sí; las demás se cierran | ACC-011 |
+| D-ACC-2 | Al cambiar la propia contraseña, ¿la sesión actual sigue (renovada)? Matiza la prueba obligatoria de ADR-0005 («cambiar la contraseña cierra todo») | Sí; las demás se cierran | ACC-011 |
 | D-ACC-3 | Borrar un rol en uso: ¿se permite, quitando esos permisos a quien lo tenga? | Sí, con la lista de afectados en la bitácora | ACC-043 |
 | D-ACC-4 | ¿«Gestionar clientes del portal» viene también en **Recepción y aprobación**? En WL ese perfil crea dentistas | Sí | ACC-044 |
 | D-ACC-5 | Suspender o dar de baja a un titular, ¿cuenta como quitarle el permiso protegido (nunca al último)? | Sí | ACC-047 |
 | D-ACC-6 | ¿Quién suspende y da de baja a los usuarios del portal: «gestionar clientes del portal» o el permiso protegido (como en LID)? | «Gestionar clientes del portal» | ACC-073 |
 | D-ACC-7 | ¿Una invitación pendiente se puede revocar y reenviar? | Sí | ACC-052 |
 | D-ACC-8 | Estados de la relación: activa, suspendida, dada de baja (sin reactivar) | Sí | ACC-053 |
-| D-ACC-9 | ¿La lista del equipo oculta los correos a quien no es titular? | Sí | ACC-061 |
+| D-ACC-9 | ¿La lista del equipo oculta los correos a quien no es titular (y el titular ve el de la invitación)? ¿Se agregan otros datos de trabajo, como el puesto, o si la persona tiene segundo factor? (Este último es un dato de la cuenta global: lo que haga otro laboratorio se vería aquí) | Sí a lo primero; no a lo segundo | ACC-060, ACC-061 |
 | D-ACC-10 | ¿El rescate (GEN-051) espera a la ola 1b? | Sí; en 1a no hay clientes reales | ACC-090 |
+| D-ACC-11 | Segundo factor: ¿se pasa siempre al entrar si la persona lo tiene? Y tras un reinicio, ¿la persona pide otro enlace desde su sesión, con el freno de GEN-033? | Sí a los dos | ACC-033, ACC-036 |
+| D-ACC-12 | **Permisos que se pierden sin salida** (ACC-049). Opciones: (a) nadie quita, por rol, baja o suspensión, al **último portador** de un permiso (quitar el permiso de los roles a propósito sí se puede); (b) los titulares del permiso protegido quedan exentos de GEN-018, como el Administrador en WL; (c) el operador lo restituye, con bitácora y aviso | (a): no debilita GEN-018 ni da poder al operador | ACC-049; P8 |
+| D-ACC-13 | Titular que pierde su segundo factor: solo por el rescate (ADR-0004). ¿Un reinicio hecho en otro laboratorio responde igual pero no le devuelve el permiso protegido hasta el rescate? | Sí; así se cumplen ADR-0004 y GEN-006 a la vez | ACC-034 |
+| D-ACC-14 | Invitaciones pendientes de quien pierde el permiso protegido o sale: ¿dejan de poder aceptarse? | Sí; al aceptar se vuelve a comprobar a quien invitó | ACC-050 |
 | ADR-0004 | Recuperación del segundo factor del operador | Pendiente | ACC-035 |
 
 ## 8. Cambios a la SPEC general en este PR (decisión D9, David 2026-12-10)
-- **GEN-038:** se agrega quién reinicia el segundo factor de otra persona y el enlace al correo antes de dar de alta el
-  nuevo (ACC-032, ACC-033), como pide ADR-0004.
+- **GEN-038:** se agrega quién reinicia el segundo factor de otra persona, que el titular del permiso protegido va por
+  el rescate, y el enlace al correo antes de dar de alta el nuevo (ACC-032 a ACC-034), como pide ADR-0004.
 - **GEN-039:** la lista de acciones críticas cambia «cambiar la contraseña de otra persona» por «mandar a otra persona
   el enlace de recuperación de su contraseña o reiniciar su segundo factor», y agrega que **toda acción del permiso
   protegido sobre otra persona** exige reconfirmación (plan A12).
 - **GEN-040:** nadie fija, cambia ni conoce la contraseña de otra persona; solo se le manda el enlace de recuperación.
 - **GEN-052:** «cambiar la contraseña de otra persona» se sustituye por «mandar el enlace de recuperación y reiniciar
   el segundo factor de otra persona».
+
+## 9. Registro de cambios
+- 0.1 (2026-12-10): versión inicial.
+- 0.2 (2026-12-10): corregida tras la ronda 1 de `revisor-spec` (1 importante) y de `auditor-fable` (RECHAZADO, B1 a B5):
+  - ACC-036 nuevo: cambiar el propio segundo factor exige pasar el que ya existe (B1);
+  - tipo de relación fijo desde la invitación; la del portal nunca lleva roles; «gestionar clientes del portal» no
+    actúa sobre el personal (B2);
+  - ACC-049 y D-ACC-12: permisos que se pueden perder sin salida, para decisión de David (B3);
+  - reinicio del segundo factor solo sobre relación activa, quita la marca de las sesiones abiertas, y el enlace se
+    puede volver a pedir (B4);
+  - ACC-034 sigue ADR-0004: el titular va por el rescate; un reinicio en otro laboratorio no le devuelve el permiso
+    protegido (B5 y revisor, importante 1);
+  - además: ACC-047 cita LAB-013 (condición de Fable en LAB), titulares con relación activa, respuesta idéntica en
+    ACC-041, correo de la invitación en ACC-061, D-ACC-14 (invitaciones de quien sale), lista de ACC-081, «puesto» y
+    «segundo factor» como propuesta, atribución a LID corregida y alcance de la ola 1a hasta 3.9.
