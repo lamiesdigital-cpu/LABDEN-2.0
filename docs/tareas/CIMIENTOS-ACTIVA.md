@@ -56,7 +56,8 @@
   tiene un solo mantenedor en npm (D1) y no se instaló.
 - **Otros resultados:** Argon2id viene de serie en Node 24 (`crypto.argon2`), así que no hace falta biblioteca. El
   reenvío de Next.js no conserva la IP real de origen. Cloud Run recibe tráfico externo por un solo puerto.
-- **Decisiones abiertas:** David elige la salida de la sección 4 del documento (la sesión recomienda la 1: sesiones y
-  credenciales propias con un ADR nuevo).
-- **Siguiente:** según la decisión de David.
-- **Relevo:** en espera de David.
+- **Decisión de David (2026-12-10):** salida 1, sesiones y credenciales propias sin Better Auth, con las condiciones
+  de la sección 6 del documento.
+- **Siguiente:** el ADR nuevo de autenticación propia, con `auditor-de-plan` y `auditor-fable`; David lo aprueba antes
+  de construir.
+- **Relevo:** en curso por la sesión principal.

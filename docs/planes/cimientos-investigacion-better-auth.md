@@ -1,7 +1,8 @@
 # P2 — Investigación de Better Auth (cimientos, ola 1a)
 
-- **Estado:** DETENIDO en la condición de parada de P2: Better Auth no puede guardar solo el hash del token de
-  sesión. Espera la decisión de David. Ninguna conclusión de aquí es una decisión aprobada.
+- **Estado:** P2 se detuvo en su condición de parada (Better Auth no puede guardar solo el hash del token de sesión).
+  **David decidió el 2026-12-10 la salida 1** (sección 4) con las condiciones de la sección 6. El ADR nuevo que
+  sustituye esa parte de ADR-0003 se escribe aparte y David lo aprueba antes de construir.
 - **Fecha:** 2026-12-10 · **Plan:** `docs/planes/cimientos-ola-1a-2026-12-10.md`, paso P2 · **ADR afectados:** ADR-0002,
   ADR-0003, ADR-0005.
 - **Cómo se investigó:**
@@ -94,3 +95,17 @@ En cualquier salida, el origen real del freno lo pone el balanceador de confianz
 - Si el generador de azar y el scrypt de `@better-auth/utils`, y la firma de la cookie de `better-call`, usan un
   generador criptográfico: esos paquetes no se descargaron. No cambia la conclusión.
 - Si Cloud Run agrega o reescribe `X-Forwarded-For`: no aparece en las dos páginas leídas. Va al plan de despliegue.
+
+## 6. Decisión de David (2026-12-10)
+**Salida 1: sesiones y credenciales propias, sin Better Auth.** Condiciones:
+- **Nada de criptografía hecha a mano:**
+  - Argon2id con `crypto.argon2` de Node 24;
+  - tokens con `crypto.randomBytes` y comparación con `timingSafeEqual`;
+  - llaves de acceso con una biblioteca de WebAuthn ampliamente usada;
+  - TOTP con una biblioteca probada.
+  De esas dos bibliotecas se le marcan a David mantenedores y licencias antes de instalarlas (D1).
+- **Criterio de aceptación:** los requisitos de autenticación y sesión de OWASP ASVS nivel 2, además de la SPEC de ACC.
+- **ADR nuevo** que sustituye esa parte de ADR-0003 (y ajusta ADR-0002 y ADR-0005 si hace falta), con `auditor-de-plan`
+  y `auditor-fable`. David lo aprueba antes de construir.
+- **Producción:** el tráfico de inicio de sesión no pasa por Next.js (sección 2, punto 5); se anota en el ADR.
+
