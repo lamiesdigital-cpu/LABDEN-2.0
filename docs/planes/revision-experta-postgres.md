@@ -5,16 +5,20 @@
 - **Pedido por:** David, 2026-12-11 (D-0008-11 y la sección «Pendiente» de ADR-0002). La revisión va **antes de abrir la
   ola 1a a usuarios** y empieza por la migración `0003`. No bloqueó fusionar P3a, porque no hay datos reales y un error
   se corrige con una migración nueva.
-- **Estado:** listo para enviar. **No se ha enviado a nadie.** Cuándo y a quién se envía lo decide David.
+- **Estado:** listo, salvo lo que decide David en la sección 10 (cómo se entrega). **No se ha enviado a nadie.**
+  Cuándo y a quién se envía lo decide David.
 - **Qué se revisa:** las migraciones `0001` a `0003`, fusionadas en `dev` con el PR #23 (commit `baed4b9`).
 - **Tiempo estimado:** de 4 a 6 horas. La primera sesión cubre de `0001` a `0003`. Si sobra tiempo, o en una segunda
   sesión, sigue con P3b (permisos, invitaciones y sellos) y P3c (instalación), cuando estén fusionados.
 
 ## 0. Resumen para David (en llano)
 
-**Qué es esto.** Es la carpeta que se le entrega a la persona experta. Su pregunta de fondo es: ¿la base de datos, por sí
-sola, impide que un laboratorio vea o cambie datos de otro, y que alguien entre sin haber pasado su contraseña y su
-segundo factor, aunque el código de la aplicación tenga un error?
+**Qué es esto.** Es la carpeta que se le entrega a la persona experta. Su pregunta de fondo tiene dos partes:
+- Si la API (`labden_app`) tiene un error, ¿la base sigue impidiendo que un laboratorio vea o cambie datos de otro, y
+  que se use una sesión que no pasó su segundo factor?
+- El servicio de inicio de sesión (`labden_auth`) es el que comprueba contraseña y factor; la base no puede hacerlo. Si
+  ese servicio tiene un error o lo comprometen, ¿hasta dónde llega el daño, y qué conviene encerrar dentro de la base?
+  Hoy, por diseño, puede abrir sesiones a nombre de cualquiera (pregunta 17).
 
 **Qué ya revisaron los agentes.** `auditor-fable` revisó el plan y, como código, la migración 0003: tres rondas, al final
 APROBADO. `revisor-seguridad` y `revisor-spec` revisaron las tres migraciones, también en tres rondas, y no quedó nada
@@ -22,7 +26,7 @@ importante abierto. Hay 232 pruebas contra una base PostgreSQL real, y todas pas
 
 **Por qué hace falta una persona.** Todos los revisores hasta ahora son modelos de IA, y comparten puntos ciegos. Una
 persona experta conoce trucos de PostgreSQL que no aparecen en las pruebas: mensajes de error que filtran datos, cómo
-se comportan los disparadores bajo carga y cómo cambian las cosas en Cloud SQL. Las preguntas de la sección 5 apuntan
+se comportan los disparadores bajo carga y cómo cambian las cosas en Cloud SQL. Las preguntas de la sección 7 apuntan
 justo a eso.
 
 **Qué no le pedimos.** Que revise la aplicación, las pantallas ni la nube: todavía no existen.
@@ -45,7 +49,7 @@ bitácora que la 0003 reserva a la base.
 |---|---|---|
 | `0001_cuentas_y_credenciales.sql` (104 líneas) | Las personas que pueden entrar (una por correo), su contraseña y quién es operador de la plataforma. | Tablas globales `cuentas`, `credenciales` y `operadores`, sin `laboratorio_id`. `cuentas.correo` es `COLLATE "C"`, con un `CHECK` de normalización (`normalize(lower(normalize(btrim(correo), NFC) COLLATE pg_unicode_fast), NFC)`) y `UNIQUE`. Políticas por cuenta de servicio sobre `cuentas`; `credenciales` y `operadores` cerradas a la aplicación. El disparador `operadores_validar` es la única `SECURITY DEFINER`. |
 | `0002_factores_y_enlaces.sql` (170 líneas) | El segundo factor (código de app o llave de acceso), los enlaces de un solo uso que llegan por correo (por ejemplo, para recuperar la contraseña) y cuatro tablas que usarán los pasos P5 y P6. | Tablas globales sin seguridad por filas: `factores_totp`, `llaves_acceso`, `enlaces`, `intentos`, `retos_webauthn`, `codigos_respaldo` y `concesiones_alta`. Las cuatro últimas nacen **sin ningún privilegio** para `labden_app` ni `labden_auth`; P5 y P6 los abren con su propia migración y su prueba (T8). Tiene tres `SECURITY DEFINER`: `tiene_factor(p_persona)` y los disparadores `llaves_acceso_validar` y `enlaces_validar`. |
-| `0003_nucleo_de_sesion.sql` (641 líneas) | **El centro.** Los laboratorios, quién pertenece a cuál, la bitácora (donde nada se borra ni se cambia), las sesiones abiertas y las funciones que, a partir del token, deciden quién eres y en qué laboratorio estás. | Crea `laboratorios`, `persona_laboratorio`, `tipos_accion`, `bitacora`, `sesiones` y `registro_sesiones`. Las tres primeras con datos por laboratorio llevan `ENABLE` y `FORCE ROW LEVEL SECURITY`, con políticas por cuenta de servicio. `sesiones` y `registro_sesiones` no llevan seguridad por filas porque la aplicación no tiene ningún privilegio sobre ellas (ADR-0002, «Tablas globales»). Tiene 18 `SECURITY DEFINER`: el resolutor `sesion_resolver(p_alta)` y sus derivados (`sesion_vigente`, `sesion_vigente_para_alta`, `sesion_pendiente`, `sesion_actual`, `laboratorio_actual`, `modo_actual`, `relacion_actual` y `mis_laboratorios`), más `tocar_sesion`, `registrar_evento` y `escribir_bitacora`, y los disparadores `validar_sesion` (las reglas de la sesión), `registrar_sesion` (el rastro con operación alta, cambio o baja, y las entradas de acompañamiento) y `solo_agregar` (la bitácora y el rastro solo aceptan registros nuevos). |
+| `0003_nucleo_de_sesion.sql` (641 líneas) | **El centro.** Los laboratorios, quién pertenece a cuál, la bitácora (donde nada se borra ni se cambia), las sesiones abiertas y las funciones que, a partir del token, deciden quién eres y en qué laboratorio estás. | Crea `laboratorios`, `persona_laboratorio`, `tipos_accion`, `bitacora`, `sesiones` y `registro_sesiones`. Las tres primeras con datos por laboratorio llevan `ENABLE` y `FORCE ROW LEVEL SECURITY`, con políticas por cuenta de servicio. `sesiones` y `registro_sesiones` no llevan seguridad por filas porque la aplicación no tiene ningún privilegio sobre ellas (ADR-0002, «Tablas globales»). Tiene 18 `SECURITY DEFINER`, entre ellas el resolutor `sesion_resolver(p_alta)` y sus derivados (`sesion_vigente`, `sesion_vigente_para_alta`, `sesion_pendiente`, `sesion_actual`, `laboratorio_actual`, `modo_actual`, `relacion_actual` y `mis_laboratorios`), más `tocar_sesion`, `registrar_evento` y `escribir_bitacora`, y los disparadores `validar_sesion` (las reglas de la sesión), `registrar_sesion` (el rastro con operación alta, cambio o baja, y las entradas de acompañamiento) y `solo_agregar` (la bitácora y el rastro solo aceptan registros nuevos); las otras tres son los disparadores `laboratorios_validar`, `persona_laboratorio_validar` y `bitacora_validar`. |
 
 Las cuentas de base las crea el instalador (`db/roles.ts`), no las migraciones:
 
@@ -67,14 +71,17 @@ Sirve para contrastar el código con lo que se decidió. Si algo de esto es mala
 **ADR-0002 (separación entre laboratorios en la base; aceptado el 2026-12-10)**
 - **La sesión es la única prueba.** Persona, laboratorio y modo salen de la fila de `sesiones` que corresponde al token,
   nunca de un argumento ni de una variable que la aplicación pueda poner.
-- **Cuentas de base separadas** (tabla de la sección 2). Ninguna cuenta de servicio es superusuario, tiene `BYPASSRLS`
-  ni es dueña de tablas.
-- **Tablas globales en una lista cerrada.** Las tablas con `laboratorio_id` llevan `FORCE ROW LEVEL SECURITY`.
+- **Cuentas de base separadas** (tabla de la sección 2). Ninguna es superusuario ni tiene `BYPASSRLS`, y ninguna de las
+  que usan los servicios en marcha (`labden_app`, `labden_auth`, `labden_respaldo`) es dueña de tablas.
+- **Tablas globales en una lista cerrada.** Las tablas con `laboratorio_id` llevan `FORCE ROW LEVEL SECURITY`, salvo
+  `sesiones` (exenta en ADR-0002 porque la aplicación no tiene permisos sobre ella) y `registro_sesiones`, que no está
+  en esa lista de exentas: es la pregunta 4.
 - **Acompañamiento de solo lectura**, impuesto por la base. Es el modo en que un operador de la plataforma entra a un
   laboratorio, por 15 minutos. La base anota en la bitácora el inicio, la renovación y el fin.
 - **Límites de la sesión que impone la base.** Una sesión no cambia de persona, modo, laboratorio ni hora de
   autenticación. Su vencimiento nunca crece (y no admite nulo). Una sesión retirada no vuelve a valer.
-- **Desvíos aprobados por David** (D-P3-2, 2026-12-11): los cinco que lista la nota posterior del ADR. Uno de ellos:
+- **Desvíos aprobados por David** (D-P3-2, 2026-12-11): cinco. Tres están en la nota posterior de ADR-0002 y dos en
+  la de ADR-0008 (`cuentas.activa` y `llaves_acceso.confirmado_en`); la lista completa está en el plan de P3, §16. Uno:
   `persona_laboratorio` tiene un identificador propio, que es lo único de la persona que ve la aplicación.
 
 **ADR-0008 (autenticación propia, sin Better Auth; aceptado el 2026-12-11)**
@@ -88,6 +95,8 @@ Sirve para contrastar el código con lo que se decidió. Si algo de esto es mala
 - **11, esquema que P3 debe crear.** Decisiones de David D-0008-2 a D-0008-13 en la sección 13 del ADR.
 
 ## 4. Qué revisaron ya los agentes (y qué no)
+
+La fuente de las rondas y las cifras es la descripción del PR #23 (las rondas 1 y 2 también están en el plan de P3, §20).
 
 | Revisor | Sobre qué | Rondas | Resultado |
 |---|---|---|---|
@@ -113,15 +122,18 @@ los revisaron `revisor-seguridad` y `revisor-spec`. Nadie lo ha probado en Cloud
 fijado por digest. Tampoco hay pruebas de carga ni de concurrencia con muchas conexiones; la carrera del factor se probó
 con dos conexiones.
 
-**Riesgos ya anotados y aceptados** (`docs/AMENAZAS.md`): la cuenta `labden_dueno` puede saltarse cualquier regla de la
-base (es la dueña). La defensa es guardar bien su clave, registrar cada uso y, en la ola 1b, la cadena de huellas de la
-bitácora (D-AUD-10). Queremos su opinión sobre esa decisión en la pregunta 6.
+**Riesgo señalado sobre la cuenta dueña:** `labden_dueno` puede saltarse cualquier regla de la base, porque es la
+dueña. `revisor-seguridad` lo encontró en la revisión de P3a. El 2026-12-11 David aceptó que pueda saltarse la regla de
+«solo agregar» de la bitácora; el alcance completo (falsificar sesiones, leer entre laboratorios) está por confirmar.
+La fila de `docs/AMENAZAS.md` va en otro PR y, mientras no se fusione, esa cita no existe en `dev`. Las defensas
+propuestas son guardar bien la clave, registrar cada uso y, en la ola 1b, la cadena de huellas de la bitácora (D-AUD-10).
+Queremos su opinión en la pregunta 6: el riesgo no está fuera de alcance.
 
 **Recomendaciones que se dejaron para pasos posteriores:**
 - P3b: unicidad con restricciones y no con `NOT EXISTS`, y `EXPLAIN` de tres tablas con política.
 - P3c: comprobar que la base es UTF8 (de eso depende `pg_unicode_fast`) y el permiso de Cloud SQL.
-- P5 y P6: retención y limpieza de la bitácora y de `registro_sesiones`, y fin del acompañamiento al retirar a un
-  operador.
+- P5 y P6: retención y limpieza de la bitácora y de `registro_sesiones`, y fin del acompañamiento al retirar el identificador de la
+  sesión (va con el cierre de sesión de P5).
 
 ## 5. Qué leer, en este orden
 | # | Archivo | Para qué | Tiempo |
@@ -133,7 +145,6 @@ bitácora (D-AUD-10). Queremos su opinión sobre esa decisión en la pregunta 6.
 | 5 | `db/roles.ts`, `db/ejecutor.ts`, `db/instalar.ts`, `db/entorno.ts` | Cómo se crean las cuentas, cómo corren las migraciones (como `labden_dueno`, sin superusuario) y cómo se valida la conexión (`sslmode=verify-full` fuera de local) | 20 min |
 | 6 | `pruebas/con-base/apoyo/matriz-esperada.json` y `pruebas/con-base/*.prueba.ts` | Qué se afirma hoy y con qué cuenta real se prueba | 30 min |
 | 7 | `docs/plantillas/EVIDENCIA-BD.sql` | Consultas de solo lectura para la evidencia: roles, `FORCE`, dueños y permisos | 10 min |
-| 8 | `docs/AMENAZAS.md` | Riesgos aceptados | 5 min |
 
 La prueba de concepto original (`pruebas/poc/adr-0002/`) es el antecedente: un esquema mínimo con 86 comprobaciones en
 SQL. Las migraciones reales la sustituyen, pero sirve para entender la intención.
@@ -145,8 +156,13 @@ generan al azar en cada corrida, y la base vive en un contenedor desechable con 
 ```sh
 npm ci --ignore-scripts
 npm run pruebas:base                   # migraciones reales + todas las pruebas con base (PostgreSQL 18.6 fijado por digest)
-pruebas/poc/adr-0002/correr.sh         # la prueba de concepto original (psql dentro del contenedor)
+pruebas/poc/adr-0002/correr.sh         # la prueba de concepto original (psql dentro del contenedor; imagen sin digest)
 ```
+
+**Precaución:** estos comandos ejecutan código del repositorio con las variables de entorno de quien los corre, y usan
+Docker. Conviene correrlos en una máquina virtual o con un entorno limpio (por ejemplo,
+`env -i PATH="$PATH" HOME="$HOME" npm run pruebas:base`). No apuntes `db/instalar.ts` a ninguna otra base: cambia las
+contraseñas de las cuentas (`ALTER ROLE … PASSWORD`).
 
 Para explorar a mano, este comando abre una terminal con una base desechable ya migrada (el contenedor se borra al salir):
 
@@ -172,30 +188,38 @@ ejecuta.
    `sesion_resolver()` está declarada `STABLE` pero usa `clock_timestamp()` (a propósito, por la condición 3 de
    `auditor-fable`). ¿Esa combinación puede dar resultados distintos dentro de una misma consulta y causar daño, o hay
    que declararla `VOLATILE`? ¿Puede una consulta larga seguir viendo la sesión vigente después de su vencimiento, de
-   forma explotable?
+   forma explotable? Hay tres InitPlan por consulta (`laboratorio_actual`, `relacion_actual` y `modo_actual`), cada uno
+   con su `clock_timestamp()`: ¿las lecturas parciales fallan cerradas? Pedimos un `EXPLAIN (ANALYZE)` de una consulta
+   con política sobre `laboratorios` y `persona_laboratorio`.
 3. ¿El token puede aparecer en `pg_stat_activity` de otra conexión, en los registros del servidor, en
-   `pg_stat_statements` o en un mensaje de error? Hoy se envía como parámetro enlazado, con
-   `log_parameter_max_length = 0`.
+   `pg_stat_statements` o en un mensaje de error? Se envía como parámetro enlazado. Las pruebas fijan
+   `log_parameter_max_length = 0`; en Cloud SQL falta confirmarlo. ¿Puede la aplicación fijar `app.sesion` para toda
+   la sesión (sin `true`), y qué pasa con un intermediario de conexiones (por ejemplo, el pooler de Cloud SQL) si lo
+   olvida? ADR-0002 lo prohíbe, pero nada en la base lo impide.
 4. `sesiones` y `registro_sesiones` llevan `laboratorio_id` pero no seguridad por filas: la aplicación no tiene ningún
    privilegio sobre ellas y solo las tocan las funciones. ¿Es aceptable o conviene `FORCE` con políticas de todos modos?
 
 **Funciones `SECURITY DEFINER` y cuentas de base**
 5. ¿Cada función `SECURITY DEFINER` fija `search_path`, sin `EXECUTE` para `PUBLIC`, y toma persona, laboratorio y modo
-   de la sesión y no de un argumento? Las excepciones son las de `labden_auth`, que están listadas. ¿Se puede abusar de
-   alguna con un argumento armado, por ejemplo `registrar_evento` con un objeto de otro laboratorio, o
-   `tiene_factor(p_persona)` para saber si una cuenta ajena tiene factor?
+   de la sesión y no de un argumento? `tiene_factor(p_persona)` recibe una persona, pero no se concede a ninguna cuenta
+   de servicio (solo la usan otras funciones). ¿Se puede abusar de alguna con un argumento armado, por ejemplo
+   `registrar_evento` con un objeto de otro laboratorio? ¿Sobra algún privilegio de `labden_funciones`, por ejemplo el
+   `UPDATE` de la tabla completa de `persona_laboratorio` (el disparador limita las columnas) o el `DELETE` sobre los
+   factores?
 6. Modelo de cuentas: `labden_dueno` es dueña de las tablas, con `FORCE ROW LEVEL SECURITY`; `labden_funciones` es dueña
    de las funciones; `labden_dueno` puede hacer `SET ROLE labden_funciones` sin heredar sus permisos.
    - ¿Hay un camino para que una cuenta de servicio (`labden_app`, `labden_auth` o `labden_respaldo`) gane
      privilegios, cree objetos, use tablas temporales o cambie la estructura?
    - ¿Los privilegios por defecto (`pg_default_acl`) amplían algo?
-   - **Riesgo aceptado** (`docs/AMENAZAS.md`): quien tenga la clave de `labden_dueno` puede saltarse todo. ¿Ves un diseño
+   - **Riesgo señalado** (sección 4): quien tenga la clave de `labden_dueno` puede saltarse todo. ¿Ves un diseño
      razonable que lo reduzca? Por ejemplo, separar la cuenta que migra de la dueña de la bitácora, o quitar el
      `SET TRUE` de T3 después de migrar.
 7. La bitácora y `registro_sesiones` solo aceptan registros nuevos, por disparadores; además, `labden_dueno` no tiene
-   `UPDATE`, `DELETE` ni `TRUNCATE` sobre ellas, salvo `UPDATE (id)` por la llave foránea. ¿Hay algún camino fuera de
+   `UPDATE`, `DELETE` ni `TRUNCATE` sobre ellas (sobre `bitacora` conserva `UPDATE (id)`, por la llave foránea). ¿Hay algún camino fuera de
    `labden_dueno`? Por ejemplo `session_replication_role`, acciones referenciales en cascada o `ALTER … DISABLE
-   TRIGGER` desde otra cuenta.
+   TRIGGER` desde otra cuenta. Nota: la acción referencial `ON DELETE CASCADE` de `retos_webauthn` corre con
+   los permisos del dueño, así que un `DELETE` de `labden_auth` sobre `sesiones` borra filas de una tabla sobre la que
+   no tiene permisos. ¿Es aceptable?
 
 **Disparador de sesiones (`validar_sesion`) y concurrencia**
 8. ¿El disparador hace cumplir todas las reglas de ADR-0002 («Límites de la sesión que impone la base») y de ADR-0008
@@ -209,18 +233,29 @@ ejecuta.
 9. Carrera entre «pasar el segundo factor» y «reiniciar el factor» (ADR-0008 2.1). ¿Queda alguna intercalación en la que
    una sesión termine `pasado` después de un reinicio sin haber pasado un factor que existía? ¿Hay riesgo de
    interbloqueo con los disparadores de `operadores` y `persona_laboratorio`, que bloquean la misma fila?
-10. `renovada_de` usa `ON DELETE SET NULL`, con un disparador que solo admite ese cambio. ¿Es correcto con la acción
-    referencial ejecutándose bajo `FORCE` y con los permisos del dueño?
+10. `renovada_de` usa `ON DELETE SET NULL`, con un disparador que solo admite ese cambio. El `SET NULL` corre como
+    `labden_dueno` y dispara `validar_sesion` y `registrar_sesion`, que escriben una fila `cambio` en
+    `registro_sesiones` por cada sesión hija. ¿Es correcto el conjunto cuando el `DELETE` lo ejecuta `labden_auth`?
 11. Modo acompañamiento (operador de la plataforma en un laboratorio, solo lectura, 15 minutos): ¿hay alguna forma de
     escribir en ese modo, directa o por una función? ¿El rastro de inicio, renovación y fin en `registrar_sesion` cubre
-    todos los caminos, incluido un `DELETE` de la sesión?
+    todos los caminos? Casos: un `DELETE` de la sesión; un acompañamiento que vence por tiempo sin `DELETE`, que nunca
+    deja `acompanamiento_fin`; `retirada_en` puesta sin sucesora; `modo_vence` bajado por `UPDATE`. Además,
+    `registrar_evento` no comprueba el modo: cuando exista un tipo de acción no reservado, ¿un operador en
+    acompañamiento podrá escribir en la bitácora del laboratorio? ¿Debe poder?
 12. `sesiones` tiene `fillfactor = 80` para que `tocar_sesion` (que actualiza `ultimo_uso` en cada petición) haga
-    actualizaciones HOT. ¿Es razonable, o la frecuencia de esas escrituras pide otro diseño?
+    actualizaciones HOT. Cada petición dispara además dos disparadores por fila (con `to_jsonb(NEW) - 'ultimo_uso'` y
+    consultas a `laboratorios`) y escribe en el primario. ¿Es razonable, o la frecuencia de esas escrituras pide otro
+    diseño?
 
 **Datos de las cuentas**
-13. El correo se guarda `COLLATE "C"` con un `CHECK` que exige que ya venga normalizado (`pg_unicode_fast` y NFC). ¿Puede
-    entrar el mismo correo dos veces con distinta forma (mayúsculas especiales, compatibilidad Unicode,
-    `ǅ`/`ǆ`, sigma final)? ¿Depende de algo de la base, como la codificación o la versión de ICU?
+13. El correo se guarda `COLLATE "C"` con un `CHECK` que exige que ya venga normalizado (`pg_unicode_fast`, del
+    proveedor integrado, y NFC).
+    - ¿Puede entrar el mismo correo dos veces con distinta forma (mayúsculas especiales, compatibilidad Unicode,
+      `ǅ`/`ǆ`, sigma final)?
+    - ¿La función del `CHECK` es idempotente (`f(f(x)) = f(x)`)? Si no, hay correos que no se pueden guardar.
+    - ¿Rechaza alguna forma que produce `normalizarCorreo` en JavaScript (por ejemplo `İ` o la sigma final)?
+    - ¿Qué pasa con los datos guardados cuando cambia la versión de Unicode de PostgreSQL en una actualización mayor o
+      al restaurar un respaldo?
 
 **Operación**
 14. ¿Qué cambia en **Cloud SQL para PostgreSQL 18** (Google Cloud, México)? Por ejemplo:
@@ -232,16 +267,49 @@ ejecuta.
     ¿Qué clases de `pgaudit` recomiendas para registrar el uso de `labden_dueno` sin guardar datos personales?
 15. Respaldo: `labden_respaldo` lee todo por políticas explícitas (no `BYPASSRLS`) con
     `pg_dump --enable-row-security`. ¿Es sólido? ¿Qué pasa con una tabla nueva sin su política? (Se respaldaría vacía
-    sin error.)
+    sin error.) `labden_respaldo` inicia sesión y lee, entre laboratorios, `credenciales`, `secreto_cifrado`,
+    `token_hash` y `codigos_respaldo`: ¿cómo se acota? Por ejemplo, sin las tablas efímeras (`sesiones`,
+    `retos_webauthn`, `intentos`), con restricción de red o con autenticación por IAM.
 16. Rendimiento: en la prueba de concepto, contar las filas de un laboratorio entre 200,000 tardó milisegundos. ¿Ves
     algún índice que falte, o una política que impida usar índices?
 
+**Servicio de inicio de sesión y cuentas**
+17. **Alcance de `labden_auth`** (la más importante de esta sección). ¿Qué puede lograr una `labden_auth` comprometida o
+    con un error, sin conocer ninguna contraseña ni código? Casos que vemos:
+    - crear una sesión `pendiente` para cualquier persona con factor, y luego la `pasado` que nace de ella;
+    - borrar los factores de otra persona (tiene `DELETE` sobre `factores_totp` y `llaves_acceso`) y abrir una
+      `sin_factor` con acceso al laboratorio;
+    - abrir un acompañamiento para cualquier operador con factor;
+    - `UPDATE` sobre `cuentas` y `credenciales`.
+
+    ¿Qué pasos conviene mover a funciones `SECURITY DEFINER` que lo comprueben dentro de la base? Por ejemplo, que
+    borrar un factor exija una sesión `pasado` de esa misma persona.
+18. **Bloqueos.** Los disparadores de `operadores`, `persona_laboratorio` y `sesiones` (también al pasar y reiniciar el
+    factor) usan `FOR UPDATE` sobre `cuentas`, que choca con el `FOR KEY SHARE` de
+    toda llave foránea hacia esa tabla (inserciones en `bitacora`, `credenciales` y `sesiones`). `labden_app` no tiene
+    `lock_timeout`. ¿Conviene `FOR NO KEY UPDATE`? ¿Hace falta `lock_timeout` para `labden_app`?
+19. **Tiempos por cuenta.** `transaction_timeout`, `idle_in_transaction_session_timeout` y `lock_timeout` se fijan con
+    `ALTER ROLE … SET`, pero la propia cuenta puede cambiarlos con `SET`. ¿Cómo se imponen de verdad (opciones de la
+    instancia, pooler), o basta como defensa contra descuidos?
+20. **Contraseñas de las cuentas en los registros.** `db/roles.ts` cambia las claves dentro de un `DO` con
+    `EXECUTE format('ALTER ROLE … PASSWORD %L')`, para que `log_statement` no vea el valor. Con `pgaudit` (clases `role`
+    o `ddl` y `log_nested_statements`), `pg_stat_statements.track = all` o `auto_explain` anidado, ¿la clave puede
+    quedar en claro? ¿Cómo se rotan sin dejar claves en los registros? ¿Se comprueba
+    `password_encryption = scram-sha-256`?
+21. **Crecimiento de la bitácora.** `registrar_evento` valida las claves de `p_detalle`, pero no sus valores ni su
+    tamaño. La bitácora solo acepta registros nuevos, así que un error o un abuso puede llenar el disco sin que se pueda
+    deshacer. ¿Conviene un `CHECK` de tamaño sobre `detalle` y un plan de retención compatible con «solo agregar» (por
+    ejemplo, particiones que se desprenden)? Lo mismo para `registro_sesiones`.
+22. **Ejecutor de migraciones** (`db/ejecutor.ts`): envía cada migración con el protocolo simple, con el `search_path`
+    por defecto, una tabla de sumas de verificación que la dueña puede editar y un bloqueo consultivo de clave fija.
+    ¿Ves algo explotable o frágil?
+
 ## 8. Qué entregar
 Un documento corto con:
-- las respuestas a las 16 preguntas (sí / no / duda, con el caso);
+- las respuestas a las 22 preguntas (sí / no / duda, con el caso);
 - los hallazgos por severidad:
-  - **crítico:** un laboratorio ve o cambia datos de otro, alguien entra sin pasar su factor, o una cuenta de servicio
-    gana privilegios;
+  - **crítico:** con `labden_app`, un laboratorio ve o cambia datos de otro o se usa una sesión que no pasó su factor;
+    una cuenta de servicio gana privilegios; o con `labden_auth` se hace algo fuera de lo que lista la pregunta 17;
   - **importante:** falla una regla de la sesión o de la bitácora;
   - **menor:** lo demás;
 - lo que no alcanzó a revisar.
@@ -250,3 +318,13 @@ Los hallazgos se corrigen con migraciones nuevas (las fusionadas no se editan), 
 
 ## 9. Qué no hay en el repositorio
 Ningún dato real, ninguna credencial y ninguna conexión a la nube. Si algo de eso aparece, es un hallazgo crítico.
+
+## 10. Cómo se entrega (decide David antes de enviar)
+`revisor-seguridad` recomienda lo siguiente; nada de esto está decidido:
+- **Un export y no el repositorio:** `git archive` del commit revisado, sin historial y sin `.claude/`, `.sesiones/` ni
+  `docs/specs/minado/` (el minado de Web-LABDEN y LID). Antes de enviarlo: `git ls-files` del export y gitleaks sobre él.
+- **Confidencialidad firmada**, con el compromiso de no subir el código a herramientas de terceros, incluidos
+  asistentes de IA.
+- **Un canal privado para el informe**, porque describirá fallas que se pueden explotar.
+- **Una versión limpia del paquete:** las secciones 0 y 4 nombran a David, a los agentes y al modelo. Es inofensivo,
+  pero conviene decidirlo a propósito.
