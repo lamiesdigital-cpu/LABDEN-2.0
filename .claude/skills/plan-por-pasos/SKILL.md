@@ -34,8 +34,9 @@ Produce un plan en Markdown, no código. No se usa para tareas que caben en un s
      un objeto de la base** (tabla, política, función, rol o permiso) que sea de otro carril o compartido. Lo que dos
      carriles necesiten tocar a la vez va al paso de contratos o a un paso de la sesión principal.
    - **Migraciones de un carril:** su número se fija **al fusionar**, no al planear. Antes de fusionar, el carril trae
-     `dev` y, si su número ya está tomado, renombra su migración al siguiente libre (se puede, porque aún no está
-     fusionada; `AGENTS.md` §4). Así el orden de los números es el orden en que se aplican.
+     `dev` y, si alguna de sus migraciones no queda después de la última de `dev`, **renombra todas las suyas, en su
+     orden, a los siguientes libres** (se puede, porque aún no están fusionadas; `AGENTS.md` §4). Así el orden de los
+     números es el orden en que se aplican.
    - **Una base de pruebas por carril:** cada carril prueba contra su propia base desechable, nunca una compartida
      con otro carril.
    - **Orden de fusión fijo:** el plan dice en qué orden llegan los carriles a `dev`.
