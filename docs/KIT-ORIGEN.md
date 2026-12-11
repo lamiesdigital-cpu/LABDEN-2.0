@@ -16,7 +16,7 @@ quedó. Las que eligió «Solo en su proyecto» o «Descartar» no están en el 
 | R08 | Migraciones inmutables | Entra | `AGENTS.md` §4 | LID, admisioncrm |
 | R09 | Migraciones compatibles: primero la app | Entra | `AGENTS.md` §4 | Mi-espacio, admisioncrm |
 | R10 | Primero en local | Entra | `AGENTS.md` §1 | LID |
-| R11 | Sesiones en paralelo (nota: hasta 5, nunca dos sobre el mismo archivo) | Entra | `AGENTS.md` §1 | LID |
+| R11 | Sesiones en paralelo (nota: hasta 5, nunca dos sobre el mismo archivo; ampliada por K17) | Entra | `AGENTS.md` §1 | LID |
 | R12 | El estado sale de Git, no de las notas | Entra | `AGENTS.md` §9, `docs/CONTINUIDAD-IA.md` | LID, Web-LABDEN |
 | R13 | Documentación de la versión instalada | Entra | `AGENTS.md` §2 | LID |
 | R14 | Control de minutos de GitHub Actions | Entra | `AGENTS.md` §1 y §7, `.github/workflows/ci.yml` | LID, admisioncrm |
@@ -137,6 +137,7 @@ quedó. Las que eligió «Solo en su proyecto» o «Descartar» no están en el 
 | K14 | Niveles de riesgo | Bajo, medio y alto, con distinta autorización para push, PR y fusión a `dev`; si hay duda, el más alto. Pases de `dev` a `main`, producción, despliegues, migraciones en ambientes reales, servicios pagados y ajustes del repositorio, siempre con OK de David (David, 2026-12-10) | `AGENTS.md` §1 y §8, `.github/pull_request_template.md`, skills `commit-seguro` y `orquestar` |
 | K15 | Segunda auditoría con Fable | Todo ADR o plan de riesgo alto que toque aislamiento entre laboratorios, autenticación, permisos, dinero o datos de pacientes pasa además por `auditor-fable` (modelo `claude-fable-5-2`); si Fable no está disponible, se detiene y se avisa, sin sustituir el modelo. Los demás subagentes quedan en Sonnet y el repo apaga el forzado de modelo de subagentes (David, 2026-12-10) | `AGENTS.md` §2, `CLAUDE.md`, `.claude/agents/auditor-fable.md`, `.claude/settings.json` |
 | K16 | Correcciones menores tras la última ronda | No exigen otra ronda si solo tocan lo que el revisor señaló como menor y no cambian el nivel del PR; el PR las lista con su hallazgo y su commit; si van más allá, se repite la revisión (David, 2026-12-10) | `AGENTS.md` §1, `REVIEW.md` («Rondas de revisión»), skill `myreview`, `.github/pull_request_template.md` |
+| K17 | Enjambre controlado | Los cimientos (esqueleto, base y aislamiento entre clientes, inicio de sesión y los módulos de los que dependen todos) se construyen en secuencia por una sola sesión; después, hasta 5 carriles en paralelo, uno por módulo independiente, cada uno en su worktree, rama y PR, sin compartir archivos; un paso previo de contratos (esquemas Zod y rutas de la API, cada ruta con su permiso) lo fusiona la sesión principal; un carril que necesita un archivo ajeno se detiene; fusión a `dev` en orden fijo, con revisores, CI y el OK de cada nivel en cada PR; el número de migración de un carril se fija al fusionar (David, 2026-12-10) | `AGENTS.md` §1, skills `plan-por-pasos` y `orquestar` |
 
 ## Enriquecimiento desde LID (David, 2026-12-10, opción 1)
 

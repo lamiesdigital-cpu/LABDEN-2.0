@@ -114,6 +114,26 @@ políticas RLS o roles, rutas de archivos, llamadas a servicios externos, cripto
   todas las pantallas"). Cada rebanada pasa por 4 → 5 → 6 y se le muestra a David en local. Antes de la ola siguiente,
   la auditoría de `AGENTS.md` §2.8 (`minero-spec` en modo auditoría).
 
+## Carriles en paralelo (enjambre controlado, `AGENTS.md` §1)
+
+Solo después de los cimientos y del paso de contratos del plan de ola (skill `plan-por-pasos`), ya fusionados en
+`dev`. La sesión principal:
+1. **Lanza cada carril en su propio worktree** desde `origin/dev` actualizado
+   (`git worktree add ../<carril> -b <tipo>/<tema> origin/dev`), con su rama y su PR, máximo 5 a la vez. Le pasa al
+   agente del carril el resumen de contexto de su paso y su **lista cerrada de archivos**.
+2. **Si un carril necesita un archivo fuera de su lista** (de otro carril o compartido), el carril **se detiene** y se
+   lo reporta a la sesión principal. Nunca lo edita por su cuenta. La sesión principal lo resuelve en su propia rama y
+   PR (o ampliando los contratos), lo fusiona a `dev` según su nivel de riesgo, y el carril trae `dev` a su rama antes
+   de seguir.
+3. **Fusiona a `dev` en el orden fijo del plan**, un carril a la vez. Cada PR pasa por `myreview` (con sus revisores)
+   y su CI en verde leído sobre el commit exacto que se fusiona. **Push, PR y fusión de cada carril y de los contratos
+   siguen los niveles de riesgo de `AGENTS.md` §1**, con el OK de David que pida cada PR: no hay un OK general para
+   todo el enjambre. Antes de fusionar el siguiente, ese carril trae `dev` a su rama, fija el número de sus
+   migraciones (skill `plan-por-pasos`) y vuelve a correr la verificación local, incluidas sus pruebas con base y de
+   aislamiento, y el CI. **Después se recalcula el nivel y, si el diff cambió desde la última revisión, se repite
+   `myreview`** (`AGENTS.md` §1); conviene traer `dev` y fijar los números antes de la ronda final de revisión.
+4. Al fusionar cada carril, borra su worktree y su rama local.
+
 ## Ejemplo
 
 ```
