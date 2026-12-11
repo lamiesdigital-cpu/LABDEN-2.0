@@ -268,7 +268,7 @@ Globales, sin RLS, cerradas para la aplicación (ADR-0002 las nombra en su lista
 **Las cuatro tablas de P5 y P6** (T8; globales, sin RLS, cerradas; columnas de ADR-0008 sección 11, con nombres propuestos que P5 y P6 pueden ampliar con una migración nueva):
 
 - **`intentos`:** `accion text NOT NULL`, `tipo_clave text NOT NULL` (`'identificador'`, `'origen'`, `'sesion'`), `clave_hash bytea NOT NULL`, `fallos integer NOT NULL DEFAULT 0`, `espera_hasta timestamptz`, `vence timestamptz NOT NULL`; `PRIMARY KEY (accion, tipo_clave, clave_hash)`; índice por `vence` (ADR-0008 sección 3 y 11);
-- **`retos_webauthn`:** `id`, `reto_hash bytea NOT NULL UNIQUE`, `sesion_token_hash bytea NOT NULL` (llave a `sesiones`, `ON DELETE CASCADE`), `proposito text NOT NULL`, `vence timestamptz NOT NULL`, `usado_en`;
+- **`retos_webauthn`:** `id`, `reto_hash bytea NOT NULL UNIQUE`, `sesion_token_hash bytea NOT NULL` (llave a `sesiones`, `ON DELETE CASCADE`; la llave se agrega en 0003, cuando nace `sesiones`: una tabla de 0002 no puede apuntar a una que aún no existe), `proposito text NOT NULL`, `vence timestamptz NOT NULL`, `usado_en`;
 - **`codigos_respaldo`:** `id`, `cuenta_id FK`, `hash bytea NOT NULL`, `usado_en`, `creado_en`; índice `(cuenta_id)`;
 - **`concesiones_alta`:** `id`, `cuenta_id FK`, `cadena_id uuid NOT NULL`, `vence timestamptz NOT NULL`, `usada_en`, `creada_en`; índice `(cuenta_id, cadena_id)`;
 - **privilegios:** `REVOKE ALL ... FROM PUBLIC`, ningún `GRANT` a `labden_app` ni a `labden_auth` (solo `respaldo_lee` para `labden_respaldo`). La matriz de permisos lo exige; P5 y P6 los abren con su migración y su prueba.
@@ -550,7 +550,7 @@ al portar se **recuenta**, y si la cuenta difiere, se dice.
 | 7. Invitaciones              | 4   | **P3b** | personal, un operador no acepta, una vez (GEN-031, ACC-006, ACC-050)                                                                                                                                                                                                                              | contra `aceptar_invitacion` real                                                                                                                                           |
 | 7b. Ronda 3                  | 16  | P3a     | retiro con gracia y sin gracia, inactividad, tope de 12 h y límite del laboratorio, no se alarga ni se reinicia el reloj ni se des-retira, `labden_auth` no lee ni borra el rastro, un operador quitado corta su acompañamiento, el fin queda en la bitácora (GEN-037, GEN-042, GEN-110, AUD-012) | el límite del laboratorio incluye el de **inactividad** y vale sin `tocar_sesion` (LAB-020, LAB-021)                                                                       |
 | 8. Respaldo                  | 2   | P3a     | lee todo, no escribe (ADR-0002 pieza 7)                                                                                                                                                                                                                                                           |                                                                                                                                                                            |
-| 9. Costo                     | 1   | P3a     | la función se evalúa una vez por consulta                                                                                                                                                                                                                                                         | **no mide milisegundos**: con `track_functions = 'all'` cuenta las llamadas de `laboratorio_actual()` en una consulta de 200,003 filas y exige una; así no es intermitente |
+| 9. Costo                     | 1   | P3a     | la función se evalúa una vez por consulta                                                                                                                                                                                                                                                         | **no mide milisegundos**: con `track_functions = 'all'` cuenta las llamadas de `laboratorio_actual()` en una consulta de 200,002 filas (la siembra de ejemplo trae 2 órdenes más las 200,000 de la prueba; el laboratorio A ve 100,001) y exige una; así no es intermitente |
 | Shell: C1                    | 1   | P3a     | el token enlazado no aparece en `pg_stat_activity` de otra conexión, **con el controlador `pg`**                                                                                                                                                                                                  | `pg` real, no `psql`                                                                                                                                                       |
 | Shell: C4 (×2)               | 2   | P3a     | `pg_dump` sin `--enable-row-security` se niega; con ella respalda todas las filas                                                                                                                                                                                                                 | se cuenta **cada tabla** de `labden`, no solo `ordenes` (una sin política de respaldo daría cero filas, C4)                                                                |
 | Shell: control C1            | 1   | P3a     | con el token escrito en la consulta, la otra conexión sí lo ve                                                                                                                                                                                                                                    |                                                                                                                                                                            |
@@ -886,3 +886,31 @@ principal; Q16 a Q25, recomendaciones adoptadas.
   de fondo: T8 retirada (P3a crea todas las tablas de la sección 11); `FOR UPDATE` literal; `cuentas` sin `clase`; bitácora
   sin lectura de la aplicación en P3a; sello con destino derivado; tokens de invitación como hash (T13, T14); D-P3-2 y
   D-P3-3 pasan a David.
+- 2026-12-11 (implementación de P3a): correcciones que salieron de construir y probar, todas con su prueba.
+  - 6.2: la llave de `retos_webauthn.sesion_token_hash` a `sesiones` se agrega en **0003**, no en 0002 (la tabla de destino
+    no existe aún); prueba: borrar una sesión borra sus retos en cascada.
+  - 6.3: el acompañamiento con `modo_vence` a más de 15 minutos **se rechaza** (no se recorta); un acompañamiento de un
+    no operador o con `sin_factor` se rechaza con mensaje propio. La relación activa se exige al insertar una sesión
+    con laboratorio (POC 23), salvo en una `pendiente`, que no admite laboratorio.
+  - 6.3: `labden_dueno` conserva `UPDATE (id)` sobre `bitacora` y se le quitan `UPDATE`, `DELETE` y `TRUNCATE` de tabla. Causa:
+    la comprobación de la llave foránea hacia `persona_laboratorio`, `cuentas` y `laboratorios` bloquea filas con
+    `FOR KEY SHARE`, que PostgreSQL exige con `UPDATE` sobre al menos una columna; sin él, borrar una fila referenciada
+    daría «permiso denegado» en vez de la violación de la llave (POC 80). El disparador rechaza todo `UPDATE` igual.
+  - 5.3 y 7.1: `labden_dueno` puede ejecutar `laboratorio_actual()`, `modo_actual()` y `relacion_actual()` (PostgreSQL comprueba
+    el permiso al crear una política que los llama, y las migraciones de cada módulo crean la plantilla de 5.3). Sin
+    sesión devuelven nulo: no le dan datos. Los `GRANT EXECUTE` los da la dueña de las funciones (`SET LOCAL ROLE`),
+    porque `labden_dueno` no puede dar permisos sobre objetos ajenos.
+  - 7.1: `registrar_evento` acepta `p_sobre_tipo` en {`laboratorio`, `relacion`} (lista que crece con cada módulo); una
+    pareja incompleta o un tipo desconocido da 22023; un objeto ajeno o inexistente da `P0002` con el mismo mensaje.
+    `sesion_vigente_para_alta()` no aplica Q16 (lo que no dice el plan: se lee el estado antes del alta).
+  - 8.1: POC 41 (`aceptar_invitacion`) y POC 52 (`crear_laboratorio`) existen en P3b; en P3a se portan como «la aplicación
+    no ejecuta las funciones internas ni las de `labden_auth`» y «en acompañamiento ninguna función de la aplicación cambia
+    datos del laboratorio salvo la bitácora»; las formas literales las trae P3b. POC 80 se adapta: una relación con
+    bitácora no se puede borrar (llave foránea), así que se prueba la baja. POC 84: son 200,002 filas, no 200,003.
+  - 8.2: `EST5EDT` no está en `pg_timezone_names` de PostgreSQL 18.6 (es una cadena POSIX válida para `AT TIME ZONE`, por
+    eso el plan pedía rechazarla); la prueba la usa como rechazada, y `America/New_York` como aceptada.
+  - 5.2 y 18: `normalizarCorreo` no existía; vive en `packages/contratos/src/correo.ts` y se prueba con el corpus de Q19.
+    `db/entorno.ts` importa `zod` directo (ya está en el árbol por `@labden/config`; no se declara aparte para no tocar
+    `package.json` más allá de los dos scripts). `kit.config.json` (`suitesDelNucleo`) **no se tocó** en este paso: el
+    encargo prohibía cambiar `kit.config.json`; queda para quien tenga el OK.
+

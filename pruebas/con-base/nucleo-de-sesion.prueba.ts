@@ -301,6 +301,33 @@ describe('funciones de la aplicación: la prueba obligatoria de cada una (ADR-00
     });
   });
 
+  it('ADR-0008 2.2 sesion_pendiente solo resuelve filas pendiente y sesion_vigente_para_alta no resuelve las pendientes ni las ajenas', async () => {
+    const auth = <T>(t: string, fn: (c: import('pg').Client) => Promise<T>) => base.conSesion(t, 'labden_auth', fn);
+    // Dora tiene factor (la pendiente de arriba); una sin_factor de Ana sirve para el canje de enlaces de alta.
+    await auth('fo-pendiente', async (c) => {
+      const f = await filas<{ persona_id: string; estado_efectivo: string }>(
+        c,
+        'SELECT * FROM labden.sesion_pendiente()',
+      );
+      expect(f).toEqual([expect.objectContaining({ persona_id: ID.dora, estado_efectivo: 'pendiente' })]);
+      expect(await contar(c, 'SELECT * FROM labden.sesion_vigente_para_alta()')).toBe(0);
+    });
+    await auth('fo-ana', async (c) => {
+      expect(await contar(c, 'SELECT * FROM labden.sesion_pendiente()')).toBe(0);
+      const f = await filas<{ persona_id: string; estado_efectivo: string }>(
+        c,
+        'SELECT * FROM labden.sesion_vigente_para_alta()',
+      );
+      expect(f).toEqual([expect.objectContaining({ persona_id: ID.ana, estado_efectivo: 'sin_factor' })]);
+    });
+    for (const t of ['', 'inventado', 'fo-vencida']) {
+      await auth(t, async (c) => {
+        expect(await contar(c, 'SELECT * FROM labden.sesion_pendiente()'), t).toBe(0);
+        expect(await contar(c, 'SELECT * FROM labden.sesion_vigente_para_alta()'), t).toBe(0);
+      });
+    }
+  });
+
   it('GEN-037 tocar_sesion mueve el último uso de la sesión vigente y de ninguna otra', async () => {
     await base.admin.query(
       "UPDATE labden.sesiones SET ultimo_uso = clock_timestamp() - interval '5 minutes' WHERE token_hash IN (" +

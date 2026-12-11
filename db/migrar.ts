@@ -6,8 +6,9 @@ import { cargarEntornoMigrar } from './entorno.ts';
 import { CARPETA_MIGRACIONES } from './instalar.ts';
 
 if (import.meta.main) {
-  const cliente = new pg.Client({ connectionString: cargarEntornoMigrar().duenoUrl });
+  let cliente: pg.Client | undefined;
   try {
+    cliente = new pg.Client({ connectionString: cargarEntornoMigrar().duenoUrl });
     await cliente.connect();
     const aplicadas = await aplicarMigraciones(cliente, CARPETA_MIGRACIONES);
     console.info(`[MIGRAR] aplicadas: ${aplicadas.length === 0 ? 'ninguna (ya estaba al día)' : aplicadas.join(', ')}`);
@@ -15,6 +16,6 @@ if (import.meta.main) {
     console.error(`[MIGRAR] ${e instanceof Error ? e.message : 'falló la migración'}`);
     process.exitCode = 1;
   } finally {
-    await cliente.end().catch(() => undefined);
+    await cliente?.end().catch(() => undefined);
   }
 }

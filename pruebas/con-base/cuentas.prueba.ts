@@ -93,6 +93,23 @@ describe('cuentas: el correo es el identificador normalizado', () => {
     });
   });
 
+  it('Q19 la columna correo usa la intercalación C: el CHECK no depende del LC_CTYPE de la base', async () => {
+    expect(
+      await valor<string>(
+        base.admin,
+        `SELECT c.collname FROM pg_attribute a JOIN pg_collation c ON c.oid = a.attcollation
+          WHERE a.attrelid = 'labden.cuentas'::regclass AND a.attname = 'correo'`,
+      ),
+    ).toBe('C');
+    // Con C, lower() solo baja el ASCII: una letra acentuada en mayúscula pasa el CHECK. Bajarla es trabajo de
+    // normalizarCorreo (un solo lugar, en el servidor); la base no cambia de respuesta según la configuración regional.
+    await base.transaccion('labden_auth', async (c) => {
+      await c.query('SAVEPOINT s');
+      await c.query('INSERT INTO labden.cuentas (correo, nombre) VALUES ($1, $2)', ['É@corpus.test', 'Regional']);
+      await c.query('ROLLBACK TO SAVEPOINT s');
+    });
+  });
+
   it('un nombre en blanco se rechaza y una cuenta nace activa', async () => {
     await base.transaccion('labden_auth', async (c) => {
       await rechaza(c, "INSERT INTO labden.cuentas (correo, nombre) VALUES ('blanco@ejemplo.test', '  ')", [], '23514');
