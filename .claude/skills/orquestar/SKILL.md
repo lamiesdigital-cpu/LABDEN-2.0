@@ -27,7 +27,8 @@ comportamiento cambia aunque sea poco, no es `reestructurar`. Cambiar las prueba
 
 ## Paso 0 — Tamaño
 
-La ceremonia crece con el alcance del daño. Se califica con las tres señales y se toma el nivel **más alto** que
+La ceremonia crece con el alcance del daño. (Este «nivel» mide el tamaño del trabajo; no es el nivel de riesgo de
+`AGENTS.md` §1, que decide push, PR y fusión.) Se califica con las tres señales y se toma el nivel **más alto** que
 alcance cualquiera. Se dice en una línea para que David pueda corregirlo.
 
 | Nivel | Archivos | Dependencia o contrato nuevo | Dudas de diseño | Fases |
@@ -74,7 +75,8 @@ Esta skill **no es autónoma**:
    código de producción hasta que David lo apruebe. En `trivial` y `pequeño` sin plan, la puerta 1 no existe.
 2. **Puerta 2, antes del commit.** Se presenta el resumen del diff, el resultado de `myreview` y el mensaje propuesto.
    No se hace commit hasta que David lo confirme, salvo que el proyecto tenga una autorización vigente y anotada para
-   ese tipo de commit. Push, PR y fusión son acciones aparte que esta skill nunca hace por su cuenta.
+   ese tipo de commit (el nivel bajo de `AGENTS.md` §1 lo es). Push, PR y fusión son acciones aparte:
+   siguen los niveles de riesgo de `AGENTS.md` §1.
 
 Entre las dos puertas el trabajo fluye sin detenerse, salvo que aparezca una pregunta de alcance: esa se le hace a David
 en vez de suponer.

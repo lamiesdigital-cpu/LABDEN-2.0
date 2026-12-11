@@ -24,7 +24,8 @@ acción pidió David.
    `tipo(ámbito): descripción`, con un tipo de `docs/reglas/tipos-commit.json` (`AGENTS.md` §8; el gancho `commit-msg`
    lo valida), de 72 caracteres como máximo y, si hace falta, un cuerpo con el porqué. No uses amend, force ni
    `--no-verify`. Si un gancho falla, informa el fallo o corrígelo solo dentro del alcance autorizado.
-6. Push y PR son acciones aparte: solo si se pidieron explícitamente, con su destino claro. No fusiones ni borres ramas.
+6. Push y PR son acciones aparte: solo si se pidieron explícitamente o si el nivel de riesgo del cambio lo permite
+   (`AGENTS.md` §1), con su destino claro. Esta skill no fusiona ni borra ramas.
 
 Entrega: archivos o fragmentos seleccionados, verificación y acciones realmente hechas. Si hubo commit, rama y hash; si
 solo se preparó, dilo. Nunca declares push o PR hechos sin evidencia.
