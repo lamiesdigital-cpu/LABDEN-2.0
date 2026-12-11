@@ -37,7 +37,7 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
   origen, y se pega en el PR. Manda el archivo de nivel más alto, y si hay duda, el más alto. El `revisor-spec`
   verifica que el nivel coincide con los archivos; si no coincide, es un hallazgo importante. **Antes de fusionar** se
   recalcula el nivel sobre el commit final: si un push posterior a la revisión cambió el diff, se repite la revisión
-  (con el nivel nuevo si subió).
+  (con el nivel nuevo si subió), salvo las correcciones menores de la excepción de abajo.
   - **Alto** (archivos de control y de autoridad, sea cual sea su extensión): `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`,
     `.claude/` completo, `.github/` completo, `.githooks/`, `scripts/kit/`, `kit.config.json`, `.gitleaks.toml`,
     `docs/reglas/`, `docs/decisiones/`, `docs/DECISIONES-DISCREPANCIAS-SPEC.md`, `docs/PREGUNTAS-CLIENTE.md`,
@@ -64,6 +64,11 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
     las cumpla.
   - Ningún nivel quita gitleaks, los ganchos, los revisores en contexto limpio (§5) ni leer el CI completo antes de
     decir «verde». Los hallazgos menores de los revisores se corrigen en el mismo PR.
+  - **Correcciones menores tras la última ronda** (David, 2026-12-10): no exigen otra ronda si **solo tocan lo que el
+    revisor señaló como menor** y **no cambian el nivel del PR** (recalculado con la lista de archivos). El PR las
+    lista, cada una con el hallazgo que corrige y su commit. Si van más allá (otro archivo u otra parte del mismo, otra
+    lógica, la corrección de un importante, o sube el nivel), se repite la revisión y cuenta como ronda; después de la
+    ronda 3, eso necesita el OK de David (§5).
 - **A `main`:** solo por PR de `dev` a `main`, con el OK explícito de David para ese pase, fusionado con **merge commit**
   (nunca squash ni rebase) y sin borrar `dev`. Un OK para una entrega no autoriza las siguientes.
 - Como máximo **un pase de `dev` a `main` por día** (hora de México). Un segundo pase el mismo día solo con OK explícito.

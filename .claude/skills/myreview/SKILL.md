@@ -75,5 +75,7 @@ un subagente nuevo: nadie revisa su propio trabajo en el mismo contexto.
 - La tabla de discrepancias SPEC–código de `revisor-spec` (o «ninguna»).
 - La tabla de pruebas del `verificador` (aprobadas, fallidas, omitidas, no ejecutadas).
 - El resultado de `revisor-seguridad` (o «no aplica: riesgo bajo o medio»).
-- Número de ronda de cada revisor. Tope de 3 rondas (REVIEW.md).
+- Número de ronda de cada revisor. Tope de 3 rondas (REVIEW.md). Las correcciones menores hechas después de la última
+  ronda se listan con su hallazgo y su commit; si alguna va más allá de lo señalado o sube el nivel, hay otra ronda
+  (`AGENTS.md` §1).
 - Lo que no se pudo verificar. No se declara verde lo que no se comprobó.

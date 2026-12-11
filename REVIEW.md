@@ -62,6 +62,9 @@ Gravedad:
 - **Tope de 3 rondas:** si al terminar la ronda 3 queda un importante abierto, el informe dice «replantear el enfoque» y
   por qué. La sesión autora se detiene y se lo presenta a David con opciones. No hay ronda 4 sin su OK.
 - Las discrepancias SPEC–código no abren ni sostienen rondas.
+- **Correcciones menores después de la última ronda** (`AGENTS.md` §1, David, 2026-12-10): no abren otra ronda si solo
+  tocan lo señalado como menor y no cambian el nivel del PR; el PR las lista con su hallazgo y su commit. Si van más
+  allá, se repite la revisión y cuenta como ronda.
 
 ## Errores que ya se repitieron aquí (revisar siempre)
 Cuándo entra un error a esta lista:
