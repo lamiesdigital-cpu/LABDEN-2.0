@@ -187,6 +187,9 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC genera
 | D-ACC-13 | **Titular que pierde su segundo factor** (ADR-0004: solo por el rescate). Como A no puede saber si X es titular en B (GEN-006), un reinicio pedido en A sobre X se hace igual. **Costo:** si X es el único titular de B, una sola acción en A (por malicia o por equivocarse de persona, sin que X haya perdido nada) deja a B sin nadie que administre sus accesos hasta el rescate de B (72 horas más la verificación; sin salida en la ola 1a), y se puede repetir después de cada rescate. Opciones: (a) aceptar ese costo; (b) el reinicio solo procede si X lo pidió antes desde su sesión con contraseña (se quita el reinicio unilateral); (c) aplicar D9 (b) también a los titulares (enlace al correo), con aviso a los demás titulares de B, ajustando ADR-0004. En cualquiera: el bloqueo vive como marca de la cuenta global, no como una escritura en datos de B desde una sesión de A; en la bitácora de B queda que el permiso protegido de X está suspendido «por un reinicio de su segundo factor», sin decir dónde se pidió; y otro titular de B puede volver a darle el permiso con reconfirmación | **(b)**: cierra el caso sin romper GEN-006 ni ADR-0004; quien de verdad perdió el factor lo pide desde su sesión con contraseña | ACC-032 a ACC-034; P6 no los construye mientras tanto |
 | D-ACC-14 | Invitaciones pendientes de quien pierde el permiso protegido o sale: ¿dejan de poder aceptarse? | Sí; al aceptar se vuelve a comprobar a quien invitó | ACC-050 |
 | D-ACC-15 | **Endurecimientos sugeridos por la auditoría** (no vienen de ninguna decisión): cambiar el propio factor exige pasar el existente (ACC-036); el reinicio quita la marca de «factor pasado» en todas las sesiones (ACC-032); el tipo de relación no cambia nunca (ACC-050, §4); quien solo gestiona el portal recibe 404 sobre el personal (ACC-071) | Sí a los cuatro | ACC-032, ACC-036, ACC-050, ACC-071 |
+| D-ACC-16 | ¿La relación es **única por persona y laboratorio**, de modo que invitar a quien ya tiene relación (en cualquier estado) se rechaza con la respuesta uniforme, y volver tras una baja exige a un titular? Sin esto, quien solo gestiona el portal podría reabrir a un empleado suspendido | Sí | ACC-050, ACC-053, ACC-070 |
+| D-ACC-17 | Enlaces de recuperación que manda un titular: ¿un enlace nuevo invalida los anteriores, y hay un tope diario por laboratorio que los manda? | Sí a los dos; el tope lo fija David | ACC-041 |
+| D-ACC-18 | Quien tiene un permiso de GEN-038 y **nunca** dio de alta su segundo factor: ¿su primera alta exige también el enlace al correo de ACC-033? Si no, quien tenga su contraseña da de alta su propio factor primero | Sí | ACC-030, ACC-036 |
 | ADR-0004 | Recuperación del segundo factor del operador | Pendiente | ACC-035 |
 
 ## 8. Cambios a la SPEC general en este PR (decisión D9, David 2026-12-10)
@@ -203,6 +206,17 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC genera
 1. **D-ACC-13 antes de P6:** P6 no construye el reinicio del segundo factor ajeno (ACC-032 a ACC-034) hasta que David
    elija una opción de D-ACC-13.
 2. El PR es de nivel alto (toca `docs/LISTA-ARRANQUE.md`): OK de David por acción y `revisor-seguridad`.
+
+## 8c. Condiciones de `revisor-seguridad` (ronda 1, se cumplen al implementar)
+1. **Ediciones de la relación e invitaciones (ACC-060, ACC-061, ACC-052):** van por funciones de la base o por permisos
+   por columna que excluyen `estado`, `tipo` y el correo; nunca un permiso de cambio sobre la tabla entera. Lo mismo
+   para leer y revocar invitaciones.
+2. **Estados y tipo de la relación:** al pasar de «activa» a tres estados y sumar el tipo, P3 repite las pruebas de la
+   prueba de concepto (B1 a B3 y la baja al instante, C2) con el modelo nuevo.
+3. **ACC-036 y D-ACC-13 (b):** la sesión con solo contraseña existe y sirve para pedir el enlace y dar de alta el
+   factor; P6 no la cierra sin querer.
+4. **Pruebas contra Postgres real en P8:** último titular con dos transacciones a la vez, comparación con el correo de
+   rescate y el token viejo de A que no cierra la sesión de B.
 
 ## 9. Registro de cambios
 - 0.1 (2026-12-10): versión inicial.
@@ -223,3 +237,5 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC genera
   explica su costo para el otro laboratorio y las opciones (a) a (c); precedencia de ACC-033 sobre la «primera
   alta»; prueba de D-ACC-14 en ACC-050; prueba del portal sin roles enlazada; comparación del correo de rescate por
   función de la base; quien pierde su factor no entra hasta el reinicio.
+- 0.2, seguridad (2026-12-10): `revisor-seguridad` ronda 1 sin importantes; sus detalles menores van como decisiones
+  D-ACC-16 a D-ACC-18 y condiciones en la sección 8c.
