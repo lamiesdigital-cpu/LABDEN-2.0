@@ -4,7 +4,8 @@
 
 Corte: 2026-12-10, sobre `dev` 7203f54. Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
 sesión (`guardar-sesion`). Pedido por David el 2026-12-10. El estado real sale de Git y de las pruebas; este archivo
-solo lo resume.
+solo lo resume. Por ahora lo actualiza la sesión principal a mano. Agregar el recordatorio a la skill `guardar-sesion`
+o al plan es un cambio de nivel alto (`.claude/`) que va aparte.
 
 ## 1. Plan de cimientos: 2 / 12 pasos terminados (16.7 %)
 Plan: `docs/planes/cimientos-ola-1a-2026-12-10.md`. Un paso está terminado cuando está fusionado en `dev`.
@@ -60,12 +61,17 @@ estados de LAB; el rescate de ACC; y la consulta del operador de AUD.
 | SUS Suscripción y cobro (Stripe) | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | MIG Migración de clientes de WL | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 
-## 3. Avance real: requisitos con prueba (0.0 %)
-Salida de `node scripts/avance-requisitos.mjs`. Usa el mismo criterio que `scripts/kit/manifiesto-aceptacion.mjs`:
-las mismas carpetas de pruebas, el mismo patrón de ID y las mismas extensiones. Que esas pruebas pasen lo confirma
-el CI del mismo commit. El total cuenta solo las SPEC aprobadas.
+## 3. Avance real: requisitos probados (0.0 %)
+Salida de `node scripts/avance-requisitos.mjs`. Un requisito cuenta como **probado** si una prueba lo cita y el CI del
+mismo commit sale en verde: el script mide la cita y el «pasa» sale del CI. El total cuenta solo las SPEC aprobadas.
 
-| Módulo | SPEC | Con prueba / requisitos | % |
+**Diferencia con lo pedido** (decide David): David pidió la medida «según `scripts/kit/manifiesto-aceptacion.mjs`».
+El script **replica su criterio**: las mismas carpetas de pruebas, el mismo patrón de ID y las mismas extensiones.
+No usa su salida, porque la lista «sin prueba» del manifiesto deja fuera todo ID que **alguna** línea de la SPEC marque
+«pendiente», y esos ID contarían como probados. Con la salida del manifiesto daba LAB 1/23 y ACC 4/39 sin ninguna
+prueba que los cite. Corregir el manifiesto es un cambio de nivel alto (`scripts/kit/`).
+
+| Módulo | SPEC | Citados por una prueba / requisitos | % |
 |---|---|---|---|
 | GEN | no aprobada | 10 / 71 | — % |
 | LAB | aprobada | 0 / 23 | 0.0 % |
@@ -75,7 +81,8 @@ el CI del mismo commit. El total cuenta solo las SPEC aprobadas.
 
 Notas:
 - **Requisitos GEN:** la SPEC general sigue en «borrador» en su tabla de módulos, así que no entra en el total. Las 10
-  citas de GEN vienen de las pruebas de concepto de `pruebas/poc/`, no de código de producción.
+  citas de GEN vienen de las pruebas de concepto de `pruebas/poc/`, no de código de producción. Esas pruebas citan 11
+  ID, pero GEN-006 no cuenta porque su fila está marcada «pendiente».
 - **Pruebas de P1 que no se cuentan:** citan GEN-015, GEN-043, GEN-130, GEN-133 y GEN-150, pero viven en `apps/` y
   `packages/`. El manifiesto (`kit.config.json`, `spec.carpetasDePruebas`) solo revisa `pruebas/`, `tests/` y
   `e2e/`, así que esas pruebas no cuentan. Agregar esas carpetas es un cambio de nivel alto que decide David.

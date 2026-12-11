@@ -6,7 +6,7 @@
 // los haría pasar por probados.
 // Requisitos de un módulo = los ID de su prefijo que abren una fila de tabla en su propia SPEC (la primera celda), sin
 // los marcados «pendiente» o «fuera de alcance» (mismo criterio que el manifiesto). Una SPEC cuenta solo si su línea
-// de versión dice «aprobada»; si no, sus requisitos no entran en el total aprobado.
+// de versión dice «(aprobada…»; si no, sus requisitos no entran en el total aprobado.
 // Uso, desde la raíz: node scripts/avance-requisitos.mjs   (imprime una tabla en Markdown)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,7 +44,7 @@ let totalProbados = 0;
 for (const [prefijo, archivo] of MODULOS) {
   if (!existsSync(archivo)) continue;
   const texto = readFileSync(archivo, 'utf8');
-  const aprobada = /\*\*Versión:\*\*[^\n]*aprobada/i.test(texto);
+  const aprobada = /\*\*Versión:\*\*[^\n]*\(aprobada/i.test(texto);
   const ids = new Set();
   for (const linea of texto.split('\n')) {
     const m = linea.match(new RegExp(`^\\|\\s*\\**(${prefijo}-\\d{3})\\**\\s*\\|`));
@@ -61,7 +61,7 @@ for (const [prefijo, archivo] of MODULOS) {
 const total = totalAprobados ? ((100 * totalProbados) / totalAprobados).toFixed(1) : '0.0';
 process.stdout.write(
   [
-    '| Módulo | SPEC | Con prueba / requisitos | % |',
+    '| Módulo | SPEC | Citados por una prueba / requisitos | % |',
     '|---|---|---|---|',
     ...filas,
     `| **Total (solo SPEC aprobadas)** | | **${totalProbados} / ${totalAprobados}** | **${total} %** |`,
