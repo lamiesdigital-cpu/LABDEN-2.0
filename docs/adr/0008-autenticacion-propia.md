@@ -422,13 +422,13 @@ servidor de Next.js inicia sesión en nombre del navegador.
 | Tipo | Rutas | Qué prueba la autorización | De dónde sale la persona |
 |---|---|---|---|
 | **Sobre la propia sesión** | Cambiar de laboratorio (GEN-102); renovar cuando cambian permisos (ACC-013); detectar reutilización y cerrar todo (GEN-042) | El **token de la sesión**, que la aplicación reenvía tal cual. Exige una sesión vigente y no `pendiente`. | Del token, **nunca** de un campo del cuerpo. |
-| **Sobre otra persona** | Reiniciar su factor (ACC-032, 2.8); mandarle el enlace de recuperación (ACC-041); cerrar las sesiones de una baja en ese laboratorio (ACC-054) | El **comprobante de un solo uso** que emite la base (plan P6), atado a la operación, la persona destino, el laboratorio y quien actúa. `labden_auth` lo consume en la base y solo entonces actúa. | Del comprobante, **nunca** de la petición. |
+| **Sobre otra persona** | Reiniciar su factor (ACC-032, 2.8); mandarle el enlace de recuperación (ACC-041); cerrar las sesiones de una baja en ese laboratorio (ACC-054); cerrar las sesiones de una persona en su laboratorio (ACC-057) | El **comprobante de un solo uso** que emite la base (plan P6), atado a la operación, la persona destino, el laboratorio y quien actúa. `labden_auth` lo consume en la base y solo entonces actúa. | Del comprobante, **nunca** de la petición. |
 
 - **El laboratorio destino de GEN-102 lo valida la base:** el disparador de `sesiones` exige una relación activa de la
   persona con ese laboratorio y rechaza los demás (ADR-0002).
 - **Quién pone `factor_reiniciado_en`:** la función de `labden_funciones` que consume el comprobante del reinicio (2.8),
   llamada por `labden_auth`.
-- **Corrige el plan:** P5 decía que la ruta de GEN-042 era «la única» entre servicios. Son seis, con estas reglas.
+- **Corrige el plan:** P5 decía que la ruta de GEN-042 era «la única» entre servicios. Son siete, con estas reglas (ACC-057 se sumó el 2026-12-11).
 
 ### 7. Reconfirmación (GEN-039) y cambios sensibles
 - Siguen ADR-0004 y ACC-036: la reconfirmación pide el factor si la persona lo tiene.
