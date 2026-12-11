@@ -1,8 +1,8 @@
 # Plan: P3, base, permisos e instalación
 
-- **Estado:** ronda 1 de auditorías hecha: `auditor-de-plan` y `auditor-fable` dieron APROBADO CON CONDICIONES (`AGENTS.md` §2) y las condiciones están aplicadas aquí (sección 19). Falta el OK de David a las decisiones de la sección 16.
+- **Estado:** ronda 1 de auditorías hecha: `auditor-de-plan` y `auditor-fable` dieron APROBADO CON CONDICIONES (`AGENTS.md` §2) y las condiciones están aplicadas aquí (sección 19). David respondió las decisiones de la sección 16 el 2026-12-11 (abajo).
 - **Fecha:** 2026-12-11. **Hecho con:** skill `plan-por-pasos`.
-- **Base:** `origin/dev` en `086a6f8`, con ADR-0008 ya fusionado (#20). **P3a no abre PR sin el OK de David a D-P3-2 (sección 16).**
+- **Base:** `origin/dev` en `086a6f8`, con ADR-0008 ya fusionado (#20). D-P3-2 aprobada por David (2026-12-11).
 - **Nivel de riesgo:** alto (migraciones, RLS, roles, permisos, autenticación, `package.json`, `kit.config.json`).
   El plan es de riesgo alto y toca aislamiento, autenticación y permisos: pasa por `auditor-de-plan` y por
   `auditor-fable` (`AGENTS.md` §2).
@@ -785,6 +785,17 @@ sin uso y 12 horas (GEN-037), 15 minutos del acompañamiento (GEN-110), mínimo 
 1 hora (D-LAB-7), solicitud de reinicio de 72 horas (D-ACC-19).
 
 ## 16. Decisiones abiertas para David
+
+**Respuestas de David (2026-12-11):**
+
+- **D-P3-1:** ningún rol existente cambia solo; el permiso nuevo entra en la plantilla y se sugiere a los titulares
+  (ACC-044). Después precisó (D-ACC-23) que el rol Administrador lo recibe solo; sus choques con otras reglas esperan
+  D-ACC-26 y D-ACC-27 (SPEC de ACC, PR #22). No afecta a P3.
+- **D-P3-2:** aprueba los cinco desvíos de la tabla de abajo.
+- **D-P3-3:** no; el operador en acompañamiento no lee la bitácora hasta que ADM lo defina. P3b lo implementa así.
+- **Migración 0003:** no bloquea P3a por la revisión humana; antes de fusionar la revisa `auditor-fable`. La revisión
+  de una persona experta en PostgreSQL va antes de abrir la ola 1a (D-0008-11) y empieza por la 0003
+  (`docs/planes/revision-experta-postgres.md`).
 
 Las de negocio y las que se apartan de un ADR aceptado. Lo técnico quedó decidido en la sección 3.
 

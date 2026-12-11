@@ -827,3 +827,12 @@ exige migrar cuentas, igual que antes.
 - RFC 9106 (Argon2), RFC 6238 (TOTP), W3C Web Authentication Level 3
 - https://docs.cloud.google.com/run/docs/container-contract
 - Registro npm de `otpauth`, `otplib`, `@simplewebauthn/server`, `bcryptjs` (versiones, licencias y mantenedores, 2026-12-10)
+
+## Nota posterior (2026-12-11): plan de P3, decisión D-P3-2
+David aprueba dos columnas que la sección 11 no listaba (`docs/planes/cimientos-p3-base.md`, sección 16):
+- `cuentas.activa` (GEN-036: el enlace solo sirve a cuentas activas);
+- `llaves_acceso.confirmado_en` (2.1 define «tener factor» como un factor confirmado).
+
+P3 crea todas las tablas de la sección 11, también las que usan P5 y P6; la llave foránea de `retos_webauthn` hacia
+`sesiones` va en la migración que crea `sesiones`. Las cuentas de procesos automáticos son roles de la base, nunca filas
+de `cuentas` (GEN-023).

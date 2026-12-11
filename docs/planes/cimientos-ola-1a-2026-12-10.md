@@ -181,6 +181,9 @@ Modelo sugerido (`AGENTS.md` §2.10):
 - **Riesgo:** alto: su salida fija el esquema de sesiones y credenciales (`AGENTS.md` §1). Sin migraciones.
 
 ### P3 — Base, permisos e instalación
+- **Nota (2026-12-11, plan de P3):** P3 se construye en tres PR (P3a núcleo, P3b permisos, P3c instalación) según
+  `docs/planes/cimientos-p3-base.md`, con las decisiones D-P3-1 a D-P3-3 de David. La tabla y el consumo del sello de
+  reconfirmación pasan de P6 a P3b; la función que aplica el reinicio del factor sigue en P6.
 - **Nota (2026-12-11, ADR-0008):** el esquema ya no sale de P2 sino de ADR-0008, sección 11 (tablas, índices y
   `sesion_vigente()`), más las funciones nuevas de `labden_funciones` de su sección 12. Manda sobre lo que diga abajo.
 - **Qué:** migraciones numeradas (D2), con el esquema que salió de P2:
