@@ -1,6 +1,6 @@
 # ADR-0008: Autenticación y sesiones propias, sin Better Auth
 
-- **Estado:** propuesto, ronda 3 (espera la aprobación de David antes de construir)
+- **Estado:** propuesto, revisado en 3 rondas (espera la aprobación de David antes de construir)
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Sustituye:** en ADR-0003, la opción 1 («Better Auth en nuestra base») y su «Ajuste por ADR-0002» en lo que dice de
@@ -54,7 +54,7 @@ Los plazos que vienen de la SPEC (15 minutos, 72 horas, 30 minutos, 12 horas, 5 
 |---|---|---|
 | Hash de contraseña | `crypto.argon2('argon2id', …)` | **Versión de Node:** existe desde 24.7.0. `engines` sube a `>=24.7 <25`, y el servicio comprueba `typeof crypto.argon2 === 'function'` al arrancar; si falta, no arranca. **Parámetros:** parte de ADR-0005 (`m = 46 MiB, t = 1, p = 1`) y se mide en el servidor real antes de fijarlos. Sal de 16 bytes con `randomBytes`; etiqueta de 32 bytes. **Formato guardado:** la cadena PHC estándar (`$argon2id$v=19$m=…,t=…,p=…$sal$hash`, base64 sin relleno), para poder subir parámetros y rehacer el hash al entrar (ADR-0005). **Comparación:** `timingSafeEqual`. **Envoltorio:** un solo módulo (`contrasenas.logica.ts`) usa `crypto.argon2`, para poder cambiar la implementación; su prueba usa los vectores de Argon2id del RFC 9106. |
 | Texto de la contraseña | Bytes UTF-8 | **Contraseñas nuevas** (alta, cambio, recuperación): se normalizan a Unicode NFC y se cuentan en puntos de código: mínimo 15 (GEN-034) y máximo 256 (propuesta; ASVS pide permitir al menos 64). **Al verificar:** una cuenta nueva se verifica solo con el texto en NFC; una de WL, solo con los bytes crudos. Nunca hay un segundo intento con otra forma: un intento del usuario cuenta una vez en el freno y ocupa un solo lugar en la cola. **Las capas de WL** (ola 1b) se verifican sobre los bytes tal como llegan, sin normalizar, porque WL no normalizaba. Detalle en la sección 9 (6.2.8). |
-| Tope de cálculo | Cola con un máximo de cálculos simultáneos | **Tamaño:** el tope sale de la memoria del servicio: con 46 MiB por cálculo, 50 simultáneos son unos 2,3 GiB (ADR-0005). `UV_THREADPOOL_SIZE` se fija igual al tope de la cola, porque libuv trae 4 hilos y el cálculo corre ahí. **Orden:** el freno se consulta **antes** de pedir lugar en la cola; un intento frenado no calcula. **Espera:** si una petición espera más que el límite, responde «intenta más tarde» (503 con `Retry-After`) y **no cuenta como intento fallido** en ningún contador, para que la carga ajena no frene a nadie. **Cupo por origen:** cada origen tiene como máximo N lugares a la vez en la cola (propuesta: 5), para que uno solo no la llene. |
+| Tope de cálculo | Cola con un máximo de cálculos simultáneos | **Tamaño:** el tope sale de la memoria del servicio: con 46 MiB por cálculo, 50 simultáneos son unos 2,3 GiB (ADR-0005). `UV_THREADPOOL_SIZE` se fija igual al tope de la cola, porque libuv trae 4 hilos y el cálculo corre ahí. **Orden:** (1) se pide lugar en la cola, sin calcular todavía; (2) con el lugar ya tomado se hace la reserva del intento (sección 3); si está frenado, se suelta el lugar y no se calcula; (3) se calcula. **Espera:** si una petición no consigue lugar en el límite, responde «intenta más tarde» (503 con `Retry-After`) **sin haber tocado ningún contador**, porque la reserva aún no ocurrió; así la carga ajena no frena a nadie. `UV_THREADPOOL_SIZE` deja además unos hilos libres para DNS y el cliente de base; el número se mide en la prueba de carga. **Cupo por origen:** cada origen tiene como máximo N lugares a la vez en la cola (propuesta: 5), para que uno solo no la llene. |
 | Cuenta inexistente | Hash de relleno | Se calcula un Argon2id contra un hash fijo de relleno, para que el tiempo y la respuesta sean iguales (GEN-032; ASVS 6.3.1). |
 | Contraseñas de WL envueltas (ola 1b) | `argon2id(bcrypt)` o `argon2id(sha256)` (ADR-0005 A1) | Verificarlas exige calcular bcrypt, que Node no trae: **hace falta una biblioteca** (candidata `bcryptjs` 3.0.3, sección 10). Solo cuando llegue MIG (ola 1b); en la 1a no hay cuentas de WL. Al entrar bien, se rehace el hash con el formato nuevo (ADR-0005). |
 | Token de sesión | `randomBytes(32)` (256 bits), en base64url | Se guarda solo `sha256` de la **cadena base64url** (no de los bytes), igual que la calcula `sesion_actual()` en la base: `sha256(convert_to(token, 'UTF8'))`. Se busca por igualdad del hash en un índice único. Comparar hashes en la base no filtra tiempo útil del token. |
@@ -96,10 +96,23 @@ después. Si el estado cambia, se crea una fila nueva con otro token.
   - con `renovada_de` apuntando a una fila `pasado` **efectiva** (2.2) de la misma persona, copiando su
     `factor_pasado_en`;
 - una fila `pasado` cuyo `factor_pasado_en` sea anterior a `factor_reiniciado_en` de la cuenta se rechaza;
+- un `CHECK` exige `factor_pasado_en` no nula si y solo si el estado es `pasado`. Toda comparación con
+  `factor_reiniciado_en` se escribe `factor_reiniciado_en IS NULL OR factor_pasado_en >= factor_reiniciado_en`, para
+  que un nulo nunca dé un `pasado` efectivo por error;
+- toda fila con `renovada_de` tiene la misma persona, `autenticada_en` y `cadena_id` que la fila anterior;
 - el acompañamiento solo con `pasado` efectivo.
 
-La única excepción es el alta de un factor desde una sesión `sin_factor` (2.5). La función de la base que confirma el
-alta crea la fila `pasado` con `renovada_de` apuntando a esa sesión, en la misma transacción que da de alta el factor.
+**Carrera entre pasar el factor y un reinicio.** Las dos operaciones bloquean la fila de la cuenta
+(`SELECT … FOR UPDATE`) antes de escribir. El reinicio toma la marca con `clock_timestamp()` **después** del bloqueo; el
+paso a `pasado` comprueba, ya con el bloqueo, que la persona sigue teniendo factor, y toma `factor_pasado_en` también con
+`clock_timestamp()`. Así una sesión no puede quedar `pasado` después de un reinicio sin haber pasado un factor que
+existía en ese momento. Tiene su prueba con dos transacciones simultáneas.
+
+La única excepción es el alta de un factor desde una sesión `sin_factor` (2.5). Solo la puede hacer la función de
+`labden_funciones` que confirma el alta: consume la concesión de alta (sección 4), confirma el factor y crea la fila
+`pasado` con `renovada_de` apuntando a esa sesión, todo en la misma transacción. El disparador solo acepta ese caso si
+la persona tiene un factor con `confirmado_en` de esa misma transacción y la fila anterior es `sin_factor` **efectiva**.
+En la misma transacción se cierran las demás sesiones (2.5).
 
 #### 2.2 Dónde se impone el estado
 **Un solo resolutor de la sesión en la base.**
@@ -135,8 +148,15 @@ Solo estas funciones del servicio de inicio de sesión, cada una con su ruta y s
    - **La solicitud** la registra otra función de lista cerrada. Recibe el token y el id del laboratorio elegido, saca a
      la persona de `sesion_pendiente()` y exige que tenga una relación activa en ese laboratorio; si no, responde «no
      encontrado». La persona nunca sale de un campo de la petición.
-   - **Como máximo una solicitud abierta** por persona y laboratorio (índice único parcial). Pedir de nuevo con una
-     abierta responde igual y no crea otra.
+   - **Como máximo una solicitud abierta** por persona y laboratorio (índice único parcial sobre las no cerradas).
+     Pedir de nuevo con una abierta responde igual y no crea otra.
+   - **Cuándo está abierta** (D-ACC-19): no se canceló, no se atendió, tiene menos de 72 horas y es posterior al último
+     factor pasado por la persona. Para lo último, la cuenta guarda `ultimo_factor_pasado_en`, que se escribe en la misma
+     sentencia que registra el paso del factor o de un código de respaldo; así, pasar el factor cierra todas sus
+     solicitudes sin escribir en la bitácora de ningún laboratorio. El comprobante del reinicio exige una solicitud
+     abierta con esta definición.
+   - **Riesgo asumido (D-0008-10):** la sesión `pendiente` ve los nombres de los laboratorios de la persona. ACC-032 lo
+     exige para poder elegir.
    - Pedirla tiene su propio freno por cuenta y por origen (sección 3), para que nadie con la contraseña llene la
      bitácora de todos los laboratorios de la persona.
    - La solicitud queda en la bitácora de ese laboratorio.
@@ -156,7 +176,10 @@ laboratorio». Se declaran en la sección 12 como funciones de `labden_funciones
 - vencen a los **10 minutos** sin pasar el factor (propuesta);
 - llevan su propio contador de intentos (`intentos_factor`), con un tope de 10 por fila (propuesta, sección 3). Al
   pasarlo, la fila se borra;
-- como máximo **5 filas `pendiente` vivas por cuenta** (propuesta). Una nueva borra la más vieja;
+- como máximo **5 filas `pendiente` vivas por cuenta** (propuesta). Con 5, una nueva **se rechaza** (no borra la más
+  vieja, para que nadie expulse la del dueño entrando en bucle), y crear filas `pendiente` tiene su propio tope por
+  cuenta y por tiempo (propuesta: 10 por hora). Riesgo asumido (D-0008-10): quien tiene la contraseña puede ocupar esas
+  filas; la persona lo corta recuperando su contraseña, que cierra todo (ACC-012);
 - una tarea borra las vencidas.
 
 **Renovación del identificador:** siempre como fila nueva, con `renovada_de` apuntando a la anterior y la misma
@@ -173,7 +196,7 @@ La ventana de gracia de 30 s y la detección de reutilización (GEN-042) no camb
 - **Al dar de alta un factor desde una sesión `sin_factor`:** pasa tanto en la primera alta (ACC-036) como en el alta
   después de un reinicio (ACC-033).
   - La sesión que lo hizo se renueva como `pasado`.
-  - **Las demás sesiones de la persona se cierran** (propuesta D-0008-8): eran `sin_factor` y ahora la persona tiene
+  - **Las demás sesiones de la persona se cierran**, en la misma transacción del alta (propuesta D-0008-8): eran `sin_factor` y ahora la persona tiene
     factor. Si siguieran abiertas, contradirían «quien tiene factor lo pasa siempre al entrar».
   - **Esta regla sostiene el cierre de B1** (ronda 1): si David la rechaza, quedarían vivas hasta 12 horas sesiones
     `sin_factor` de quien ya tiene factor, incluida la de un tercero que solo tenía la contraseña.
@@ -197,24 +220,27 @@ la renovación.
 **Cómo llega:**
 - El titular lo pide a la API.
 - La API obtiene de la base el **comprobante de un solo uso** del plan (P6), que exige reconfirmación, permiso, relación
-  activa y **una solicitud abierta de la persona en ese laboratorio**.
+  activa y **una solicitud abierta de la persona en ese laboratorio** (2.3, D-ACC-19).
 - `labden_auth` recibe el comprobante por una ruta interna (sección 6).
 - La persona destino sale del comprobante, nunca de la petición.
 
 **Qué hace, en una sola transacción, una función de `labden_funciones` que consume el comprobante:**
-1. borra los TOTP, las llaves de acceso y los códigos de respaldo de la persona;
-2. pone `factor_reiniciado_en` en su cuenta;
+1. bloquea la fila de la cuenta (2.1) y borra los TOTP, las llaves de acceso y los códigos de respaldo de la persona;
+2. pone `factor_reiniciado_en = clock_timestamp()` en su cuenta;
 3. marca la solicitud como atendida;
-4. **ACC-034 (D-ACC-13):** si la persona es titular del permiso protegido en algún otro laboratorio, pone en su cuenta la
-   marca global `protegido_suspendido_en`;
+4. **ACC-034 (D-ACC-13):** si la persona es titular del permiso protegido en **cualquier** laboratorio, **incluido el que
+   reinicia** (ACC-034: el titular recupera solo por el rescate, nunca con otro titular), pone en su cuenta la marca
+   global `protegido_suspendido_en` con la hora del reinicio. Cada reinicio la vuelve a poner con su hora;
 5. deja los avisos en la bitácora: en la del laboratorio que reinicia y, en la de cada laboratorio donde la persona es
    titular, la suspensión sin decir dónde se pidió.
 
 Si algo falla, no se confirma nada.
 
 **La marca de ACC-034:**
-- La función que comprueba el permiso protegido lo rechaza mientras la marca exista y no haya un levantamiento en ese
-  laboratorio.
+- La función que comprueba el permiso protegido lo rechaza en un laboratorio si: la marca existe, el permiso se
+  otorgó **antes** de la marca, y no hay en ese laboratorio un levantamiento **posterior** a la marca. Así, un
+  levantamiento viejo no vale para un reinicio nuevo, y un permiso otorgado después del reinicio no queda suspendido
+  sin motivo.
 - El levantamiento lo hace otro titular de ese laboratorio, con reconfirmación. Se guarda en una tabla de laboratorio
   con seguridad por filas.
 - Lo construye el paso de ACC (P6 o P8, lo fija el plan).
@@ -227,12 +253,16 @@ Si algo falla, no se confirma nada.
   - **por identificador normalizado** (`normalizarCorreo`), exista o no la cuenta;
   - **por origen**, con IPv6 por prefijo /64.
 - **Reserva atómica del intento, antes de verificar.** Cada intento se cuenta **primero** y se verifica **después**:
-  1. una sola sentencia sobre cada contador que aplica (cuenta, origen, sesión `pendiente`), del tipo `UPDATE intentos
-     SET fallos = fallos + 1, proximo_permitido = … WHERE clave = $k AND proximo_permitido <= now() RETURNING …`, que
-     inserta la fila si no existe;
-  2. si alguna no devuelve fila, el intento está frenado: no se verifica y responde igual que un intento frenado;
-  3. si devuelve fila, se verifica. **Un acierto** reinicia el contador de cuenta y devuelve el intento al de origen.
-     **Un fallo** ya quedó contado.
+  1. una **sola transacción** reserva todos los contadores que aplican, siempre en el mismo orden (origen, cuenta,
+     sesión `pendiente`), con una sentencia por contador de la forma `INSERT INTO intentos … ON CONFLICT (clave) DO
+     UPDATE SET fallos = intentos.fallos + 1, proximo_permitido = … WHERE intentos.proximo_permitido <=
+     clock_timestamp() RETURNING …`, que inserta la fila si no existe y nunca choca con la llave única;
+  2. si alguna no devuelve fila, el intento está frenado: la transacción **se deshace entera** (ningún contador sube, y
+     los intentos durante la espera no la alargan, GEN-033), no se verifica y responde igual que un intento frenado;
+  3. si todas devuelven fila, la transacción confirma y se verifica. **Un acierto** reinicia el contador de cuenta y
+     devuelve el intento al de origen. **Un fallo** ya quedó contado.
+  4. Con la contraseña, la reserva ocurre después de tomar lugar en la cola de Argon2 (sección 1), así que una espera en
+     la cola nunca deja un intento contado.
 
   Así, N peticiones en paralelo con un código malo no pasan del tope: la base las cuenta en serie. Vale para
   contraseña, factor, enlaces e invitaciones, y tiene su prueba con peticiones simultáneas (Consecuencias).
@@ -247,7 +277,8 @@ Si algo falla, no se confirma nada.
   - Con la reserva atómica, 5 intentos y 15 minutos de espera máxima, adivinar un TOTP de 6 dígitos con ventana de ±1
     toma, en promedio, años. El cálculo va en la prueba.
   - **Riesgo asumido (D-0008-10):** quien tiene la contraseña puede mantener ese contador en su espera máxima y retrasar
-    hasta 15 minutos la entrada del dueño. Es lo que GEN-033 (a) acepta: no hay bloqueo total, y la persona puede cambiar
+    hasta 15 minutos cada entrada del dueño. Puede además pedir un enlace de ACC-033 o de alta cada 5 minutos, que
+    invalida el anterior del dueño. Es lo que GEN-033 (a) acepta: no hay bloqueo total, y la persona puede cambiar
     su contraseña por recuperación para cortar al tercero.
 - **Reconfirmación (GEN-039):** sus fallos van a un contador **por sesión**, no al de la cuenta. Así, quien solo tiene la
   contraseña no puede retrasar las reconfirmaciones del dueño.
@@ -267,8 +298,10 @@ Si algo falla, no se confirma nada.
 - Lo que está a la izquierda de los saltos de confianza nunca se usa.
 - **Next.js no es un salto de confianza** (P2, punto 5).
 - **Por defecto, producción:** la variable es obligatoria y mayor que 0. Si falta, el servicio no arranca (GEN-150).
-- **0 solo con permiso explícito:** se permite únicamente si el servicio arranca con `LABDEN_ENTORNO=local`, y el
-  servicio rechaza ese entorno si detecta Cloud Run.
+- **0 solo con permiso explícito:** se permite únicamente si el servicio arranca con `LABDEN_ENTORNO=local`. Si
+  `LABDEN_ENTORNO` falta, vale producción. El servicio rechaza `local` y no arranca si `NODE_ENV=production`, si la
+  base no está en `localhost` o si hay cualquier variable de una plataforma gestionada (Cloud Run u otra). La clave
+  compartida de `/interno/*` (sección 6) solo se acepta con ese mismo permiso.
 
 ### 4. Enlaces de un solo uso
 **Generación:**
@@ -285,7 +318,9 @@ Si algo falla, no se confirma nada.
 **El token nunca viaja en la ruta ni en la consulta de la URL.**
 - El correo trae `https://…/auth/enlace#<token>`. El fragmento (`#`) no se manda al servidor, así que no queda en los
   registros del balanceador ni en `Referer`.
-- La página lee el fragmento y lo manda en el **cuerpo** del POST.
+- La página lee el fragmento, lo quita de la barra de direcciones (`history.replaceState`) y muestra un botón. **El POST
+  solo sale cuando la persona pulsa el botón**, con el token en el cuerpo. Así, un escáner de correo que ejecute la
+  página no gasta el enlace.
 - La página lleva `Referrer-Policy: no-referrer` y `Cache-Control: no-store`. Al terminar, solo redirige a destinos
   internos fijos.
 
@@ -304,7 +339,10 @@ Si algo falla, no se confirma nada.
   Al canjearlo, queda atado a la `cadena_id` de la sesión que lo canjeó, como los demás.
 - **Qué cubre el atado:**
   - **La contraseña sin el correo no basta:** quien solo tiene la contraseña no recibe el enlace.
-  - **El correo sin la contraseña no basta:** quien solo lee el correo no tiene una sesión que pueda canjearlo.
+  - **El correo solo no basta para estos enlaces,** pero **sí basta para entrar** en una cuenta sin factor: quien
+    controla el correo recupera la contraseña (GEN-036), entra y, sin factor previo, puede dar de alta uno. Es lo que
+    permite la SPEC (ACC-036, D-ACC-18, D-ACC-21). Con factor, le falta además que un titular atienda un reinicio.
+    Riesgo declarado para David (D-0008-10).
   - **Un enlace que pidió el dueño no sirve en la sesión de un tercero.**
   - Quien tiene a la vez la contraseña y el correo sí puede dar de alta un factor. Es lo que ACC-033 y ACC-036 aceptan:
     el correo es el segundo elemento.
@@ -314,13 +352,20 @@ Si algo falla, no se confirma nada.
 - El consumo es una sola sentencia atómica que comprueba todo en el mismo `WHERE`:
 
   ```sql
-  UPDATE enlaces SET usado_en = now(), cadena_id = coalesce(cadena_id, $cadena)
-  WHERE hash = $h AND tipo = $tipo AND cuenta_id = $cuenta AND usado_en IS NULL AND vence > now()
-    AND (cadena_id = $cadena OR (cadena_id IS NULL AND $condiciones_primer_enlace))
+  UPDATE enlaces e SET usado_en = clock_timestamp(), cadena_id = coalesce(e.cadena_id, s.cadena_id)
+  FROM sesion_vigente_para_alta($token) s            -- sesión no pendiente, resuelta por la base desde el token
+  JOIN cuentas c ON c.id = s.persona_id
+  WHERE e.hash = $h AND e.tipo = $tipo AND e.cuenta_id = s.persona_id
+    AND e.usado_en IS NULL AND e.vence > clock_timestamp()
+    AND (e.cadena_id = s.cadena_id
+         OR (e.cadena_id IS NULL AND e.tipo = 'acc033_primero'
+             AND s.estado_efectivo = 'sin_factor' AND s.autenticada_en > c.factor_reiniciado_en))
   RETURNING …
   ```
 
-  Si no toca una fila, el enlace no sirve.
+  Si no toca una fila, el enlace no sirve. La cuenta y la cadena salen de la sesión que resuelve la base; el tipo sale
+  de la ruta; nada sale del cuerpo salvo el token del enlace. Un `CHECK` en `enlaces` exige `cadena_id` no nula en los
+  tipos atados, salvo `acc033_primero` antes del canje y la recuperación.
 - Un lector de correo que abre enlaces por su cuenta no lo gasta: el GET solo muestra la página.
 
 **Qué concede el canje:**
@@ -348,8 +393,10 @@ Siguen la misma forma de fragmento, página y POST.
 - Las llamadas de la aplicación a `apps/auth` (sección 6) llegan por la red interna. Eso exige configurar la salida de
   la aplicación por la VPC (con «Direct VPC egress» o un conector). Ese detalle va en el plan de despliegue.
 - `apps/auth` acepta llamadas sin autenticar en Cloud Run, porque el inicio de sesión es público. Por eso `/interno/*`
-  no confía en Cloud Run: **verifica él mismo** el token de identidad de Google del servicio que llama, con su
-  audiencia.
+  no confía en Cloud Run: **verifica él mismo** el token de identidad de Google del servicio que llama: firma, emisor,
+  vencimiento, audiencia y que el correo de la cuenta de servicio esté en una lista cerrada de la configuración.
+  Cualquier cuenta de servicio de Google puede pedir un token con cualquier audiencia; por eso la audiencia sola no
+  basta.
 
 **Pendiente:**
 - El número exacto de saltos de confianza se mide en staging con un servidor de eco. Con el balanceador de Google suelen
@@ -472,6 +519,7 @@ y las funciones de lista cerrada de `labden_funciones` las tocan.
   - `correo` normalizado, único;
   - `factor_reiniciado_en`;
   - `protegido_suspendido_en` (ACC-034, D-ACC-13);
+  - `ultimo_factor_pasado_en` (cierra las solicitudes de reinicio, 2.3);
   - si tiene factor no es columna: se deriva de las tablas de factores (2. «Tener factor»).
 - **`credenciales`:** la cadena PHC y su origen (`nueva` o `wl_envuelta`).
 - **`sesiones`:** lo de ADR-0002 más:
@@ -517,7 +565,12 @@ y las funciones de lista cerrada de `labden_funciones` las tocan.
   guarda como `sha256` (sección 4).
 - **`solicitudes_reinicio_factor`** (ACC-032): con índice único parcial de una solicitud abierta por persona y
   laboratorio. Vive en la bitácora del laboratorio.
-- **`levantamientos_suspension`** (ACC-034): el levantamiento de la marca `protegido_suspendido_en` en un laboratorio.
+- **`levantamientos_suspension`** (ACC-034): el levantamiento de la marca `protegido_suspendido_en` en un laboratorio,
+  con su hora (vale solo si es posterior a la marca, 2.8).
+
+**Índices y rendimiento:** `sesiones` por hash, persona, `cadena_id` y `renovada_de`; `enlaces` por hash; el parcial de
+`solicitudes_reinicio_factor`; `intentos` por clave y por vencimiento. `sesion_vigente()` se llama en cada petición y
+dentro de políticas: es `STABLE` y las políticas la llaman como `(SELECT …)`, para que se evalúe una vez por consulta.
 
 El mapeo exacto contra la lista de tablas de ADR-0002 va en el plan de P3.
 
@@ -528,7 +581,7 @@ El mapeo exacto contra la lista de tablas de ADR-0002 va en el plan de P3.
   - «Better Auth» pasa a «servicio de inicio de sesión».
   - `sesiones` suma `estado_factor`, `factor_pasado_en`, `renovada_de`, `cadena_id`, `intentos_factor` y el agente de
     usuario. Su disparador valida el estado al insertar (2.1).
-  - `cuentas` suma `factor_reiniciado_en` y `protegido_suspendido_en`.
+  - `cuentas` suma `factor_reiniciado_en`, `protegido_suspendido_en` y `ultimo_factor_pasado_en`.
   - **Un solo resolutor**, `sesion_vigente()` (2.2), detrás de `sesion_actual()`, `laboratorio_actual()`,
     `mis_laboratorios()` y `tocar_sesion()`. Aparte, `sesion_pendiente()` solo para la lista cerrada.
   - **Funciones nuevas de `labden_funciones`, cada una de riesgo alto y en la evidencia de base.** ADR-0002 decía que
@@ -569,7 +622,7 @@ El mapeo exacto contra la lista de tablas de ADR-0002 va en el plan de P3.
 | D-0008-7 | OK a `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0 (ahora) y a `bcryptjs` 3.0.3 (ola 1b) | Sí |
 | D-0008-8 | Al dar de alta un factor desde una sesión sin factor (primera alta o después de un reinicio), ¿se cierran las demás sesiones de la persona? **Sostiene el cierre de B1:** si es «no», quedan vivas sesiones sin factor de quien ya tiene factor. | Sí (2.5) |
 | D-0008-9 | ¿Cifrar el secreto TOTP con `aes-256-gcm` de `crypto` cabe en «nada de criptografía hecha a mano»? Es una primitiva estándar de Node, compuesta con nonce aleatorio y dato asociado. | Sí; la alternativa (KMS de Google) agrega un servicio pagado y una llamada de red en cada verificación |
-| D-0008-10 | ¿Se aceptan las desviaciones de ASVS de la sección 9 (6.2.8, 6.2.12, 6.3.3, 6.5.5, 7.2.4, 7.5.1) y el riesgo asumido de la sección 3 (quien tiene la contraseña puede retrasar hasta 15 minutos el factor del dueño)? | Sí, cada una con su control compensatorio |
+| D-0008-10 | ¿Se aceptan las desviaciones de ASVS de la sección 9 (6.2.8, 6.2.12, 6.3.3, 6.5.5, 7.2.4, 7.5.1) y los riesgos asumidos? Con solo la contraseña, un tercero puede: retrasar hasta 15 minutos cada entrada del dueño (sección 3); invalidar sus enlaces de alta pidiendo otros (sección 3); ocupar sus filas `pendiente` (2.4); ver los nombres de sus laboratorios (2.3). Con solo el correo, un tercero entra en una cuenta sin factor y puede dar de alta uno (sección 4; lo permite la SPEC). La salida de la persona en todos: recuperar la contraseña, que cierra todo (ACC-012). | Sí, cada una con su control compensatorio |
 | D-0008-11 | ¿Se adelanta la revisión experta (ADR-0002) para que cubra P5 y P6, antes de abrir la ola 1a a usuarios, en vez de esperar a la ola 1b? | Sí |
 | D-0008-12 | Quien quitó su último factor y quiere dar de alta otro: ¿sigue la regla de la primera alta, con enlace al correo? ACC-036 solo prevé «nunca tuvo ninguno». | Sí (2.5) |
 | D-0008-13 | **Cambio a la SPEC, sugerido por Fable:** ¿se avisa a la persona por correo **cuando se crea** una solicitud de reinicio de su factor (ACC-032), no solo cuando se atiende? Quien tiene solo su contraseña puede crearla. | Sí; si David lo aprueba, ACC-032 se ajusta en un PR de la SPEC |
@@ -611,13 +664,26 @@ El mapeo exacto contra la lista de tablas de ADR-0002 va en el plan de P3.
     que otro titular de B levante la marca (ACC-034);
   - una sesión `pendiente` pide el reinicio solo en un laboratorio donde tiene relación activa; en otro recibe «no
     encontrado»; no puede tener dos solicitudes abiertas en el mismo laboratorio;
+  - una solicitud vencida (72 horas), cancelada, atendida o anterior a un factor pasado no permite el reinicio
+    (D-ACC-19);
+  - el reinicio de quien es titular en el mismo laboratorio que reinicia también le suspende ahí el permiso protegido;
+  - dos reinicios seguidos suspenden dos veces: el levantamiento del primero no vale para el segundo; un permiso
+    protegido otorgado después del reinicio no queda suspendido;
+  - pasar el factor y un reinicio en dos transacciones simultáneas nunca dejan una sesión `pasado` efectiva posterior al
+    reinicio sin factor;
+  - insertar `pasado` con `factor_pasado_en` nula se rechaza; una cuenta sin reinicios (`factor_reiniciado_en` nula)
+    funciona;
+  - una renovación con otra persona, otra `autenticada_en` u otra `cadena_id` que su fila anterior se rechaza;
+  - con 5 filas `pendiente` vivas, una sexta se rechaza y la del dueño sigue;
   - quitar el último factor borra los códigos de respaldo y cierra las demás sesiones.
 - **Freno:**
   - una contraseña correcta no reinicia el contador del factor; volver a entrar con la contraseña no da más intentos de
     TOTP;
   - pasar el tope de intentos de una sesión `pendiente` la borra;
   - **N peticiones simultáneas con un código o una contraseña malos no superan el tope**: por cuenta, por origen y por
-    sesión, contra Postgres real;
+    sesión, contra Postgres real, con y sin fila previa en `intentos`, y mezclando aciertos y fallos;
+  - un intento frenado por origen no sube el contador de cuenta;
+  - con la cola de Argon2 llena, el 503 no sube ningún contador;
   - los fallos de una reconfirmación no tocan el contador de la cuenta;
   - un `X-Forwarded-For` inventado no cambia el contador, con 0 saltos y con 2;
   - una cabecera con menos entradas que los saltos se rechaza;
@@ -637,8 +703,12 @@ El mapeo exacto contra la lista de tablas de ADR-0002 va en el plan de P3.
     abierta antes;
   - después de canjearlo, otra sesión de la misma persona no puede dar de alta un factor;
   - un canje concede una sola alta;
-  - un GET a la página del enlace no lo consume, y el token no aparece en la URL que llega al servidor.
-- **Rutas internas:** `/interno/*` no responde por el balanceador, y sin identidad del servicio responde 401.
+  - un GET a la página del enlace no lo consume, ni tampoco cargarla con JavaScript sin pulsar el botón; el token no
+    aparece en la URL que llega al servidor.
+- **Rutas internas:** `/interno/*` no responde por el balanceador; sin identidad del servicio, o con un token de Google
+  de otra cuenta de servicio con la audiencia correcta, responde 401.
+- **Modo local:** con `LABDEN_ENTORNO` ausente vale producción; `local` con `NODE_ENV=production` o con una base que no
+  es local no arranca.
 - **Correo:** dos correos que solo difieren en mayúsculas son la misma cuenta.
 
 **Revisión experta:** ADR-0002 la pedía antes de la ola 1b. Se propone adelantarla (D-0008-11).
@@ -716,6 +786,28 @@ exige migrar cuentas, igual que antes.
     - dónde vive la comprobación de GEN-038;
     - ACC-050, ACC-052 y ACC-054 en «Cumple»;
     - D-0008-13 (aviso al crear la solicitud, cambio a la SPEC).
+
+- **2026-12-10, ronda 3:**
+  - `auditor-de-plan`: APROBADO CON CONDICIONES (3, sin bloqueantes);
+  - `auditor-fable`: APROBADO CON CONDICIONES (4, sin bloqueantes; N1 y N2 cerrados);
+  - `revisor-seguridad`: sin 🔴, 5 🟡.
+
+  Informes en `test-results/revision/adr-0008-ronda3-informes.md`. Las condiciones y los menores se escribieron en el
+  texto sin otra ronda (AGENTS.md §1, correcciones menores tras la última ronda):
+  - reserva del intento con `INSERT … ON CONFLICT`, en una transacción, con orden fijo, `clock_timestamp()` y después
+    de tomar lugar en la cola (secciones 1 y 3);
+  - la solicitud de reinicio vence a las 72 horas y se cierra al pasar el factor, con `ultimo_factor_pasado_en` (2.3);
+  - la suspensión de ACC-034 vale también en el laboratorio que reinicia, y compara fechas de marca, permiso y
+    levantamiento (2.8);
+  - la carrera entre pasar el factor y el reinicio, con bloqueo de la cuenta y `clock_timestamp()` (2.1);
+  - el `CHECK` de `factor_pasado_en`, los nulos, la herencia al renovar y la excepción del alta (2.1);
+  - el SQL de canje con la sesión resuelta por la base y el `CHECK` de `cadena_id`; el POST solo con el botón y
+    `history.replaceState` (sección 4);
+  - la identidad de `/interno/*` con lista cerrada de cuentas de servicio; el modo local por defecto cerrado
+    (secciones 3.1 y 5);
+  - el tope de filas `pendiente` rechaza en lugar de expulsar (2.4);
+  - los riesgos asumidos y «el correo solo» escritos para David (D-0008-10);
+  - los índices y `sesion_vigente()` `STABLE` (sección 11).
 
 ## Fuentes (consultadas 2026-12-10)
 - `docs/planes/cimientos-investigacion-better-auth.md` (P2, PR #17)
