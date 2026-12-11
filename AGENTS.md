@@ -80,10 +80,11 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
     tras otro, por la misma sesión principal. No hay trabajo en paralelo hasta que estén fusionados en `dev`.
   - **Después, hasta 5 agentes en paralelo**, uno por módulo independiente (un **carril**), cada uno en su worktree,
     su rama y su PR, y **nunca dos sobre el mismo archivo** ni sobre la misma migración.
-  - Antes de repartir, la sesión principal fusiona un paso de **contratos** (esquemas Zod, rutas de la API y números
-    de migración de cada carril; skill `plan-por-pasos`). Si un carril necesita un archivo de otro, se detiene y lo
-    resuelve la sesión principal; los carriles se fusionan a `dev` en el orden fijo del plan, cada PR con sus
-    revisores y su CI (skill `orquestar`).
+  - Antes de repartir, la sesión principal fusiona un paso de **contratos** (esquemas Zod y rutas de la API, cada
+    ruta con su permiso; skill `plan-por-pasos`). Si un carril necesita un archivo de otro, se detiene y lo resuelve
+    la sesión principal; los carriles se fusionan a `dev` en el orden fijo del plan, cada PR con sus revisores, su CI
+    y el OK que pida su nivel de riesgo (skill `orquestar`). El número de la migración de un carril se fija al
+    fusionarlo (§4).
 - **Nunca:** push directo a `main` o `dev`, `--force`, `reset --hard` o rebase de ramas compartidas, `--no-verify`,
   borrar `dev`, ni saltar revisiones con `--admin`.
 - No se cambian propiedad, visibilidad ni licencias del repositorio.
@@ -171,7 +172,8 @@ en un PR.
 
 ### Migraciones
 - **Inmutables:** una migración ya fusionada en `dev` o `main` no se edita, borra ni renombra; se corrige con una nueva.
-- Número siguiente libre al crearla, una por tema.
+- Número siguiente libre al crearla, una por tema. La de un carril paralelo toma el siguiente libre al fusionarse
+  (antes de fusionar se puede renombrar; después, no).
 - **Compatibles hacia atrás:** primero se publica la versión de la app que funciona con el esquema viejo y el nuevo;
   solo entonces se aplica la migración. Toda migración es aditiva y compatible con la versión anterior.
 - Ningún dato de ejemplo dentro de una migración: los ejemplos viven en las semillas.

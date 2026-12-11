@@ -123,10 +123,14 @@ Solo después de los cimientos y del paso de contratos del plan de ola (skill `p
    agente del carril el resumen de contexto de su paso y su **lista cerrada de archivos**.
 2. **Si un carril necesita un archivo fuera de su lista** (de otro carril o compartido), el carril **se detiene** y se
    lo reporta a la sesión principal. Nunca lo edita por su cuenta. La sesión principal lo resuelve en su propia rama y
-   PR (o ampliando los contratos), lo fusiona a `dev`, y el carril trae `dev` a su rama antes de seguir.
+   PR (o ampliando los contratos), lo fusiona a `dev` según su nivel de riesgo, y el carril trae `dev` a su rama antes
+   de seguir.
 3. **Fusiona a `dev` en el orden fijo del plan**, un carril a la vez. Cada PR pasa por `myreview` (con sus revisores)
-   y su CI en verde leído sobre el commit exacto que se fusiona. Antes de fusionar el siguiente, ese carril trae `dev`
-   a su rama y vuelve a correr la verificación local y el CI.
+   y su CI en verde leído sobre el commit exacto que se fusiona. **Push, PR y fusión de cada carril y de los contratos
+   siguen los niveles de riesgo de `AGENTS.md` §1**, con el OK de David que pida cada PR: no hay un OK general para
+   todo el enjambre. Antes de fusionar el siguiente, ese carril trae `dev` a su rama, fija el número de su migración
+   (skill `plan-por-pasos`) y vuelve a correr la verificación local, incluidas sus pruebas con base y de aislamiento,
+   y el CI.
 4. Al fusionar cada carril, borra su worktree y su rama local.
 
 ## Ejemplo
