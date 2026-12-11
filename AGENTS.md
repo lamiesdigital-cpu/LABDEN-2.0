@@ -74,8 +74,16 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
   (nunca squash ni rebase) y sin borrar `dev`. Un OK para una entrega no autoriza las siguientes.
 - Como máximo **un pase de `dev` a `main` por día** (hora de México). Un segundo pase el mismo día solo con OK explícito.
 - Cada característica trabaja en su rama o worktree; al terminarla se fusiona en `dev` y se elimina.
-- **Sesiones en paralelo:** hasta 5 si la tarea lo permite, cada una con su área y su rama, y **nunca más de una sobre el
-  mismo archivo** ni sobre la misma migración.
+- **Sesiones en paralelo: enjambre controlado** (David, 2026-12-10).
+  - **Cimientos en secuencia, en una sola sesión:** el esqueleto del repositorio, la base de datos con la separación
+    entre laboratorios (ADR-0002), el servicio de inicio de sesión y los módulos ACC, LAB y AUD se construyen uno
+    tras otro, por la misma sesión principal. No hay trabajo en paralelo hasta que estén fusionados en `dev`.
+  - **Después, hasta 5 agentes en paralelo**, uno por módulo independiente (un **carril**), cada uno en su worktree,
+    su rama y su PR, y **nunca dos sobre el mismo archivo** ni sobre la misma migración.
+  - Antes de repartir, la sesión principal fusiona un paso de **contratos** (esquemas Zod, rutas de la API y números
+    de migración de cada carril; skill `plan-por-pasos`). Si un carril necesita un archivo de otro, se detiene y lo
+    resuelve la sesión principal; los carriles se fusionan a `dev` en el orden fijo del plan, cada PR con sus
+    revisores y su CI (skill `orquestar`).
 - **Nunca:** push directo a `main` o `dev`, `--force`, `reset --hard` o rebase de ramas compartidas, `--no-verify`,
   borrar `dev`, ni saltar revisiones con `--admin`.
 - No se cambian propiedad, visibilidad ni licencias del repositorio.
