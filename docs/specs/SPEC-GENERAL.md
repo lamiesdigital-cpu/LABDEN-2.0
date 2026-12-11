@@ -244,7 +244,7 @@ Olas decididas por David el 2026-12-10. Ninguna SPEC de módulo está escrita.
 | Módulo | Prefijo de ID | SPEC | Depende de | Ola | Estado |
 |---|---|---|---|---|---|
 | General (reglas comunes) | GEN | este archivo | — | — | borrador |
-| Acceso: inicio de sesión, usuarios, roles y permisos | ACC | `SPEC-ACCESO.md` | LAB | 1a (rescate en 1b) | borrador |
+| Acceso: inicio de sesión, usuarios, roles y permisos | ACC | `SPEC-ACCESO.md` | LAB | 1a (rescate en 1b) | aprobada (David, 2026-12-10) |
 | Laboratorio: configuración, alta, baja y exportación | LAB | `SPEC-LABORATORIO.md` | — | 1a | por escribir |
 | Auditoría y bitácora | AUD | `SPEC-AUDITORIA.md` | ACC | 1a | por escribir |
 | Notificaciones | NOT | `SPEC-NOTIFICACIONES.md` | ACC | 1a | por escribir |
