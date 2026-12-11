@@ -1,15 +1,17 @@
 # SPEC — Módulo Auditoría (prefijo AUD)
 
-- **Versión:** 0.2 (borrador) · **Fecha:** 2026-12-10 · **Depende de:** ACC (personas y permisos) y LAB (el
+- **Versión:** 0.3 (aprobada por David) · **Fecha:** 2026-12-10 · **Depende de:** ACC (personas y permisos) y LAB (el
   laboratorio). Los demás módulos escriben en la bitácora; este módulo fija cómo se guarda y quién la consulta.
 - **Fuentes:** SPEC general (GEN-006, GEN-011, GEN-016, GEN-104, GEN-110, GEN-111, GEN-120 a GEN-122, GEN-130,
   GEN-131); ADR-0002 (bitácora escrita por la base, acompañamiento, `registro_sesiones`, cuentas de base); informes de
   minado de WL (capacidad 17, R7, R9, R12, MIN-TEN-010, MIN-TEN-014) y de LID (bitácoras con huellas de integridad,
   R5, MIN-ROL-008, MIN-AUT-011, MIN-AUT-015); SPEC de LAB y de ACC (en sus PR); plan de los cimientos (P3 y P9).
 - **Convenciones:** las mismas de la SPEC general. «Propuesta» quiere decir que ninguna fuente ni decisión lo dice: se
-  propone para cerrar un hueco y **David lo decide** (sección 7). Lo que dice «pendiente» no se construye.
+  propone para cerrar un hueco y **David lo decide** (sección 7). «Decidido (D-AUD-n)» quiere decir que David ya la
+  decidió el 2026-12-10. Lo que dice «pendiente» no se construye.
 
-**Estado de los requisitos:** todo está **por validar** hasta que David apruebe esta SPEC.
+**Estado de los requisitos:** **aprobada por David el 2026-12-10**, con sus decisiones de la sección 7. Lo que dice
+«pendiente» sigue sin construirse.
 
 ## 1. Objetivo
 La bitácora es el registro de **quién hizo qué, cuándo, en qué laboratorio y sobre qué** (glosario de la SPEC
@@ -18,49 +20,49 @@ y quién la consulta.
 
 **Qué entra en la ola 1a** (plan P3 y P9): la bitácora de cada laboratorio y su protección (AUD-001 a AUD-012), las
 entradas que escriben LAB, ACC y la base (AUD-020 a AUD-023), su consulta por el laboratorio (AUD-030 a AUD-036) y el
-registro de la cuenta: lo escriben P3 y P5; su consulta por la propia persona (AUD-040, AUD-041) entra en P9 solo si
-David aprueba D-AUD-4.
+registro de la cuenta: lo escriben P3 y P5; su consulta por la propia persona (AUD-040, AUD-041) entra en P9
+(D-AUD-4).
 
 **Qué no entra en la ola 1a:**
 - la bitácora técnica que ve el operador (GEN-011) y la consulta del operador: ADM, ola 1b (AUD-050);
 - las entradas de cada consulta en modo acompañamiento (GEN-110): llegan con ADM (AUD-022);
 - plazos de conservación y exportación de la bitácora: pendientes (AUD-060, AUD-061);
-- huellas de integridad encadenadas: pendiente (AUD-062).
+- huellas de integridad encadenadas: ola 1b, antes de migrar a clientes reales (AUD-062, D-AUD-10).
 
 ## 2. Usuarios y permisos
 | ID | Rol | Puede | No puede |
 |---|---|---|---|
 | AUD-R01 | Personal con el permiso **«consultar la bitácora»** | Consultar la bitácora de su laboratorio (AUD-030). | Consultar la de otro laboratorio. Cambiar o borrar una entrada (nadie puede). |
 | AUD-R02 | Resto del personal | Nada de AUD. | Consultar la bitácora. |
-| AUD-R03 | Cualquier persona | Ver el registro de **su propia cuenta** (sus entradas, salidas e intentos fallidos) (AUD-040). *Propuesta* (D-AUD-4). | Ver el registro de la cuenta de otra persona. |
+| AUD-R03 | Cualquier persona | Ver el registro de **su propia cuenta** (sus entradas, salidas e intentos fallidos) (AUD-040). Decidido (D-AUD-4). | Ver el registro de la cuenta de otra persona. |
 | AUD-R04 | Usuarios del portal | Lo de AUD-R03. | Consultar la bitácora del laboratorio. |
 | AUD-R05 | Operador de la plataforma | En la ola 1b, lo que fije ADM (AUD-050). | Consultar la bitácora de un laboratorio fuera del modo acompañamiento (GEN-011). |
 
-- **Quién trae «consultar la bitácora»:** *propuesta* (D-AUD-1): el rol de partida **Administrador** y, siempre, cada
+- **Quién trae «consultar la bitácora»:** decidido (D-AUD-1): el rol de partida **Administrador** y, siempre, cada
   **titular del permiso protegido**, para que el laboratorio nunca pierda la vista de los avisos de acompañamiento
   aunque salga su último Administrador. La bitácora dice quién hizo qué con el dinero y con los accesos; en WL la
   pantalla de auditoría es del panel del superadmin (capacidad 17).
-- La bitácora del laboratorio puede mostrar **acciones de dinero** (GEN-120). *Propuesta*: quien no tenga el permiso
-  de ver esas cifras (GEN-017) ve que la acción ocurrió, pero **no los importes** (D-AUD-2).
+- La bitácora del laboratorio puede mostrar **acciones de dinero** (GEN-120). Decidido (D-AUD-2): quien no tenga el permiso
+  de ver esas cifras (GEN-017) ve que la acción ocurrió, pero **no los importes**.
 
 ## 3. Requisitos
 
 ### 3.1 Qué es una entrada y cómo se protege
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
-| AUD-001 | Cada entrada guarda: **quién** (la persona de la sesión), **qué** (un tipo de acción de una lista cerrada), **cuándo** (la hora la pone la base), **en qué laboratorio**, **sobre qué** (el recurso o la persona afectada) y **en qué modo** (normal o acompañamiento). Persona, laboratorio y modo salen de **la sesión, del comprobante o de la fila sobre la que opera la función de la base** (por ejemplo, la invitación que se acepta o el laboratorio que crea el operador), **nunca del navegador**. El modo lo toma la base de la sesión: la cuenta de la aplicación no lo puede escribir. Los tipos que escribe la base (inicio, renovación y fin del acompañamiento) **no los puede insertar** la cuenta de la aplicación. | Prueba: una entrada creada con una hora, una persona o un modo enviados por la petición guarda los de la base y la sesión; en SQL, insertar con un modo distinto al de la sesión, o un tipo reservado a la base, se rechaza. | GEN-003, GEN-120; ADR-0002 («firmados siempre con la persona de la sesión; la hora la pone la base»). Que la base imponga también el modo y reserve los tipos del acompañamiento: *propuesta* (D-AUD-12) |
+| AUD-001 | Cada entrada guarda: **quién** (la persona de la sesión), **qué** (un tipo de acción de una lista cerrada), **cuándo** (la hora la pone la base), **en qué laboratorio**, **sobre qué** (el recurso o la persona afectada) y **en qué modo** (normal o acompañamiento). Persona, laboratorio y modo salen de **la sesión, del comprobante o de la fila sobre la que opera la función de la base** (por ejemplo, la invitación que se acepta o el laboratorio que crea el operador), **nunca del navegador**. El modo lo toma la base de la sesión: la cuenta de la aplicación no lo puede escribir. Los tipos que escribe la base (inicio, renovación y fin del acompañamiento) **no los puede insertar** la cuenta de la aplicación. | Prueba: una entrada creada con una hora, una persona o un modo enviados por la petición guarda los de la base y la sesión; en SQL, insertar con un modo distinto al de la sesión, o un tipo reservado a la base, se rechaza. | GEN-003, GEN-120; ADR-0002 («firmados siempre con la persona de la sesión; la hora la pone la base»). Que la base imponga también el modo y reserve los tipos del acompañamiento: decidido (D-AUD-12) |
 | AUD-002 | Cada entrada pertenece a **un solo laboratorio** y lleva su `laboratorio_id`. Lo que no es de ningún laboratorio (entrar, fallar, recuperar la contraseña antes de elegir laboratorio) va al **registro de la cuenta** (AUD-040), nunca a la bitácora de un laboratorio. | Prueba: un intento fallido no aparece en la bitácora de ningún laboratorio. | GEN-002, GEN-006; ACC-081 |
-| AUD-003 | **Nadie cambia ni borra una entrada** desde la aplicación: ni la cuenta de la aplicación, ni la del inicio de sesión, ni una función. Vale para la bitácora del laboratorio **y para el registro de la cuenta** (AUD-040). La base lo impone, y ninguna llave foránea borra entradas en cascada. | Prueba en SQL con cada cuenta de servicio: `UPDATE`, `DELETE` y `TRUNCATE` sobre la bitácora y sobre el registro de la cuenta fallan; ninguna función los hace; no hay llaves foráneas con borrado en cascada hacia ellas. | GEN-121; ADR-0002 («nunca se cambia ni se borra»); plan P9. Extenderlo al registro de la cuenta, a `TRUNCATE` y a las cascadas: *propuesta* (D-AUD-12) |
+| AUD-003 | **Nadie cambia ni borra una entrada** desde la aplicación: ni la cuenta de la aplicación, ni la del inicio de sesión, ni una función. Vale para la bitácora del laboratorio **y para el registro de la cuenta** (AUD-040). La base lo impone, y ninguna llave foránea borra entradas en cascada. | Prueba en SQL con cada cuenta de servicio: `UPDATE`, `DELETE` y `TRUNCATE` sobre la bitácora y sobre el registro de la cuenta fallan; ninguna función los hace; no hay llaves foráneas con borrado en cascada hacia ellas. | GEN-121; ADR-0002 («nunca se cambia ni se borra»); plan P9. Extenderlo al registro de la cuenta, a `TRUNCATE` y a las cascadas: decidido (D-AUD-12) |
 | AUD-004 | La bitácora tiene la misma separación que el resto de los datos: desde un laboratorio **no se ve ni se escribe** la de otro. | Prueba de aislamiento contra base real: desde A, cero entradas de B; una entrada con el laboratorio de B se rechaza. | GEN-100, GEN-104; ADR-0002 |
-| AUD-005 | Las entradas **no guardan** contraseñas, tokens, códigos del segundo factor, enlaces ni su contenido, ni direcciones IP. Lo que guardan de la persona es su **identificador**; el nombre se muestra al consultar (AUD-033). Los cambios de datos personales (por ejemplo, un correo o un teléfono de contacto) se registran como **«cambió»**, sin el valor anterior ni el nuevo. | Revisión de la lista de tipos de acción y prueba: ninguna entrada contiene un correo, un token ni una IP. | GEN-130 (que solo prohíbe la IP junto a una persona en registros técnicos; prohibirla en toda entrada es *propuesta*, D-AUD-12); corrige WL R9 (`audit_logs` guarda el correo completo) e LID R5 (IP junto al usuario). Lo de no guardar valores personales es *propuesta* (D-AUD-3) |
+| AUD-005 | Las entradas **no guardan** contraseñas, tokens, códigos del segundo factor, enlaces ni su contenido, ni direcciones IP. Lo que guardan de la persona es su **identificador**; el nombre se muestra al consultar (AUD-033). Los cambios de datos personales (por ejemplo, un correo o un teléfono de contacto) se registran como **«cambió»**, sin el valor anterior ni el nuevo. | Revisión de la lista de tipos de acción y prueba: ninguna entrada contiene un correo, un token ni una IP. | GEN-130 (que solo prohíbe la IP junto a una persona en registros técnicos; prohibirla en toda entrada: decidido, D-AUD-12); corrige WL R9 (`audit_logs` guarda el correo completo) e LID R5 (IP junto al usuario). Lo de no guardar valores personales: decidido (D-AUD-3) |
 | AUD-006 | Una persona dada de baja **sigue apareciendo** en las entradas que ya escribió. | Prueba: tras la baja, sus entradas siguen y muestran su nombre en el laboratorio. | ACC-055 |
 
 ### 3.2 Si la bitácora no se puede escribir
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
 | AUD-010 | En las **acciones críticas** (la lista de GEN-039; con el cambio que trae el PR de la SPEC de ACC, incluye toda acción del permiso protegido sobre otra persona de GEN-052) y en los **movimientos de dinero**, la entrada se escribe **en la misma transacción** que la acción. Si no se puede escribir, **la acción no ocurre**. | Prueba: con la bitácora fallando, la acción crítica se revierte completa. | GEN-122; plan A5 |
-| AUD-011 | En las demás acciones, si la entrada no se puede escribir, la acción **tampoco ocurre**. | Prueba: igual que AUD-010 para un cambio de nombre del laboratorio. | *Propuesta* (D-AUD-5): GEN-122 solo lo exige en las críticas; WL sigue adelante aunque falle (R7), y una bitácora con huecos no sirve para auditar |
-| AUD-012 | Las entradas del **modo acompañamiento** (inicio y cada renovación) las escribe **la propia base**; si no puede, la sesión no se crea ni se renueva. El **fin**, cuando la sesión se cierra, también lo escribe la base (así está en la prueba de concepto). Si la sesión solo **vence**, no hay entrada de fin: la de inicio y la de cada renovación guardan su vencimiento, y con eso se sabe cuándo terminó. | Prueba en SQL: inicio, renovación y cierre dejan su entrada (ya en la prueba de concepto de ADR-0002); la de inicio trae el vencimiento (prueba nueva de P3, si David aprueba D-AUD-11; la prueba de concepto no lo guarda). | GEN-110; ADR-0002 y su prueba de concepto. Guardar el vencimiento en la entrada: *propuesta* (D-AUD-11) |
+| AUD-011 | En las demás acciones, si la entrada no se puede escribir, la acción **tampoco ocurre**. | Prueba: igual que AUD-010 para un cambio de nombre del laboratorio. | Decidido (D-AUD-5): GEN-122 solo lo exige en las críticas; WL sigue adelante aunque falle (R7), y una bitácora con huecos no sirve para auditar |
+| AUD-012 | Las entradas del **modo acompañamiento** (inicio y cada renovación) las escribe **la propia base**; si no puede, la sesión no se crea ni se renueva. El **fin**, cuando la sesión se cierra, también lo escribe la base (así está en la prueba de concepto). Si la sesión solo **vence**, no hay entrada de fin: la de inicio y la de cada renovación guardan su vencimiento, y con eso se sabe cuándo terminó. | Prueba en SQL: inicio, renovación y cierre dejan su entrada (ya en la prueba de concepto de ADR-0002); la de inicio trae el vencimiento (prueba nueva de P3, D-AUD-11; la prueba de concepto no lo guarda). | GEN-110; ADR-0002 y su prueba de concepto. Guardar el vencimiento en la entrada: decidido (D-AUD-11) |
 
 ### 3.3 Qué escribe cada módulo en la ola 1a
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
@@ -74,18 +76,18 @@ David aprueba D-AUD-4.
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
 | AUD-030 | Con **«consultar la bitácora»** se consulta la bitácora del propio laboratorio, de la más reciente a la más vieja, por páginas. | Prueba de API: sin el permiso, 403; con él, solo entradas de su laboratorio. | Plan P9; GEN-016 |
-| AUD-031 | Se puede filtrar por **fechas**, **persona** (quién o sobre quién) y **tipo de acción**. | Prueba: cada filtro devuelve solo lo que corresponde. | WL capacidad 17 (pantalla de auditoría). *Propuesta* (D-AUD-6) |
+| AUD-031 | Se puede filtrar por **fechas**, **persona** (quién o sobre quién) y **tipo de acción**. | Prueba: cada filtro devuelve solo lo que corresponde. | WL capacidad 17 (pantalla de auditoría). Decidido (D-AUD-6) |
 | AUD-032 | Pedir una entrada de otro laboratorio por su identificador responde **«no encontrado»**; filtrar por una persona que no es del laboratorio devuelve **vacío**, igual que una que no existe. | Prueba de aislamiento: las dos respuestas son idénticas a las de algo inexistente. | GEN-004, GEN-006, GEN-104 |
-| AUD-033 | Cada entrada se muestra con el **nombre de la persona en ese laboratorio** (ACC-003), nunca con su correo. **Toda entrada cuyo autor sea un operador** (acompañamiento, alta del laboratorio, invitación al dueño) dice «operador de la plataforma» y no su nombre: el operador no tiene relación con el laboratorio (ACC-006). Esa marca sale de un dato que escribe la base (el modo, o la función de operador que firma la entrada), nunca de que falte el nombre de la persona en el laboratorio. | Prueba: la respuesta no trae correos; las del operador no traen su nombre; una entrada de una persona sin nombre en el laboratorio no sale como «operador». | GEN-130; la forma de mostrar al operador es *propuesta* (D-AUD-7) |
-| AUD-034 | Que el **personal en modo normal** consulte la bitácora **no deja entrada** en ella. Las consultas del operador en modo acompañamiento sí, como toda consulta suya (GEN-110). | Prueba: consultar en modo normal no agrega filas. | *Propuesta* (D-AUD-8): evita que la bitácora se llene con sus propias consultas; GEN-120 no pide registrar lecturas del personal |
-| AUD-035 | Quien no tiene permiso de ver importes (GEN-017) no ve cifras en las entradas de dinero. | Prueba: la misma entrada de un pago sale con importe a quien tiene el permiso y sin él a quien no. | GEN-017. *Propuesta* (D-AUD-2) |
-| AUD-036 | Las entradas del modo acompañamiento **siempre aparecen** en la consulta de quien tenga «consultar la bitácora» (es el aviso de GEN-111 en la bitácora); ningún filtro ni permiso de dinero las oculta (*propuesta*, D-AUD-12). El aviso a quien administra los accesos es otro canal (NOT). | Prueba: el inicio de un acompañamiento aparece en la consulta del laboratorio. | GEN-111 |
+| AUD-033 | Cada entrada se muestra con el **nombre de la persona en ese laboratorio** (ACC-003), nunca con su correo. **Toda entrada cuyo autor sea un operador** (acompañamiento, alta del laboratorio, invitación al dueño) dice «operador de la plataforma» y no su nombre: el operador no tiene relación con el laboratorio (ACC-006). Esa marca sale de un dato que escribe la base (el modo, o la función de operador que firma la entrada), nunca de que falte el nombre de la persona en el laboratorio. | Prueba: la respuesta no trae correos; las del operador no traen su nombre; una entrada de una persona sin nombre en el laboratorio no sale como «operador». | GEN-130; la forma de mostrar al operador: decidido (D-AUD-7) |
+| AUD-034 | Que el **personal en modo normal** consulte la bitácora **no deja entrada** en ella. Las consultas del operador en modo acompañamiento sí, como toda consulta suya (GEN-110). | Prueba: consultar en modo normal no agrega filas. | Decidido (D-AUD-8): evita que la bitácora se llene con sus propias consultas; GEN-120 no pide registrar lecturas del personal |
+| AUD-035 | Quien no tiene permiso de ver importes (GEN-017) no ve cifras en las entradas de dinero. | Prueba: la misma entrada de un pago sale con importe a quien tiene el permiso y sin él a quien no. | GEN-017. Decidido (D-AUD-2) |
+| AUD-036 | Las entradas del modo acompañamiento **siempre aparecen** en la consulta de quien tenga «consultar la bitácora» (es el aviso de GEN-111 en la bitácora); ningún filtro ni permiso de dinero las oculta (decidido, D-AUD-12). El aviso a quien administra los accesos es otro canal (NOT). | Prueba: el inicio de un acompañamiento aparece en la consulta del laboratorio. | GEN-111 |
 
 ### 3.5 Registro de la propia cuenta (ola 1a)
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
-| AUD-040 | Cada persona puede ver el **registro de su cuenta**: sus entradas, salidas, intentos fallidos sobre su cuenta (uno por intento evaluado; los que llegan durante la espera del freno de GEN-033 no se anotan uno por uno, *propuesta* D-AUD-12), cambios de contraseña y de segundo factor, enlaces de recuperación pedidos y el cierre de todas sus sesiones por reutilización de una credencial (GEN-042). Ningún laboratorio lo ve. La lectura toma a la persona **de la sesión**, nunca de un argumento. Sirve para que note un uso que no reconoce. | Prueba: Ana ve el suyo; pedir el de otra persona no devuelve nada; ningún laboratorio lo ve. | ACC-081; ADR-0002 (regla general de las funciones). *Propuesta* (D-AUD-4): el plan P3 lo dejaba legible solo por el registro técnico del operador; si David la aprueba, P3 agrega la lectura por la propia persona |
-| AUD-041 | Ese registro **no muestra** contraseñas, tokens ni direcciones IP (AUD-005). Si se muestra algo del dispositivo o del lugar: **pendiente** (D-AUD-9). | Prueba: la respuesta no trae IP. | GEN-130 |
+| AUD-040 | Cada persona puede ver el **registro de su cuenta**: sus entradas, salidas, intentos fallidos sobre su cuenta (uno por intento evaluado; los que llegan durante la espera del freno de GEN-033 no se anotan uno por uno, decidido D-AUD-12), cambios de contraseña y de segundo factor, enlaces de recuperación pedidos y el cierre de todas sus sesiones por reutilización de una credencial (GEN-042). Ningún laboratorio lo ve. La lectura toma a la persona **de la sesión**, nunca de un argumento. Sirve para que note un uso que no reconoce. | Prueba: Ana ve el suyo; pedir el de otra persona no devuelve nada; ningún laboratorio lo ve. | ACC-081; ADR-0002 (regla general de las funciones). Decidido (D-AUD-4): el plan P3 lo dejaba legible solo por el registro técnico del operador; P3 agrega la lectura por la propia persona |
+| AUD-041 | Ese registro **no muestra** contraseñas, tokens ni direcciones IP (AUD-005), y por ahora **no guarda ni muestra el dispositivo ni el lugar aproximado** (decidido, D-AUD-9). | Prueba: la respuesta no trae IP; el registro no tiene columnas de dispositivo ni de lugar. | GEN-130; D-AUD-9 (David, 2026-12-10) |
 
 ### 3.6 Operador y bitácora técnica (ola 1b)
 | ID | Requisito | Criterio de aceptación | Fuente |
@@ -97,7 +99,7 @@ David aprueba D-AUD-4.
 |---|---|---|---|
 | AUD-060 | **Cuánto tiempo** se conserva la bitácora y qué pasa con ella al purgar un laboratorio: **pendiente** (depende de GEN-131 y GEN-160). Mientras tanto, **no se borra nada**. | — | GEN-131, GEN-160 |
 | AUD-061 | **Exportar** la bitácora (por ejemplo, para un auditor externo): **pendiente**. | — | Sin fuente |
-| AUD-062 | **Huellas de integridad** encadenadas (cada entrada con la huella de la anterior, para detectar un cambio hecho directo en la base por fuera de la aplicación): **pendiente**. LID las usa en sus bitácoras de custodia. | — | LID (migraciones 086 a 090, capacidades transversales). Decide David (D-AUD-10) |
+| AUD-062 | **Huellas de integridad** encadenadas: cada entrada lleva la huella de la anterior, para detectar un cambio hecho directo en la base por fuera de la aplicación. Se construyen en la **ola 1b, antes de migrar a clientes reales** (decidido, D-AUD-10). Cómo se encadenan y cómo se verifican lo fija el plan de la ola 1b. LID las usa en sus bitácoras de custodia. | En la ola 1b: cambiar una entrada directo en la base hace fallar la verificación. | LID (migraciones 086 a 090, capacidades transversales); D-AUD-10 (David, 2026-12-10) |
 
 ## 4. Datos
 - **Entrada de la bitácora** (con `laboratorio_id`; `ENABLE` y `FORCE ROW LEVEL SECURITY`; política de inserción con
@@ -105,7 +107,7 @@ David aprueba D-AUD-4.
   `labden_respaldo`): identificador, hora (de la base), persona, modo, tipo de acción, recurso o persona afectada y un
   detalle sin datos personales (AUD-005).
 - **Registro de la cuenta** (global, sin `laboratorio_id`; lo escribe una función de la base con una lista cerrada de
-  eventos, como dice el plan P3; nadie lo cambia ni lo borra; lo lee la propia persona si David aprueba D-AUD-4, y el
+  eventos, como dice el plan P3; nadie lo cambia ni lo borra; lo lee la propia persona (D-AUD-4), y el
   registro técnico del operador según ADM): persona, hora, tipo de evento.
 - **Rastro de sesiones** (`registro_sesiones`, ADR-0002): lo escribe la base; no se consulta desde la aplicación.
 - **Dinero:** las entradas de dinero pueden llevar importes (siempre en decimal exacto, GEN-140); su visibilidad sigue
@@ -134,9 +136,11 @@ se anotan aquí en el PR de P9.
 
 ## 7. Pendientes y decisiones para David
 Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC general §7). Toda regla marcada como
-*propuesta* en esta SPEC, tenga o no fila propia aquí, espera su decisión.
+*propuesta* en esta SPEC quedó decidida el 2026-12-10 (columna «Decidido»): David fijó D-AUD-9 (no guardar dispositivo
+ni lugar por ahora) y D-AUD-10 (huellas encadenadas en la ola 1b, antes de migrar a clientes reales), y acepta todas
+las demás propuestas.
 
-| ID | Decisión | Propuesta | Bloquea |
+| ID | Decisión | Decidido (David, 2026-12-10) | Afecta |
 |---|---|---|---|
 | D-AUD-1 | ¿Quién trae «consultar la bitácora»? Ojo: si los titulares lo traen siempre, por GEN-018 también pueden darlo a otros | El rol Administrador y, siempre, los titulares del permiso protegido | AUD-R01 |
 | D-AUD-2 | En la bitácora, ¿quien no ve importes ve la acción sin la cifra? | Sí | AUD-035 |
@@ -146,14 +150,14 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC genera
 | D-AUD-6 | Filtros de la consulta: fechas, persona y tipo de acción | Sí | AUD-031 |
 | D-AUD-7 | ¿Toda entrada cuyo autor es un operador muestra «operador de la plataforma» sin su nombre? | Sí | AUD-033 |
 | D-AUD-8 | ¿Consultar la bitácora queda sin registrar? | Sí | AUD-034 |
-| D-AUD-9 | ¿El registro de la cuenta muestra dispositivo o lugar aproximado? | Pendiente; sin propuesta (toca datos personales) | AUD-041 |
-| D-AUD-10 | ¿Huellas de integridad encadenadas, y en qué ola? | Pendiente | AUD-062 |
+| D-AUD-9 | ¿El registro de la cuenta muestra dispositivo o lugar aproximado? | **No** guardar dispositivo ni lugar aproximado, por ahora | AUD-041 |
+| D-AUD-10 | ¿Huellas de integridad encadenadas, y en qué ola? | **Sí, en la ola 1b**, antes de migrar a clientes reales | AUD-062 |
 | D-AUD-11 | ¿Las entradas de inicio y renovación del acompañamiento guardan su vencimiento, para saber cuándo terminó si solo venció? | Sí | AUD-012 |
 | D-AUD-12 | **Endurecimientos sugeridos por la auditoría** (no vienen de ninguna decisión): la base impone el modo y reserva los tipos del acompañamiento (AUD-001); la inmutabilidad cubre el registro de la cuenta, `TRUNCATE` y las cascadas (AUD-003); ninguna entrada guarda IP (AUD-005); las entradas del acompañamiento no se ocultan con ningún filtro (AUD-036); los intentos durante la espera del freno no se anotan uno por uno (AUD-040) | Sí a todos | AUD-001, AUD-003, AUD-005, AUD-036, AUD-040 |
 | GEN-131 / GEN-160 | Conservación de la bitácora | Pendiente; no se borra nada | AUD-060 |
 
 ## 7b. Condiciones de la auditoría Fable (ronda 2, se cumplen al implementar)
-1. El vencimiento en la entrada de inicio del acompañamiento es una prueba nueva de P3 (si David aprueba D-AUD-11).
+1. El vencimiento en la entrada de inicio del acompañamiento es una prueba nueva de P3 (D-AUD-11).
 2. La marca de «operador» de AUD-033 sale de un dato que escribe la base, con prueba (P3 y P9).
 3. P5: anotar un intento fallido solo cuando la cuenta existe no debe notarse en el tiempo de respuesta (GEN-033 c).
 
@@ -188,3 +192,7 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC genera
   sale la marca de operador; D-AUD-1 avisa de GEN-018.
 - 0.2, seguridad (2026-12-10): `revisor-seguridad` ronda 1 sin importantes; sus detalles menores y la nota de
   rendimiento van como condiciones en la sección 7c.
+- 0.3 (2026-12-10): **aprobada por David**, con sus decisiones (sección 7): D-AUD-9 (no guardar dispositivo ni lugar),
+  D-AUD-10 (huellas encadenadas en la ola 1b, antes de migrar a clientes reales) y las demás propuestas aceptadas.
+  Cambia el texto de AUD-041 y AUD-062, y el alcance de la sección 1 (la lectura del registro de la cuenta entra en
+  P9).
