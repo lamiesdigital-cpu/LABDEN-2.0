@@ -21,3 +21,28 @@
 - **Decisiones abiertas:** el OK de David para el push de P1 y la fusión del PR #15.
 - **Siguiente:** revisión de P1 (`/myreview`) y, con el OK, push, PR y CI.
 - **Relevo:** en curso por la sesión principal.
+
+### P1: ronda 1 de revisión corregida · 2026-12-10
+- **Rama y commit:** `agrega/esqueleto-repositorio`, sin push.
+- **Hecho:** correcciones de la ronda 1 de `revisor-spec` y `revisor-seguridad`:
+  - la guarda de permisos revisa todos los manejadores de la ruta y rechaza un manejador declarado dos veces;
+  - `LABDEN_ORIGEN` es un origen exacto;
+  - el registro borra correos con acentos, tokens largos y campos sensibles por su nombre, escapa los saltos de
+    línea y recorta los textos largos;
+  - la antifalsificación protege todo método salvo GET, HEAD y OPTIONS;
+  - el validador de secretos rechaza secuencias y filas del teclado, y las pruebas generan secretos al azar;
+  - el arnés borra el contenedor ante Ctrl+C o SIGTERM y fija la imagen por su digest;
+  - el CI muestra `npm audit` (informe, no bloquea);
+  - el ADR-0007 lleva una nota sobre la CSP de la API.
+- **Verificación:** `npm run verificar` en verde (56 pruebas sin base); `npm run pruebas:base` 1 aprobada y 0
+  omitidas; Ctrl+C a media corrida deja 0 contenedores (salida 130).
+- **Desviaciones anotadas para David (no bloquean P1):**
+  - D7 pedía que el correo falso guardara los mensajes en la base de pruebas; en P1 los guarda en memoria porque
+    aún no hay tablas. Se mueve a la base cuando exista (P2 o P5).
+  - `dist/` de `apps/api` y `apps/auth` todavía no corre fuera del monorepo (importa paquetes `.ts` del espacio de
+    trabajo); se resuelve en el plan de despliegue.
+  - Quedan para pasos posteriores: P5 debe atar el token antifalsificación a la sesión con vencimiento; tamaño
+    máximo del cuerpo, límites de frecuencia y `statement_timeout` van en sus pasos; las pruebas de RLS usarán un rol
+    sin BYPASSRLS.
+- **Siguiente:** ronda 2 de los revisores y, con el OK de David, push, PR y CI.
+- **Relevo:** en curso por la sesión principal.

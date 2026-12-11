@@ -28,10 +28,5 @@ export default tseslint.config(
       ],
     },
   },
-  {
-    // Los comparadores asimétricos de Vitest (expect.any) están tipados como any.
-    files: ['**/*.prueba.ts'],
-    rules: { '@typescript-eslint/no-unsafe-assignment': 'off' },
-  },
   { files: ['**/*.mjs', 'eslint.config.js'], ...tseslint.configs.disableTypeChecked },
 );

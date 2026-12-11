@@ -22,12 +22,12 @@ export interface OpcionesAplicacion {
 export function crearAplicacion(opciones: OpcionesAplicacion) {
   const registro = crearRegistro(opciones.modulo, opciones.salidaRegistro);
   const app = new Hono();
-  app.use(cabecerasDeSeguridad);
-  app.use(antifalsificacion(opciones.origenPermitido, opciones.secretoAntifalsificacion));
-  const { ruta, guardia } = crearRegistroDePermisos(app, opciones.verificarPermiso ?? verificadorQueNiega);
+  const { ruta, guardia, intermedio } = crearRegistroDePermisos(app, opciones.verificarPermiso ?? verificadorQueNiega);
+  app.use(intermedio(cabecerasDeSeguridad));
+  app.use(intermedio(antifalsificacion(opciones.origenPermitido, opciones.secretoAntifalsificacion)));
   app.use(guardia);
   app.onError(crearManejadorErrores(registro));
   app.notFound(manejarNoEncontrado);
   ruta.get('/salud', PUBLICA, (c) => c.json({ estado: 'ok' as const }));
-  return { app, ruta, registro };
+  return { app, ruta, intermedio, registro };
 }

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 // La aplicación arma el manejador central y la ruta de salud, y no arranca sin sus secretos (GEN-150).
 import { describe, expect, it } from 'vitest';
 import { ErrorDeConfiguracion } from '@labden/config';
@@ -5,7 +6,7 @@ import { cargarConfiguracionApi, crearAplicacionApi } from './aplicacion.ts';
 
 const ENTORNO = {
   LABDEN_ORIGEN: 'http://localhost:3000',
-  LABDEN_SECRETO_ANTIFALSIFICACION: 'secreto-de-prueba-con-mas-de-treinta-y-dos-caracteres',
+  LABDEN_SECRETO_ANTIFALSIFICACION: randomBytes(32).toString('base64url'),
   LABDEN_PUERTO: '4000',
 };
 

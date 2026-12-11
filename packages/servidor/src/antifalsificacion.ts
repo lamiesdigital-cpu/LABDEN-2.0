@@ -1,4 +1,5 @@
-// Protección antifalsificación (GEN-043; ADR-0007). Toda operación que cambia datos (POST, PUT, PATCH, DELETE):
+// Protección antifalsificación (GEN-043; ADR-0007). Toda operación salvo las lecturas seguras (GET, HEAD, OPTIONS),
+// incluidos los métodos no estándar:
 // 1. trae el encabezado Origin y es exactamente el origen de la aplicación (un solo origen, ADR-0007);
 // 2. trae el mismo token en la cookie y en una cabecera (doble envío), y el token lo firmó este servidor con su
 //    secreto (HMAC-SHA256), para que un subdominio o una cookie inyectada no basten («signed double-submit», OWASP).
@@ -14,7 +15,7 @@ export const NOMBRE_CABECERA_AF = 'x-labden-af';
 export const MENSAJE_ANTIFALSIFICACION =
   'La solicitud no viene de la aplicación. Recarga la página e intenta de nuevo.';
 
-const METODOS_QUE_CAMBIAN = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const METODOS_SEGUROS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function firmar(valor: string, secreto: string): string {
   return createHmac('sha256', secreto).update(valor).digest('base64url');
@@ -41,7 +42,7 @@ const rechazo = () => new ErrorNegocio('ANTIFALSIFICACION', MENSAJE_ANTIFALSIFIC
 
 export function antifalsificacion(origenPermitido: string, secreto: string): MiddlewareHandler {
   return async (c, siguiente) => {
-    if (METODOS_QUE_CAMBIAN.has(c.req.method)) {
+    if (!METODOS_SEGUROS.has(c.req.method.toUpperCase())) {
       const origen = c.req.header('origin');
       if (origen === undefined || !iguales(origen, origenPermitido)) throw rechazo();
       const enCookie = getCookie(c, NOMBRE_COOKIE_AF);

@@ -47,6 +47,11 @@ inyección de scripts. Guías consultadas el 2026-12-10:
 ## Decisión
 David (2026-12-10) acepta la **opción 1** con las cabeceras y la topología de un solo origen descritas arriba.
 
+**Nota de implementación (P1, 2026-12-10; no cambia la decisión):** las respuestas JSON de la API llevan una CSP
+más cerrada que la de las páginas, `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+porque no sirven HTML ni scripts que el navegador deba ejecutar. Las páginas de `apps/web` llevan la CSP con nonce
+de arriba. Las demás cabeceras (`no-store`, HSTS, `nosniff`, `no-referrer`) son iguales en las dos.
+
 ## Consecuencias
 - Prueba automática que revise las cabeceras en cada tipo de respuesta.
 - Agregar un servicio de terceros que cargue scripts (analítica, pagos, chat) obliga a revisar la política.

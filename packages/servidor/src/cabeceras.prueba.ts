@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 // Cabeceras de ADR-0007 en todo tipo de respuesta (GEN-133).
 import { describe, expect, it } from 'vitest';
 import { crearAplicacion } from './index.ts';
@@ -6,7 +7,7 @@ const nada = () => undefined;
 const { app, ruta } = crearAplicacion({
   modulo: 'PRUEBA',
   origenPermitido: 'http://localhost:3000',
-  secretoAntifalsificacion: 'secreto-de-prueba-con-mas-de-treinta-y-dos-caracteres',
+  secretoAntifalsificacion: randomBytes(32).toString('base64url'),
   salidaRegistro: { info: nada, warn: nada, error: nada },
 });
 ruta.get('/rompe', 'publica', () => {

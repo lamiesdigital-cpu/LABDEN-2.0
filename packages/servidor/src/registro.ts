@@ -1,5 +1,8 @@
 // Registro con etiqueta de módulo (`[API] …`) que borra datos personales antes de escribir (GEN-130; estilo regla 9).
-// Casos límite: un correo dentro de un texto, un token portador y números de teléfono con espacios o guiones.
+// Casos límite: un correo dentro de un texto (también con acentos), un token portador, tokens sueltos largos (JWT,
+// llaves), números de teléfono con espacios o guiones, campos sensibles por su nombre (cookie, contraseña, nombre…),
+// saltos de línea (no se puede falsificar una línea) y textos enormes (se recortan antes de buscar, para que una
+// entrada larga no vuelva lento el registro).
 
 export interface Registro {
   info(mensaje: string, datos?: unknown): void;
@@ -13,18 +16,34 @@ export interface SalidaRegistro {
   error(texto: string): unknown;
 }
 
-const CORREO = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const PORTADOR = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi;
-const NUMERO_LARGO = /\+?\d[\d\s().-]{6,}\d/g;
+const LARGO_MAXIMO = 2048;
+const CORREO = /[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}.-]{1,255}\.\p{L}{2,63}/gu;
+const PORTADOR = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{1,4096}/gi;
+const TOKEN_LARGO = /[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]{8,}){1,2}|[A-Za-z0-9+/_=-]{40,}/g;
+const NUMERO_LARGO = /\+?\d[\d\s().-]{6,40}\d/g;
+const CAMPO_SENSIBLE =
+  /^(cookie|set-cookie|authorization|token|secreto|contrase(n|ñ)a|password|correo|email|nombre|apellidos?|tel(e|é)fono)/i;
 
 export function borrarDatosPersonales(texto: string): string {
-  return texto.replace(CORREO, '[correo]').replace(PORTADOR, '$1 [token]').replace(NUMERO_LARGO, '[número]');
+  const recortado = texto.length > LARGO_MAXIMO ? `${texto.slice(0, LARGO_MAXIMO)}…[recortado]` : texto;
+  return recortado
+    .replace(CORREO, '[correo]')
+    .replace(PORTADOR, '$1 [token]')
+    .replace(TOKEN_LARGO, '[token]')
+    .replace(NUMERO_LARGO, '[número]')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
 }
 
 function serializar(datos: unknown): string {
   if (datos === undefined) return '';
   try {
-    return ' ' + JSON.stringify(datos);
+    return (
+      ' ' +
+      JSON.stringify(datos, (clave, valor: unknown) =>
+        clave !== '' && CAMPO_SENSIBLE.test(clave) ? '[borrado]' : valor,
+      )
+    );
   } catch {
     return ' [datos no serializables]';
   }

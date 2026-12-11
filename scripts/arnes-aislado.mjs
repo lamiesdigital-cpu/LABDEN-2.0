@@ -1,12 +1,13 @@
 // Arnés aislado (kit.config.json, «arnesAislado»): levanta un PostgreSQL 18 desechable en un contenedor local, corre
 // el comando que recibe después de `--` con la dirección de esa base en LABDEN_BD_PRUEBA_URL y borra el contenedor
 // al terminar, pase o falle. Nunca toca la base de trabajo ni la nube (AGENTS.md §6). La contraseña se genera al vuelo
-// y solo vive mientras vive el contenedor; el puerto se publica solo en 127.0.0.1.
+// y solo vive mientras vive el contenedor; el puerto se publica solo en 127.0.0.1. La imagen va fijada por su digest.
+// Ctrl+C, SIGTERM o SIGHUP no dejan el contenedor vivo: las señales se anotan y el bloque `finally` lo borra igual.
 // Uso: node scripts/arnes-aislado.mjs -- <comando> [argumentos…]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 
-const IMAGEN = 'postgres:18.6';
+const IMAGEN = 'postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42';
 const separador = process.argv.indexOf('--');
 const comando = separador === -1 ? [] : process.argv.slice(separador + 1);
 if (comando.length === 0) {
@@ -20,6 +21,9 @@ const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).t
 const quitar = () => spawnSync('docker', ['rm', '-f', nombre], { stdio: 'ignore' });
 
 let codigo = 1;
+// Con un manejador registrado la señal ya no mata al proceso al instante: el hijo la recibe, `spawnSync` regresa y
+// el `finally` borra el contenedor.
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => undefined);
 try {
   docker('run', '-d', '--name', nombre, '-e', `POSTGRES_PASSWORD=${clave}`, '-p', '127.0.0.1::5432', IMAGEN);
   let lista = false;
@@ -36,7 +40,8 @@ try {
     stdio: 'inherit',
     env: { ...process.env, LABDEN_BD_PRUEBA_URL: url },
   });
-  codigo = r.status ?? 1;
+  if (r.signal) console.error(`[ARNES] el comando terminó por ${r.signal}; se borra el contenedor`);
+  codigo = r.status ?? 130;
 } catch (e) {
   console.error(`[ARNES] ${e instanceof Error ? e.message : String(e)}`);
   codigo = 1;

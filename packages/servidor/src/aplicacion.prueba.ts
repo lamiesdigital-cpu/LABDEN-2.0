@@ -1,9 +1,13 @@
+import { randomBytes } from 'node:crypto';
 // Pruebas del armado común de las aplicaciones Hono (plan de los cimientos, P1; estilo reglas 10 a 13).
 import { describe, expect, it } from 'vitest';
 import { crearAplicacion, ErrorNegocio, type SalidaRegistro } from './index.ts';
 
+/** Comparador de Vitest tipado como unknown (expect.any devuelve any). */
+const cualquierTexto: unknown = expect.any(String);
+
 const ORIGEN = 'http://localhost:3000';
-const SECRETO = 'secreto-de-prueba-con-mas-de-treinta-y-dos-caracteres';
+const SECRETO = randomBytes(32).toString('base64url');
 
 function registroEnMemoria(): SalidaRegistro & { lineas: string[] } {
   const lineas: string[] = [];
@@ -39,7 +43,7 @@ describe('manejador central de errores', () => {
     expect(r.status).toBe(500);
     const cuerpo = await r.text();
     expect(cuerpo).not.toContain('detalle interno');
-    expect(JSON.parse(cuerpo)).toEqual({ error: { codigo: 'ERROR_INTERNO', mensaje: expect.any(String) } });
+    expect(JSON.parse(cuerpo)).toEqual({ error: { codigo: 'ERROR_INTERNO', mensaje: cualquierTexto } });
     expect(registro.lineas.join('\n')).toContain('[PRUEBA]');
   });
 
@@ -76,7 +80,7 @@ describe('manejador central de errores', () => {
     const { app } = armar();
     const r = await app.request('/no-existe');
     expect(r.status).toBe(404);
-    expect(await r.json()).toEqual({ error: { codigo: 'NO_ENCONTRADO', mensaje: expect.any(String) } });
+    expect(await r.json()).toEqual({ error: { codigo: 'NO_ENCONTRADO', mensaje: cualquierTexto } });
   });
 });
 
@@ -86,7 +90,7 @@ describe('registro de permisos por ruta (GEN-015)', () => {
     app.get('/sin-declarar', (c) => c.json({ secreto: true }));
     const r = await app.request('/sin-declarar');
     expect(r.status).toBe(403);
-    expect(await r.json()).toEqual({ error: { codigo: 'PROHIBIDO', mensaje: expect.any(String) } });
+    expect(await r.json()).toEqual({ error: { codigo: 'PROHIBIDO', mensaje: cualquierTexto } });
   });
 
   it('una ruta con permiso declarado se niega mientras no haya quien verifique el permiso', async () => {
@@ -106,5 +110,40 @@ describe('registro de permisos por ruta (GEN-015)', () => {
     });
     ruta.get('/privada', 'configurar_laboratorio', (c) => c.json({ ok: true }));
     expect((await app.request('/privada')).status).toBe(200);
+  });
+
+  it('con rutas solapadas exige el permiso de todas las que coinciden, no solo el de la última', async () => {
+    const { app, ruta } = armar();
+    ruta.get('/ordenes/:id', 'ver_ordenes', (c) => c.json({ orden: c.req.param('id') }));
+    ruta.get('/ordenes/exportar', 'publica', (c) => c.json({ exportado: true }));
+    expect((await app.request('/ordenes/exportar')).status).toBe(403);
+  });
+
+  it('con las rutas solapadas en el otro orden también exige los dos permisos', async () => {
+    const { app, ruta } = armar();
+    ruta.get('/ordenes/exportar', 'exportar_ordenes', (c) => c.json({ exportado: true }));
+    ruta.get('/ordenes/:id', 'publica', (c) => c.json({ orden: c.req.param('id') }));
+    expect((await app.request('/ordenes/exportar')).status).toBe(403);
+  });
+
+  it('no deja declarar el mismo manejador dos veces con permisos distintos', () => {
+    const { ruta } = armar();
+    const manejador = () => new Response('x');
+    ruta.get('/b', 'administrar', manejador);
+    expect(() => {
+      ruta.get('/a', 'publica', manejador);
+    }).toThrow(/ya está declarado/);
+  });
+
+  it('un manejador registrado con app.all sin declarar su permiso responde «prohibido»', async () => {
+    const { app } = armar();
+    app.all('/todo', (c) => c.json({ secreto: true }));
+    expect((await app.request('/todo')).status).toBe(403);
+  });
+
+  it('un intermedio registrado con app.use que responde sin declarar permiso responde «prohibido»', async () => {
+    const { app } = armar();
+    app.use('/atajo', (c) => Promise.resolve(c.json({ secreto: true })));
+    expect((await app.request('/atajo')).status).toBe(403);
   });
 });
