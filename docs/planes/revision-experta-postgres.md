@@ -96,7 +96,8 @@ Sirve para contrastar el código con lo que se decidió. Si algo de esto es mala
 
 ## 4. Qué revisaron ya los agentes (y qué no)
 
-La fuente de las rondas y las cifras es la descripción del PR #23 (las rondas 1 y 2 también están en el plan de P3, §20).
+Las rondas y las cifras de esta sección se copiaron de la descripción del PR #23, para que se lean sin acceso al
+repositorio. Las rondas 1 y 2 también están en el plan de P3, §20.
 
 | Revisor | Sobre qué | Rondas | Resultado |
 |---|---|---|---|
@@ -161,7 +162,8 @@ pruebas/poc/adr-0002/correr.sh         # la prueba de concepto original (psql de
 
 **Precaución:** estos comandos ejecutan código del repositorio con las variables de entorno de quien los corre, y usan
 Docker. Conviene correrlos en una máquina virtual o con un entorno limpio (por ejemplo,
-`env -i PATH="$PATH" HOME="$HOME" npm run pruebas:base`). No apuntes `db/instalar.ts` a ninguna otra base: cambia las
+`env -i PATH="$PATH" HOME="$HOME" npm run pruebas:base`; si Docker usa un contexto propio, agregar también
+`DOCKER_HOST="$DOCKER_HOST"`). No apuntes `db/instalar.ts` a ninguna otra base: cambia las
 contraseñas de las cuentas (`ALTER ROLE … PASSWORD`).
 
 Para explorar a mano, este comando abre una terminal con una base desechable ya migrada (el contenedor se borra al salir):
@@ -326,5 +328,7 @@ Ningún dato real, ninguna credencial y ninguna conexión a la nube. Si algo de 
 - **Confidencialidad firmada**, con el compromiso de no subir el código a herramientas de terceros, incluidos
   asistentes de IA.
 - **Un canal privado para el informe**, porque describirá fallas que se pueden explotar.
+- **Enlaces rotos en el export:** los ADR y los planes citan archivos de `docs/specs/minado/` y `.claude/`. Si se
+  excluyen, esos enlaces no abren. No es una fuga, pero conviene avisarle a la persona experta.
 - **Una versión limpia del paquete:** las secciones 0 y 4 nombran a David, a los agentes y al modelo. Es inofensivo,
   pero conviene decidirlo a propósito.
