@@ -71,11 +71,11 @@ un subagente nuevo: nadie revisa su propio trabajo en el mismo contexto.
 - Nada sobre código que el cambio no tocó, salvo seguridad grave (va aparte como ⚪).
 
 ## 5. Informe final (uno solo para David)
-- Hallazgos por severidad (🔴 bloquea · 🟡 importante a mirar · ⚪ ya estaba), con `ruta:línea` y el caso concreto.
+- Hallazgos por severidad (🔴 bloquea · 🟡 detalle menor · ⚪ ya estaba), con `ruta:línea` y el caso concreto.
 - La tabla de discrepancias SPEC–código de `revisor-spec` (o «ninguna»).
 - La tabla de pruebas del `verificador` (aprobadas, fallidas, omitidas, no ejecutadas).
 - El resultado de `revisor-seguridad` (o «no aplica: riesgo bajo o medio»).
-- Número de ronda de cada revisor. Tope de 3 rondas (REVIEW.md). Las correcciones menores hechas después de la última
-  ronda se listan con su hallazgo y su commit; si alguna va más allá de lo señalado o sube el nivel, hay otra ronda
-  (`AGENTS.md` §1).
+- Número de ronda de cada revisor. Tope de 3 rondas (REVIEW.md). Correcciones menores después de la última ronda:
+  las condiciones y exclusiones completas están en `AGENTS.md` §1 (manda ese texto); se listan con su hallazgo, el
+  commit revisado y `git diff --stat <commit revisado>..<commit final>`.
 - Lo que no se pudo verificar. No se declara verde lo que no se comprobó.

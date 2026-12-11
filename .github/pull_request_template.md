@@ -14,7 +14,8 @@
 - **verificador:** suites corridas y resultado (o «no aplica: no toca pantallas ni la API de un módulo»).
 - **revisor-spec:** número de rondas y hallazgos con su estado final.
 - **revisor-seguridad:** número de rondas y hallazgos (o «no aplica: riesgo bajo o medio»).
-- **Correcciones menores tras la última ronda:** cada una con su hallazgo y su commit, o «ninguna» (`AGENTS.md` §1).
+- **Correcciones menores tras la última ronda:** cada una con su hallazgo y su commit, el commit revisado y
+  `git diff --stat <commit revisado>..<commit final>`, o «ninguna» (`AGENTS.md` §1).
 - **Cambio grande de BD:** evidencia de `docs/plantillas/EVIDENCIA-BD.sql` (o «no aplica»).
 - **PR de `dev` a `main`:** enlace a la corrida del CI completo sobre `dev`. Si se usa una corrida anterior o
   evidencia combinada (AGENTS.md §7): los dos árboles o la lista de archivos `.md` que cambiaron, las corridas

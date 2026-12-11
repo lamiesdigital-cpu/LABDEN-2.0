@@ -66,7 +66,8 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
     decir «verde». Los hallazgos menores de los revisores se corrigen en el mismo PR.
   - **Correcciones menores tras la última ronda** (David, 2026-12-10): no exigen otra ronda si **solo tocan lo que el
     revisor señaló como menor** y **no cambian el nivel del PR** (recalculado con la lista de archivos). El PR las
-    lista, cada una con el hallazgo que corrige y su commit. Si van más allá (otro archivo u otra parte del mismo, otra
+    lista, cada una con el hallazgo que corrige y su commit, más el commit que vio la última ronda y la salida de
+    `git diff --stat <commit revisado>..<commit final>`, para que se compruebe y no solo se declare. Si van más allá (otro archivo u otra parte del mismo, otra
     lógica, la corrección de un importante, o sube el nivel), se repite la revisión y cuenta como ronda; después de la
     ronda 3, eso necesita el OK de David (§5).
 - **A `main`:** solo por PR de `dev` a `main`, con el OK explícito de David para ese pase, fusionado con **merge commit**
