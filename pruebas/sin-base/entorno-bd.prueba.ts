@@ -1,0 +1,66 @@
+// Variables de la instalación (GEN-150): sin valor, débil o repetida, la corrida no arranca y nunca muestra el valor.
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { ErrorDeConfiguracion } from '@labden/config';
+import { cargarEntornoInstalacion, urlComo } from '../../db/entorno.ts';
+
+const fuerte = () => randomBytes(32).toString('base64url');
+const bueno = () => ({
+  LABDEN_BD_ADMIN_URL: 'postgres://postgres:x@127.0.0.1:5432/postgres',
+  LABDEN_CLAVE_DUENO: fuerte(),
+  LABDEN_CLAVE_APP: fuerte(),
+  LABDEN_CLAVE_AUTH: fuerte(),
+  LABDEN_CLAVE_RESPALDO: fuerte(),
+});
+
+describe('cargarEntornoInstalacion', () => {
+  it('GEN-150 devuelve las cuentas con su clave cuando todo está bien', () => {
+    const e = bueno();
+    const r = cargarEntornoInstalacion(e);
+    expect(r.claves.labden_app).toBe(e.LABDEN_CLAVE_APP);
+    expect(r.adminUrl).toBe(e.LABDEN_BD_ADMIN_URL);
+  });
+
+  it('GEN-150 falla si falta una clave', () => {
+    const { LABDEN_CLAVE_AUTH: _omitida, ...resto } = bueno();
+    expect(() => cargarEntornoInstalacion(resto)).toThrow(/LABDEN_CLAVE_AUTH: falta/);
+  });
+
+  it('GEN-150 falla si una clave es débil, sin mostrar su valor', () => {
+    const debil = 'contrasena-corta';
+    let mensaje = '';
+    try {
+      cargarEntornoInstalacion({ ...bueno(), LABDEN_CLAVE_APP: debil });
+    } catch (e) {
+      expect(e).toBeInstanceOf(ErrorDeConfiguracion);
+      mensaje = (e as Error).message;
+    }
+    expect(mensaje).toContain('LABDEN_CLAVE_APP');
+    expect(mensaje).not.toContain(debil);
+  });
+
+  it('GEN-150 rechaza dos cuentas con la misma clave, sin mostrarla', () => {
+    const repetida = fuerte();
+    let mensaje = '';
+    try {
+      cargarEntornoInstalacion({ ...bueno(), LABDEN_CLAVE_APP: repetida, LABDEN_CLAVE_AUTH: repetida });
+    } catch (e) {
+      mensaje = (e as Error).message;
+    }
+    expect(mensaje).toContain('LABDEN_CLAVE_AUTH: repite la clave');
+    expect(mensaje).not.toContain(repetida);
+  });
+});
+
+describe('urlComo', () => {
+  it('cambia la cuenta y la base sin tocar el servidor', () => {
+    const u = new URL(urlComo('postgres://postgres:x@127.0.0.1:5433/postgres', 'labden_app', 'clave', 'otra'));
+    expect([u.username, u.password, u.hostname, u.port, u.pathname]).toEqual([
+      'labden_app',
+      'clave',
+      '127.0.0.1',
+      '5433',
+      '/otra',
+    ]);
+  });
+});
