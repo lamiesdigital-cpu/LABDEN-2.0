@@ -122,7 +122,7 @@ se anotan aquí en el PR de P9.
 | Sin «consultar la bitácora» | 403 (GEN-016) |
 | Entrada de otro laboratorio o inexistente | 404 |
 | Filtro por una persona ajena o inexistente | Lista vacía |
-| Filtros inválidos (fechas al revés, tipo desconocido, página fuera de rango) | 422 con el campo |
+| Filtros inválidos (fechas al revés, tipo desconocido, cursor inválido) | 422 con el campo |
 | Intento de cambiar o borrar una entrada | No existe la operación; en la base, error de permiso |
 | La bitácora no se puede escribir | 500 sin detalles; la acción no ocurre (AUD-010, AUD-011) |
 
@@ -157,6 +157,19 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC genera
 2. La marca de «operador» de AUD-033 sale de un dato que escribe la base, con prueba (P3 y P9).
 3. P5: anotar un intento fallido solo cuando la cuenta existe no debe notarse en el tiempo de respuesta (GEN-033 c).
 
+## 7c. Condiciones de `revisor-seguridad` (ronda 1, se cumplen al implementar)
+1. **Registro de la cuenta en la base:** nace con `ENABLE` y `FORCE ROW LEVEL SECURITY`, sin ningún permiso para la
+   cuenta de la aplicación, con lectura solo por una función que toma a la persona de la sesión y con su política de
+   lectura para `labden_respaldo`; prueba de que la cuenta de la aplicación no puede leerlo directo.
+2. **Identificador de la persona en la API (GEN-006):** la consulta nunca devuelve ni acepta como filtro el
+   identificador global de la cuenta, sino el de la relación persona–laboratorio (SPEC de ACC) u otro opaco por
+   laboratorio; prueba: la misma persona sale con identificadores distintos en dos laboratorios.
+3. **Crecimiento del registro de la cuenta:** la tasa de escritura queda acotada por el freno de GEN-033 y los límites
+   de recuperación; AUD-060 incluye su política de conservación cuando se decida.
+4. **Rendimiento:** paginación por cursor (hora e identificador), no por desplazamiento; la bitácora tiene llave
+   primaria e índices por laboratorio y hora, por laboratorio y persona, por persona afectada y por tipo; `EXPLAIN
+   ANALYZE` con datos de volumen cuando exista la consulta.
+
 ## 8. Registro de cambios
 - 0.1 (2026-12-10): versión inicial.
 - 0.2 (2026-12-10): corregida tras la ronda 1 de `revisor-spec` (sin importantes) y de `auditor-fable` (RECHAZADO):
@@ -173,3 +186,5 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David (SPEC genera
   Detalles menores corregidos sin otra ronda: los endurecimientos sin decisión quedan como propuesta D-AUD-12; fila de
   AUD-021 arreglada (celda de más); AUD-012 ya no atribuye el vencimiento a la prueba de concepto; AUD-033 dice de dónde
   sale la marca de operador; D-AUD-1 avisa de GEN-018.
+- 0.2, seguridad (2026-12-10): `revisor-seguridad` ronda 1 sin importantes; sus detalles menores y la nota de
+  rendimiento van como condiciones en la sección 7c.
