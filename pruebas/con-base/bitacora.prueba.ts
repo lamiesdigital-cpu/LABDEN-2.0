@@ -341,4 +341,25 @@ describe('renovar el acompañamiento con una fila nueva también deja rastro (GE
     expect(await deOscar('acompanamiento_inicio')).toBe(inicios + 1);
     expect(await deOscar('acompanamiento_renovacion')).toBe(renovaciones);
   });
+
+  it('reanimar con UPDATE un acompañamiento ya vencido es un inicio, no una renovación (revisor-seguridad, ronda 2, menor 4)', async () => {
+    await abrirSesion(base, 'acr-5', {
+      persona: ID.oscar,
+      laboratorio: ID.labA,
+      estado: 'pasado',
+      modo: 'acompanamiento',
+    });
+    await base.admin.query(
+      "UPDATE labden.sesiones SET modo_vence = clock_timestamp() - interval '1 minute' WHERE token_hash = sha256(convert_to('acr-5', 'UTF8'))",
+    );
+    const inicios = await deOscar('acompanamiento_inicio');
+    const renovaciones = await deOscar('acompanamiento_renovacion');
+    await base.transaccion('labden_auth', (c) =>
+      c.query(
+        "UPDATE labden.sesiones SET modo_vence = clock_timestamp() + interval '10 minutes' WHERE token_hash = sha256(convert_to('acr-5', 'UTF8'))",
+      ),
+    );
+    expect(await deOscar('acompanamiento_inicio')).toBe(inicios + 1);
+    expect(await deOscar('acompanamiento_renovacion')).toBe(renovaciones);
+  });
 });

@@ -69,6 +69,8 @@ describe('cuentas: el correo es el identificador normalizado', () => {
       'İstanbul@corpus.test',
       'STRASSE@ß.test',
       'ñandú@corpus.test',
+      // Sigma final: JavaScript y pg_unicode_fast la bajan igual (ς al final de palabra).
+      'ΟΔΟΣ@corpus.test',
       'ÑANDÚ@CORPUS.TEST',
       'ǅ@corpus.test',
       'K@corpus.test',

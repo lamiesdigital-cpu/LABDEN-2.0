@@ -64,7 +64,10 @@
       "pruebas/con-base/estado-del-factor.prueba.ts",
       "pruebas/con-base/control-ingenuo.prueba.ts",
       "pruebas/con-base/separacion-basica.prueba.ts",
-      "pruebas/con-base/bitacora.prueba.ts"
+      "pruebas/con-base/bitacora.prueba.ts",
+      "pruebas/con-base/cuentas.prueba.ts",
+      "pruebas/con-base/ejecutor.prueba.ts",
+      "pruebas/con-base/limites-de-sesion.prueba.ts"
     ]
   },
   "limitesVerificador": {

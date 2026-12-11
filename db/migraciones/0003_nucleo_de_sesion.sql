@@ -561,8 +561,11 @@ BEGIN
       VALUES (NEW.persona_id, NEW.laboratorio_id, NEW.modo, NEW.estado_factor, 'cambio');
     END IF;
     IF NEW.modo = 'acompanamiento' AND NEW.modo_vence IS DISTINCT FROM OLD.modo_vence THEN
-      PERFORM labden.escribir_bitacora(NEW.laboratorio_id, NEW.persona_id, NEW.modo, 'acompanamiento_renovacion', NULL, NULL,
-                                       jsonb_build_object('vence', NEW.modo_vence));
+      -- Reanimar uno ya vencido es un inicio, igual que con una fila nueva (revisor-seguridad, ronda 2, menor 4).
+      PERFORM labden.escribir_bitacora(NEW.laboratorio_id, NEW.persona_id, NEW.modo,
+                                       CASE WHEN OLD.modo_vence > clock_timestamp() THEN 'acompanamiento_renovacion'
+                                            ELSE 'acompanamiento_inicio' END,
+                                       NULL, NULL, jsonb_build_object('vence', NEW.modo_vence));
     END IF;
     RETURN NEW;
   ELSE

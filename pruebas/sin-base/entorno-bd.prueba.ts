@@ -67,6 +67,32 @@ describe('TLS verificado fuera de esta máquina (AGENTS.md §4)', () => {
     expect(() => cargarEntornoMigrar({ LABDEN_BD_DUENO_URL: `${url}?sslmode=require` })).toThrow(/verify-full/);
   });
 
+  it('una URL malformada da un error de configuración que nunca muestra la clave (revisor-seguridad, ronda 2, A)', () => {
+    let error: unknown;
+    try {
+      cargarEntornoInstalacion({ ...bueno(), LABDEN_BD_ADMIN_URL: 'postgres://postgres:cla/ve-xyz@host:abc/postgres' });
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ErrorDeConfiguracion);
+    expect((error as Error).message).not.toContain('cla/ve-xyz');
+    expect(JSON.stringify(error)).not.toContain('cla/ve-xyz');
+  });
+
+  it('no se deja engañar por host= en la consulta ni por un sslmode repetido (revisor-seguridad, ronda 2, menor 1)', () => {
+    expect(() =>
+      cargarEntornoMigrar({ LABDEN_BD_DUENO_URL: 'postgres://x:y@localhost/labden?host=remoto.ejemplo.test' }),
+    ).toThrow(ErrorDeConfiguracion);
+    expect(() =>
+      cargarEntornoMigrar({ LABDEN_BD_DUENO_URL: 'postgres://x:y@localhost/labden?hostaddr=10.0.0.1' }),
+    ).toThrow(ErrorDeConfiguracion);
+    expect(() =>
+      cargarEntornoMigrar({
+        LABDEN_BD_DUENO_URL: 'postgres://x:y@remoto.ejemplo.test/labden?sslmode=verify-full&sslmode=disable',
+      }),
+    ).toThrow(ErrorDeConfiguracion);
+  });
+
   it('acepta un servidor remoto con sslmode=verify-full y uno local sin él', () => {
     const remota = 'postgres://postgres:x@base.ejemplo.test:5432/postgres?sslmode=verify-full';
     expect(cargarEntornoInstalacion({ ...bueno(), LABDEN_BD_ADMIN_URL: remota }).adminUrl).toBe(remota);

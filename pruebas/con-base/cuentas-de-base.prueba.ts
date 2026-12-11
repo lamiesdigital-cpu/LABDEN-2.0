@@ -155,7 +155,11 @@ describe('cuentas de base', () => {
       base.admin,
       "SELECT setconfig FROM pg_db_role_setting WHERE setrole = 'labden_auth'::regrole AND setdatabase = 0",
     );
-    expect([...r].sort()).toEqual(['idle_in_transaction_session_timeout=10s', 'lock_timeout=5s']);
+    expect([...r].sort()).toEqual([
+      'idle_in_transaction_session_timeout=10s',
+      'lock_timeout=5s',
+      'transaction_timeout=30s',
+    ]);
   });
 
   it('ADR-0002 instalar se detiene si una cuenta tiene una pertenencia que no es la de T3', async () => {
@@ -168,6 +172,27 @@ describe('cuentas de base', () => {
     }
     // Quitada la pertenencia, la instalación sigue.
     await expect(instalar(entorno, CARPETA_MIGRACIONES)).resolves.toBeInstanceOf(Array);
+  });
+
+  it('ADR-0002 la pertenencia de T3 queda con sus opciones exactas; la de solo administrar del instalador no detiene', async () => {
+    const entorno = { adminUrl: urlDeAdmin(base.entorno, base.nombre), claves: base.entorno.claves };
+    // T3 con INHERIT: el dueño heredaría los privilegios de las funciones. instalar la deja otra vez exacta (la misma
+    // concesión se reescribe) y la comprobación, que exige las opciones exactas, ya no la ve.
+    await base.admin.query('GRANT labden_funciones TO labden_dueno WITH INHERIT TRUE');
+    await instalar(entorno, CARPETA_MIGRACIONES);
+    const t3 = await filas<{ inherit_option: boolean; set_option: boolean; admin_option: boolean }>(
+      base.admin,
+      `SELECT a.inherit_option, a.set_option, a.admin_option FROM pg_auth_members a
+        WHERE a.roleid = 'labden_funciones'::regrole AND a.member = 'labden_dueno'::regrole`,
+    );
+    expect(t3).toEqual([{ inherit_option: false, set_option: true, admin_option: false }]);
+    // En un servidor administrado (Cloud SQL), quien crea un rol queda con ADMIN sin INHERIT ni SET: no da acceso.
+    await base.admin.query('GRANT labden_app TO CURRENT_USER WITH ADMIN TRUE, INHERIT FALSE, SET FALSE');
+    try {
+      await expect(instalar(entorno, CARPETA_MIGRACIONES)).resolves.toBeInstanceOf(Array);
+    } finally {
+      await base.admin.query('REVOKE labden_app FROM CURRENT_USER');
+    }
   });
 
   it('instalar dos veces no falla y deja lo mismo', async () => {

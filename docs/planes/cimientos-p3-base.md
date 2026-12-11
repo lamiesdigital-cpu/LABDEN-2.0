@@ -366,14 +366,16 @@ DEFAULT 0`, `agente_usuario text` (resumido, sin IP; para la lista de sesiones, 
   insertar y, para el acompañamiento, inicio, renovación (`modo_vence` cambia) y fin en la bitácora **con el vencimiento
   en el detalle** (D-AUD-11); si no se puede escribir, la sesión no se crea ni se renueva (GEN-110). Una fila normal
   nueva con laboratorio y sin `renovada_de`, o con laboratorio distinto del de la anterior, escribe
-  `sesion_laboratorio_elegida` (AUD-021: renovar el identificador no es elegir laboratorio);
+  `sesion_laboratorio_elegida` (AUD-021: renovar el identificador no es elegir laboratorio). (Al implementar, el rastro
+  también se escribe al cambiar y al borrar, y la renovación de un acompañamiento vencido es inicio: ver §20.);
 - permisos: `labden_auth` `SELECT`, `INSERT` (sin `ultimo_uso` ni `creada_en`), `UPDATE (vence, modo_vence, retirada_en,
 intentos_factor)`, `DELETE`. `labden_funciones` `SELECT`, `UPDATE (ultimo_uso)`. Cerrar sesión **borra la fila**
   (ADR-0005); `retirada_en` es solo de la renovación (A1).
 
 **`registro_sesiones`** (global, sin RLS, cerrada): `id`, `persona_id`, `laboratorio_id`, `modo`, `estado_factor`,
 `creada_en`. Solo de agregar: disparadores contra `UPDATE`, `DELETE` y `TRUNCATE`. `labden_auth` **no** lo lee ni lo
-borra (ADR-0002, ronda 3). `labden_funciones` `INSERT`.
+borra (ADR-0002, ronda 3). `labden_funciones` `INSERT`. (Al implementar suma `operacion`: `alta`, `cambio`, `baja`; ver
+§20.)
 
 ### 6.4 Migraciones 0004 a 0008 (P3b)
 
@@ -950,7 +952,21 @@ principal; Q16 a Q25, recomendaciones adoptadas.
     pertenencia distinta de la de T3; regenerar la matriz siempre falla la corrida (`revisor-seguridad`, menores 1, 3,
     4 y 5).
   - `sesiones` con `fillfactor = 80` y con índice por `laboratorio_id` (`revisor-seguridad`, rendimiento 1 y 3).
-  - `suitesDelNucleo` suma `separacion-basica` y `bitacora` (9 de 12; `revisor-spec`, hallazgo 4).
+  - `suitesDelNucleo` suma `separacion-basica`, `bitacora`, `cuentas`, `ejecutor` y `limites-de-sesion`: 12 de las 15
+    suites con base, el tope del `verificador` (`revisor-spec`, hallazgo 4 de la ronda 1 y 2 de la ronda 2).
+- 2026-12-11 (revisión de P3a, ronda 2). `auditor-fable` dio APROBADO sobre 0003. Correcciones, cada una con su prueba
+  vista fallar antes:
+  - La guarda de TLS ya no lanza con una URL malformada (el error de `new URL` llevaba la clave; `revisor-seguridad`,
+    importante A) y rechaza `host`/`hostaddr` en la consulta y `sslmode` repetido (menor 1).
+  - `labden_auth` suma `transaction_timeout = 30s` (menor 2).
+  - `comprobarPertenencias` exige las opciones exactas de T3 y exime solo el ADMIN sin INHERIT ni SET del propio
+    instalador, que PostgreSQL 16+ da a quien crea un rol sin ser superusuario, como en Cloud SQL (`revisor-seguridad`,
+    menor 3; `revisor-spec`, menor 1).
+  - Reanimar con `UPDATE` un acompañamiento vencido escribe `acompanamiento_inicio` (`revisor-seguridad`, menor 4).
+  - Pruebas de reloj con más margen (3 s y 4 s) y sigma final en el corpus de Q19 (`auditor-fable`, recomendación 4).
+  - Para P3b: la unicidad de los módulos se garantiza con restricciones, no con `NOT EXISTS` sobre tablas con política
+    (`auditor-fable`, recomendación 2). Para P3c: comprobar que la base es UTF8 antes de migrar (`pg_unicode_fast` lo
+    exige; recomendación 5).
   - Quedan para David o para otro paso: que la clave de `labden_dueno` pueda saltarse «solo de agregar» con
     `SET ROLE labden_funciones` (`revisor-seguridad`, menor 2: anotarlo en `docs/AMENAZAS.md` es decisión suya); el fin
     del acompañamiento al retirar el identificador (va con el cierre de sesión de P5); retención de `bitacora` y

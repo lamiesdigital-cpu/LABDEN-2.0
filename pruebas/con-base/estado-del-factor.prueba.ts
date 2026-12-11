@@ -529,11 +529,11 @@ describe('los vencimientos se miden con la hora real, también dentro de una sen
   it('GEN-037 una sesión que vence a mitad de un bloque deja de valer dentro del mismo bloque', async () => {
     const ana = await persona('Reloj', false);
     const t = token('reloj');
-    await abrirSesion(base, t, { persona: ana, laboratorio: ID.labA, vence: '2 seconds' });
+    await abrirSesion(base, t, { persona: ana, laboratorio: ID.labA, vence: '3 seconds' });
     const fila = await base.conSesion(t, 'labden_app', async (c) => {
       await c.query(`DO $$ BEGIN
            PERFORM set_config('prueba.antes', ((SELECT labden.laboratorio_actual()) IS NOT NULL)::text, true);
-           PERFORM pg_sleep(3);
+           PERFORM pg_sleep(4);
            PERFORM set_config('prueba.despues', ((SELECT labden.laboratorio_actual()) IS NOT NULL)::text, true);
          END $$;`);
       const r = await c.query<{ antes: boolean; despues: boolean }>(
@@ -547,11 +547,11 @@ describe('los vencimientos se miden con la hora real, también dentro de una sen
   it('ADR-0008 2.2 una pendiente que vence a mitad de un bloque deja de valer dentro del mismo bloque', async () => {
     const ana = await persona('RelojP', true);
     const t = token('relojp');
-    await abrirSesion(base, t, { persona: ana, estado: 'pendiente', vence: '2 seconds' });
+    await abrirSesion(base, t, { persona: ana, estado: 'pendiente', vence: '3 seconds' });
     const fila = await base.conSesion(t, 'labden_auth', async (c) => {
       await c.query(`DO $$ BEGIN
            PERFORM set_config('prueba.antes', (EXISTS (SELECT 1 FROM labden.sesion_pendiente()))::text, true);
-           PERFORM pg_sleep(3);
+           PERFORM pg_sleep(4);
            PERFORM set_config('prueba.despues', (EXISTS (SELECT 1 FROM labden.sesion_pendiente()))::text, true);
          END $$;`);
       const r = await c.query<{ antes: boolean; despues: boolean }>(

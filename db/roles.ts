@@ -56,11 +56,12 @@ export async function crearRoles(admin: Client, claves: ClavesDeCuentas): Promis
   // de sesión de esa persona (revisor-seguridad, menor 4).
   await admin.query("ALTER ROLE labden_auth SET idle_in_transaction_session_timeout = '10s'");
   await admin.query("ALTER ROLE labden_auth SET lock_timeout = '5s'");
+  await admin.query("ALTER ROLE labden_auth SET transaction_timeout = '30s'");
   await comprobarPertenencias(admin);
 }
 
 /**
- * La única pertenencia permitida entre las cuentas es `labden_funciones` → `labden_dueno` (T3). Cualquier otra, puesta a
+ * La única pertenencia permitida entre las cuentas es `labden_funciones` → `labden_dueno` (T3), con sus opciones exactas. Cualquier otra, puesta a
  * mano o por una instalación vieja (por ejemplo `pg_read_all_data` a `labden_app`), detiene la instalación: no se
  * quita sola, porque alguien la puso y debe revisarla una persona (revisor-seguridad, menor 3).
  */
@@ -69,7 +70,12 @@ export async function comprobarPertenencias(admin: Client): Promise<void> {
     `SELECT r.rolname AS rol, m.rolname AS miembro
        FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
       WHERE (r.rolname = ANY($1) OR m.rolname = ANY($1))
-        AND NOT (r.rolname = 'labden_funciones' AND m.rolname = 'labden_dueno')
+        -- T3 exacta: SET sí, INHERIT no, ADMIN no.
+        AND NOT (r.rolname = 'labden_funciones' AND m.rolname = 'labden_dueno'
+                 AND a.set_option AND NOT a.inherit_option AND NOT a.admin_option)
+        -- En un servidor administrado (Cloud SQL), quien crea un rol sin ser superusuario queda con ADMIN sobre él, sin
+        -- INHERIT ni SET (PostgreSQL 16+): no le da acceso a lo del rol. Solo se exime al propio instalador.
+        AND NOT (m.rolname = current_user AND a.admin_option AND NOT a.inherit_option AND NOT a.set_option)
       ORDER BY 1, 2`,
     [[...CUENTAS_DE_SERVICIO]],
   );

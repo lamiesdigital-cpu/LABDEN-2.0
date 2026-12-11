@@ -21,16 +21,27 @@ const SERVIDORES_LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /**
  * URL de la base: fuera de la propia máquina exige `sslmode=verify-full`, porque por ella viajan las claves de las
- * cuentas (AGENTS.md §4, TLS verificado; revisor-seguridad, menor 1). El mensaje nunca repite la URL.
+ * cuentas (AGENTS.md §4, TLS verificado; revisor-seguridad, menor 1). Rechaza `host` y `hostaddr` en la consulta y un
+ * `sslmode` repetido: `pg` los lee distinto que esta guarda. Una URL malformada se rechaza sin lanzar: el error de
+ * `new URL` lleva la URL completa, con la clave (revisor-seguridad, ronda 2). El mensaje nunca repite la URL.
  */
+export function urlSegura(texto: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(texto);
+  } catch {
+    return false;
+  }
+  const p = u.searchParams;
+  if (p.has('host') || p.has('hostaddr') || p.getAll('sslmode').length > 1) return false;
+  return SERVIDORES_LOCALES.has(u.hostname) || p.get('sslmode') === 'verify-full';
+}
+
 export const urlDeBase = () =>
-  z.url().refine(
-    (texto) => {
-      const u = new URL(texto);
-      return SERVIDORES_LOCALES.has(u.hostname) || u.searchParams.get('sslmode') === 'verify-full';
-    },
-    { error: 'fuera de esta máquina la conexión debe llevar sslmode=verify-full' },
-  );
+  z.url().refine(urlSegura, {
+    error:
+      'fuera de esta máquina debe llevar sslmode=verify-full, sin host ni hostaddr en la consulta ni sslmode repetido',
+  });
 
 const esquemaInstalacion = z
   .object({
