@@ -15,7 +15,9 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
   (ADR-0002, aceptado por David el 2026-12-10).
   En este archivo, «cliente» a secas es el laboratorio (el cliente de LABDEN 2.0, tenant); los dentistas y las
   clínicas son «clientes del laboratorio», como en el glosario de la SPEC.
-- **Stack:** TypeScript estricto; paquetes con npm; pruebas con Vitest. Framework, base de datos y proveedor: pendiente: decide David.
+- **Stack** (ADR-0001, David 2026-12-10): Node 24, TypeScript estricto (6.0.3 mientras typescript-eslint no soporte la 7),
+  monorepo npm (`apps/api` y `apps/auth` con Hono, `apps/web` con Next.js, `packages/*`), PostgreSQL 18 y Google Cloud
+  región México (Cloud SQL Enterprise). Pruebas con Vitest.
 - **Ambiente de prueba antes de producción:** staging (obligatorio).
 - **Dónde se despliega:** pendiente: decide David (el detalle vivirá en la skill my-deploy).
 - **SPEC:** `docs/specs/` (empieza por `SPEC-GENERAL.md`).

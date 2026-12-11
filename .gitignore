@@ -1,5 +1,7 @@
 node_modules/
 dist/
+.next/
+*.tsbuildinfo
 build/
 coverage/
 test-results/
@@ -12,3 +14,4 @@ playwright-report/
 .agents/skills/
 # Cortes de sesión locales (skill guardar-sesion)
 .sesiones/
+apps/web/next-env.d.ts

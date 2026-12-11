@@ -78,6 +78,12 @@ jobs:
             echo "::endgroup::"
           done
           exit $fallo
+      - name: Vulnerabilidades altas en dependencias de producción (informe; no bloquea)
+        working-directory: ${{ steps.config.outputs.directorio }}
+        run: |
+          if [ -f package-lock.json ]; then
+            { echo "### npm audit (producción, alta o más)"; echo '```'; npm audit --omit=dev --audit-level=high 2>&1 | tail -n 40 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Secretos en todo el historial (gitleaks)
         # Imagen fijada por su huella (sha256), no solo por la etiqueta: es la misma línea que corre el CI de LID.
         run: >-
@@ -106,6 +112,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ steps.config.outputs.node }}
+      - name: Instalar dependencias
+        working-directory: ${{ steps.config.outputs.directorio }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: CI completo del proyecto
         working-directory: ${{ steps.config.outputs.directorio }}
         env:
