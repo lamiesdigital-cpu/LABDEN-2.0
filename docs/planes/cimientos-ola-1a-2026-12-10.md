@@ -1,6 +1,6 @@
 # Plan: cimientos de la ola 1a
 
-- **Estado:** propuesto. **Espera la aprobación de David** antes de construir (`AGENTS.md` §2.1; puerta 1 de la skill
+- **Estado:** aprobado por David el 2026-12-10, con las precisiones de la sección 3a (puerta 1 de la skill
   `orquestar`).
 - **Fecha:** 2026-12-10. **Hecho con:** skill `plan-por-pasos`.
 - **Base:** `origin/dev` en `d4cb0a2`, con ADR-0001 a ADR-0007 aceptados.
@@ -56,6 +56,20 @@ Todo se prueba **en local**, con bases desechables y sin datos reales.
 | D7 | **Envío de correos** (invitaciones y recuperación) | (1) en los cimientos, solo un puerto de envío con una implementación local falsa, y el proveedor real lo decide David en el plan de despliegue (es servicio pagado); (2) elegir el proveedor ahora | **(1)**: en local basta con la falsa, que guarda el mensaje en la base de pruebas y nunca lo registra |
 | D8 | **Cuentas de base y sus contraseñas** | Un script de instalación crea las cuentas de base con contraseñas que entran por variables de entorno: en local, generadas al vuelo; en staging y producción, de Secret Manager (plan de despliegue) | Sí. Ninguna contraseña va en el repositorio. El primer operador se activa con un enlace de un solo uso, no con una contraseña en una variable |
 | D9 | **Contraseña y segundo factor de otra persona** (hallazgo N1 de `auditor-de-plan`, ronda 2). Una cuenta es global y puede trabajar con varios laboratorios (GEN-006). Si un titular del laboratorio A **fija** la contraseña de una persona que también trabaja con B, puede entrar como ella, elegir B y ver sus datos allá. Eso contradice la idea de ADR-0002 de que solo el navegador de esa persona abre sesiones en B, y GEN-040 y GEN-052 (propuesta) no tratan el caso | (1) El titular **nunca fija ni conoce** la contraseña: solo dispara el enlace de recuperación al correo de la persona (GEN-036). El reinicio del segundo factor de ADR-0004 se queda, porque sin la contraseña no da acceso, con aviso a la persona. (2) Dejar GEN-040 como está y aceptar el riesgo. (3) Permitirlo solo si la cuenta no trabaja con otro laboratorio: no sirve, porque el rechazo revela esa relación (GEN-006) | **(1)**. Cambia GEN-040 y GEN-052, así que entra en la SPEC (P0) con el OK de David. **Mientras no decida, no se construye ningún cambio de contraseña ajena ni el reinicio del segundo factor ajeno.** Caso residual que también decide David (Fable, ronda 1): un titular de A que reinicia el segundo factor de X deja a X con un solo factor también en B; si alguien más tiene la contraseña de X, entra y opera el dinero de B. Salidas: (a) aceptarlo, con aviso a X; (b) tras un reinicio hecho por otra persona, exigir algo más antes de dar de alta el nuevo factor, por ejemplo un enlace al correo de X. Recomendación: **(b)** |
+
+## 3a. Respuestas de David (2026-12-10)
+David aceptó las recomendaciones de D1 a D9, con estas precisiones, que mandan sobre la tabla de arriba:
+- **D1:** aprobada la lista de la sección 8, **con versiones fijas**. Antes de instalar, se le marca a David todo
+  paquete con **pocos mantenedores o licencia incompatible**, y ese paquete espera su respuesta.
+- **D2:** migraciones en SQL a mano. **Antes de escribir un ejecutor propio**, se compara con una herramienta existente
+  y ligera (skill `buscar-antes-de-construir`). Si ninguna respeta las cuentas separadas de la base (ADR-0002), se
+  escribe el propio y se anota por qué en el PR de P3.
+- **D3 a D7:** las recomendaciones de la tabla.
+- **D8:** en local, las contraseñas de las cuentas de base entran por variables de entorno. En staging y producción
+  salen de **Secret Manager de Google Cloud**, entregadas como variables de entorno, **nunca escritas en archivos**
+  (GEN-150).
+- **D9:** aceptadas la salida (1) y, para el caso residual, la (b). El cambio a GEN-040 y GEN-052 va en el PR de la SPEC
+  de ACC (P0).
 
 ## 4. Diagrama de dependencias
 ```
@@ -481,6 +495,8 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
 - **Desarrollo:** `typescript`, `eslint`, `typescript-eslint`, `prettier`, `vitest`, `@types/node`, `@types/react`,
   `@types/react-dom` y `@types/pg`.
 - **Más adelante, con su propio OK:** Playwright (P10), el proveedor de correo (D7) y lo que pida el despliegue.
+- Precisión de David (D1, sección 3a): versiones fijas, y se le marca antes todo paquete con pocos mantenedores o
+  licencia incompatible.
 - Si al instalar aparece otro paquete necesario (por ejemplo, el que integra Tailwind con Next.js), se detiene y se le
   pide el OK a David.
 
@@ -535,3 +551,4 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
     tarea en P1 y el primer operador activado con un enlace.
 - 2026-12-10: `auditor-de-plan`, ronda 3, y `auditor-fable`, ronda 1: **APROBADO CON CONDICIONES**. Las condiciones van
   en la sección 5b (A1 a A12). D9 suma el reinicio del segundo factor ajeno y el caso residual que señaló Fable.
+- 2026-12-10: David aprueba el plan y responde D1 a D9 (sección 3a).
