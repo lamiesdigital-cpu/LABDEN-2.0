@@ -1,0 +1,17 @@
+{
+  "tablasGlobales": [
+    "codigos_respaldo",
+    "concesiones_alta",
+    "credenciales",
+    "enlaces",
+    "factores_totp",
+    "intentos",
+    "llaves_acceso",
+    "migraciones_aplicadas",
+    "operadores",
+    "registro_sesiones",
+    "retos_webauthn",
+    "sesiones",
+    "tipos_accion"
+  ]
+}
