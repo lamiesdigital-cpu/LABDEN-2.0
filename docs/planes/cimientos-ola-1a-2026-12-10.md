@@ -55,7 +55,7 @@ Todo se prueba **en local**, con bases desechables y sin datos reales.
 | D6 | **SPEC de ACC, LAB y AUD** | Las escribe esta sesión (con `minero-spec` sobre los informes de minado) y David las aprueba, una por PR | Sí. Sin ellas, P7 a P9 no arrancan |
 | D7 | **Envío de correos** (invitaciones y recuperación) | (1) en los cimientos, solo un puerto de envío con una implementación local falsa, y el proveedor real lo decide David en el plan de despliegue (es servicio pagado); (2) elegir el proveedor ahora | **(1)**: en local basta con la falsa, que guarda el mensaje en la base de pruebas y nunca lo registra |
 | D8 | **Cuentas de base y sus contraseñas** | Un script de instalación crea las cuentas de base con contraseñas que entran por variables de entorno: en local, generadas al vuelo; en staging y producción, de Secret Manager (plan de despliegue) | Sí. Ninguna contraseña va en el repositorio. El primer operador se activa con un enlace de un solo uso, no con una contraseña en una variable |
-| D9 | **Contraseña y segundo factor de otra persona** (hallazgo N1 de `auditor-de-plan`, ronda 2). Una cuenta es global y puede trabajar con varios laboratorios (GEN-006). Si un titular del laboratorio A **fija** la contraseña de una persona que también trabaja con B, puede entrar como ella, elegir B y ver sus datos allá. Eso contradice la idea de ADR-0002 de que solo el navegador de esa persona abre sesiones en B, y GEN-040 y GEN-052 (propuesta) no tratan el caso | (1) El titular **nunca fija ni conoce** la contraseña: solo dispara el enlace de recuperación al correo de la persona (GEN-036). El reinicio del segundo factor de ADR-0004 se queda, porque sin la contraseña no da acceso, con aviso a la persona. (2) Dejar GEN-040 como está y aceptar el riesgo. (3) Permitirlo solo si la cuenta no trabaja con otro laboratorio: no sirve, porque el rechazo revela esa relación (GEN-006) | **(1)**. Cambia GEN-040 y GEN-052, así que entra en la SPEC (P0) con el OK de David. **Mientras no decida, P5 y P8 no construyen ningún cambio de contraseña ajena** |
+| D9 | **Contraseña y segundo factor de otra persona** (hallazgo N1 de `auditor-de-plan`, ronda 2). Una cuenta es global y puede trabajar con varios laboratorios (GEN-006). Si un titular del laboratorio A **fija** la contraseña de una persona que también trabaja con B, puede entrar como ella, elegir B y ver sus datos allá. Eso contradice la idea de ADR-0002 de que solo el navegador de esa persona abre sesiones en B, y GEN-040 y GEN-052 (propuesta) no tratan el caso | (1) El titular **nunca fija ni conoce** la contraseña: solo dispara el enlace de recuperación al correo de la persona (GEN-036). El reinicio del segundo factor de ADR-0004 se queda, porque sin la contraseña no da acceso, con aviso a la persona. (2) Dejar GEN-040 como está y aceptar el riesgo. (3) Permitirlo solo si la cuenta no trabaja con otro laboratorio: no sirve, porque el rechazo revela esa relación (GEN-006) | **(1)**. Cambia GEN-040 y GEN-052, así que entra en la SPEC (P0) con el OK de David. **Mientras no decida, no se construye ningún cambio de contraseña ajena ni el reinicio del segundo factor ajeno.** Caso residual que también decide David (Fable, ronda 1): un titular de A que reinicia el segundo factor de X deja a X con un solo factor también en B; si alguien más tiene la contraseña de X, entra y opera el dinero de B. Salidas: (a) aceptarlo, con aviso a X; (b) tras un reinicio hecho por otra persona, exigir algo más antes de dar de alta el nuevo factor, por ejemplo un enlace al correo de X. Recomendación: **(b)** |
 
 ## 4. Diagrama de dependencias
 ```
@@ -308,9 +308,10 @@ Modelo sugerido (`AGENTS.md` §2.10):
       tomara la API no podría pedirle al servicio una acción que la base no autorizó.
   - **Operaciones con comprobante en los cimientos:**
     - **cerrar las sesiones de una persona dada de baja, solo en ese laboratorio** (GEN-014). Lo hace el servicio de
-      inicio de sesión, que es el único que retira sesiones (ADR-0002 y ADR-0005). La base ya corta el acceso desde
-      la baja; esto retira la sesión;
-    - **reiniciar el segundo factor** de alguien de su laboratorio (ADR-0004), con aviso a la persona;
+      inicio de sesión, que es el único que borra sesiones (ADR-0002 y ADR-0005). La base ya corta el acceso desde
+      la baja; esto **borra** la sesión. `retirada_en` queda solo para la renovación del identificador (si no, el token
+      viejo de A parecería una reutilización y cerraría también las sesiones de B);
+    - **reiniciar el segundo factor** de alguien de su laboratorio (ADR-0004), con aviso a la persona: **espera a D9**;
     - el cambio de contraseña ajena espera a D9. Con la opción 1, el titular solo dispara el enlace de recuperación al
       correo de la persona, también con comprobante.
   - **Rutas internas** del servicio de inicio de sesión, bajo `/interno/*`:
@@ -407,6 +408,38 @@ Modelo sugerido (`AGENTS.md` §2.10):
   - Después viene el plan de ola con el paso de contratos y los carriles de NOT, ARC, CLI, CAT, ORD, MEN y POR.
 - **Riesgo:** medio.
 
+## 5b. Condiciones de las auditorías (se cumplen al implementar)
+Vienen de `auditor-de-plan`, ronda 3, y `auditor-fable`, ronda 1, las dos **APROBADO CON CONDICIONES**. Cada PR del
+paso cita las que cumple.
+
+| # | Condición | Paso |
+|---|---|---|
+| A1 | Cerrar sesión, suspender o dar de baja **borra** la sesión; `retirada_en` es solo de la renovación. Prueba: tras la baja en A, el token viejo de A no cierra la sesión en B | P5, P6 |
+| A2 | La función que dice si un token está retirado entra en una migración de P4. La prueba de punta a punta de GEN-042 va en el PR de P5. La ruta interna exige la identidad del que llama desde P5 | P4, P5 |
+| A3 | **Toda** acción crítica impuesta por la base: las que solo escriben en la base (dar o quitar el permiso protegido, por ejemplo) van por una función de `labden_funciones` que exige modo normal y consume el sello. `labden_app` no escribe directo en esas tablas, con prueba en SQL. Las tablas de sello y comprobante nacen con RLS y `FORCE` | P3, P6, P8 |
+| A4 | El **sello** va atado a la sesión (hash del token), a la operación y al destino que la persona vio al reconfirmar. Prueba: el sello de otra sesión no sirve | P6 |
+| A5 | El comprobante se consume, la acción ocurre y la bitácora del laboratorio se escribe **en la misma transacción**, con el laboratorio tomado del comprobante. El servicio toma operación y destino del comprobante, nunca del cuerpo de la petición (GEN-122) | P6 |
+| A6 | Orden de la baja: primero se emite el comprobante y se borran las sesiones, después se marca la baja, todo en la misma transacción. Si la llamada interna falla, la baja no se confirma | P6, P8 |
+| A7 | El servicio aplica a la sesión que le presentan las mismas reglas que la base. Renovar y elegir laboratorio **conservan `autenticada_en`**. Una sesión vencida, inactiva, retirada fuera de la gracia o borrada no renueva ni elige laboratorio. La caché de sesión en cookie de Better Auth va apagada, con prueba (ADR-0003) | P5 |
+| A8 | La sesión guarda si pasó el segundo factor, y la función de permisos lo mira. Prueba por la ruta real: un permiso que exige segundo factor, dado después de entrar, no se usa sin él | P3, P6 |
+| A9 | Pruebas sobre **cada tabla real** con `laboratorio_id`, descubierta en el catálogo: cero filas de otro laboratorio, no se inserta en otro, acompañamiento no escribe (salvo la bitácora), existe la política de `labden_respaldo` y toda `UNIQUE` incluye `laboratorio_id` | P3 y cada migración posterior |
+| A10 | La evidencia de BD trae la lista completa de ADR-0002 (dueño de cada función, permisos por columna, pertenencias entre roles, tablas sin política para `labden_respaldo`) | P3 |
+| A11 | El enlace de activación del primer operador lo canjea P5, con pruebas de un solo uso y vencimiento, y nunca se imprime en la salida del script | P3, P5 |
+| A12 | P0 incluye las filas GEN-039, GEN-040 y GEN-052 de la SPEC general (según D9) y deja escrito que toda acción sobre otra persona exige reconfirmación | P0 |
+
+Recomendaciones que se adoptan:
+- abrir directo con un solo laboratorio usando `mis_laboratorios()` desde la API;
+- el modo de clave compartida no arranca fuera de local;
+- «último titular» impuesto en la función de la base, con bloqueo;
+- las 86 comprobaciones entran con cada cuenta de base y no con `SET ROLE`;
+- P2 confirma el formato de la cookie y qué cadena va a `app.sesion`;
+- renovar el identificador cuando otra persona cambia los privilegios (ADR-0005);
+- aceptar una invitación con una cuenta que ya existe nunca cambia su contraseña.
+
+La SPEC de ACC decide dónde viven los datos de trabajo (nombre por laboratorio o global).
+
+La revisión experta que ADR-0002 pide antes de la ola 1b incluye P5 y P6, no solo la base.
+
 ## 6. Paralelo
 No hay trabajo en paralelo dentro de los cimientos (enjambre controlado). P0 es documentación, no comparte archivos con
 P1 a P6 y no es un carril.
@@ -500,3 +533,5 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
     - P2 pasa a alto.
   - Recomendaciones aplicadas: `packages/correo`, pruebas separadas por carpeta, `suitesPorCambio`, el registro de la
     tarea en P1 y el primer operador activado con un enlace.
+- 2026-12-10: `auditor-de-plan`, ronda 3, y `auditor-fable`, ronda 1: **APROBADO CON CONDICIONES**. Las condiciones van
+  en la sección 5b (A1 a A12). D9 suma el reinicio del segundo factor ajeno y el caso residual que señaló Fable.
