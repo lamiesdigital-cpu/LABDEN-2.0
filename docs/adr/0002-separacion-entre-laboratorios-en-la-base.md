@@ -1,7 +1,8 @@
 # ADR-0002 (ADR-T1): Cómo separa la base a los laboratorios
 
-- **Estado:** propuesto — la segunda opinión (auditoría Fable, ronda 3) salió **aprobado con condiciones**; solo falta
-  la decisión de David sobre la custodia de `labden_auth` (condición 2, ver «Decisión»)
+- **Estado:** aceptado (David, 2026-12-10). Segunda opinión: auditoría Fable, ronda 3, **aprobado con condiciones**,
+  todas aplicadas o anotadas para la implementación. Antes de migrar clientes reales (ola 1b), revisión de seguridad
+  por una persona experta.
 - **Fecha:** 2026-12-10 (corregido el mismo día tras las rondas 1, 2 y 3 de la auditoría Fable)
 - **Decide:** David
 - **Cumple:** GEN-100 a GEN-104, GEN-003, GEN-004, GEN-006, GEN-110 (solo lectura impuesto por la base) y GEN-031 (en
@@ -216,12 +217,15 @@ reales (ola 1b) habrá una revisión de seguridad por una persona experta.**
 invitaciones van por nuestras tablas y funciones (`aceptar_invitacion`), ya probadas; así `labden_auth` nunca escribe
 la relación persona–laboratorio.
 
-**Pendiente de David (condición 2 de la ronda 3, custodia de `labden_auth`):** si el módulo de inicio de sesión corre
-en el mismo proceso que el resto de la aplicación, quien logre ejecutar código en ese proceso tiene las dos
-conexiones, y la separación de cuentas solo protege contra una inyección de SQL por la conexión de `labden_app`. Dos
-caminos: (a) un servicio de inicio de sesión aparte, con su propia cuenta de servicio y su propio secreto; (b) el mismo
-proceso, declarando ese límite por escrito y con una regla que solo deja al módulo de inicio de sesión importar la
-conexión de `labden_auth`.
+**Condición 2 de la ronda 3, custodia de `labden_auth` — decidido por David (2026-12-10): servicio aparte.** El
+inicio de sesión corre como **un servicio propio**, separado del de la aplicación, con **su propia identidad de
+servicio y su propia clave** de `labden_auth`. El servicio de la aplicación no tiene esa clave ni permiso para leerla.
+Motivo: si el módulo corriera en el mismo proceso, quien lograra ejecutar código en la aplicación tendría también la
+conexión de `labden_auth`, y la separación de cuentas solo protegería contra una inyección de SQL. Consecuencias:
+- La aplicación recibe el token del navegador y lo pasa a la base (C1); para crear, renovar o cerrar sesiones llama
+  al servicio de inicio de sesión, que es el único que habla con `labden_auth`.
+- El despliegue lleva un servicio más (ADR-0001). La comunicación entre los dos servicios va autenticada y cifrada;
+  el detalle lo fija el plan de los cimientos.
 
 ## Consecuencias
 - **ADR-0003 (ajustado):** Better Auth se conecta con `labden_auth`, en una conexión aparte de la del resto de la
@@ -230,13 +234,13 @@ conexión de `labden_auth`.
   consulta a David.
 - **ADR-0005 (ajustado):** la sesión en Postgres guarda el hash del token, no el token, y lleva modo, vencimientos,
   hora de inicio de sesión, último uso y retiro; el cambio de laboratorio abre una sesión nueva desde el módulo de
-  inicio de sesión, no la aplicación. Los dos ajustes rigen desde que este ADR se acepta.
+  inicio de sesión, no la aplicación. Los dos ajustes rigen desde la aceptación de este ADR (2026-12-10).
 - **Una sesión puede revivir tras una re-alta:** si a una persona se le da de baja y se le vuelve a dar de alta en
   menos de 12 horas, su sesión anterior, si no se cerró, vuelve a servir. Por eso la baja también cierra las sesiones
   (ADR-0005); la base corta el acceso mientras dura la baja, pero no borra la sesión.
 - **`labden_auth` es la cuenta más sensible:** puede crear sesiones para cualquier persona en sus laboratorios y abrir
   acompañamientos para cualquier operador. Sus credenciales viven solo en el módulo de inicio de sesión, y su custodia
-  entra en la revisión experta antes de la ola 1b.
+  entra en la revisión experta antes de la ola 1b. Solo el servicio de inicio de sesión tiene esas credenciales.
 - Con un intermediario de conexiones en modo transacción, `set_config(..., true)` sigue funcionando porque vive en la
   transacción; un valor de sesión (sin `true`) **no** se permite.
 - Restaurar un solo laboratorio (GEN-171): cumplimiento pendiente (ADR-0006).

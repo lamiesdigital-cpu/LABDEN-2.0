@@ -146,6 +146,9 @@ calidad de la sección E.
 
 ## Consecuencias
 - Hay que actualizar `kit.config.json`, el CI y `AGENTS.md` §0 en el PR que traiga `package.json`.
+- **Un servicio más en Cloud Run (David, 2026-12-10, ADR-0002 condición 2):** el inicio de sesión corre como servicio
+  aparte, con su propia identidad de servicio y su propia clave de base. Son tres servicios: API, pantallas e inicio
+  de sesión. Con poco uso se apaga solo; su costo entra en la fila «Aplicaciones» de la tabla (por confirmar).
 - Un proveedor pagado requiere la autorización explícita de David (`AGENTS.md` §7) antes de crear cualquier recurso.
 - Para cambiar de opinión: este ADR se sustituye por otro; mientras no haya datos reales el costo de cambio es bajo.
 

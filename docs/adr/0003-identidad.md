@@ -77,8 +77,9 @@ y revisión de seguridad de su configuración (`revisor-seguridad`) en el PR que
   detiene esa parte y se consulta a David.
 - Crear o abrir una sesión, renovar su identificador y cambiar de laboratorio los hace solo este módulo, y siempre como
   **una sesión nueva** (otro token, GEN-006); la base rechaza cualquier otro cambio (ADR-0002).
-- **Cuidado de `labden_auth`:** es la cuenta más sensible del sistema. Sus credenciales viven solo en el módulo de
-  inicio de sesión, nunca en el resto de la aplicación ni en tareas programadas.
+- **Cuidado de `labden_auth`:** es la cuenta más sensible del sistema. Better Auth corre como **un servicio de inicio
+  de sesión aparte** (David, 2026-12-10, ADR-0002 condición 2), con su propia identidad de servicio y su propia clave;
+  esas credenciales nunca están en el servicio de la aplicación ni en tareas programadas.
 
 ## Consecuencias
 - Las tablas de cuentas son globales (una persona, varios laboratorios); la relación persona–laboratorio y los permisos
