@@ -1,7 +1,7 @@
 # ADR-0008: Autenticación y sesiones propias, sin Better Auth
 
-- **Estado:** aceptado (David, 2026-12-11), revisado en 3 rondas. Quedan pendientes la segunda parte de D-0008-2 y el
-  OK a `bcryptjs` (sección 13); ninguno de los dos se construye ni se instala mientras David no los decida.
+- **Estado:** aceptado (David, 2026-12-11), revisado en 3 rondas. Queda pendiente el OK a `bcryptjs` (sección 13): no se
+  instala mientras David no lo decida. La segunda parte de D-0008-2 la decidió David el 2026-12-11.
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Sustituye:** en ADR-0003, la opción 1 («Better Auth en nuestra base») y su «Ajuste por ADR-0002» en lo que dice de
@@ -422,13 +422,13 @@ servidor de Next.js inicia sesión en nombre del navegador.
 | Tipo | Rutas | Qué prueba la autorización | De dónde sale la persona |
 |---|---|---|---|
 | **Sobre la propia sesión** | Cambiar de laboratorio (GEN-102); renovar cuando cambian permisos (ACC-013); detectar reutilización y cerrar todo (GEN-042) | El **token de la sesión**, que la aplicación reenvía tal cual. Exige una sesión vigente y no `pendiente`. | Del token, **nunca** de un campo del cuerpo. |
-| **Sobre otra persona** | Reiniciar su factor (ACC-032, 2.8); mandarle el enlace de recuperación (ACC-041); cerrar las sesiones de una baja en ese laboratorio (ACC-054) | El **comprobante de un solo uso** que emite la base (plan P6), atado a la operación, la persona destino, el laboratorio y quien actúa. `labden_auth` lo consume en la base y solo entonces actúa. | Del comprobante, **nunca** de la petición. |
+| **Sobre otra persona** | Reiniciar su factor (ACC-032, 2.8); mandarle el enlace de recuperación (ACC-041); cerrar las sesiones de una baja en ese laboratorio (ACC-054); cerrar las sesiones de una persona en su laboratorio (ACC-057) | El **comprobante de un solo uso** que emite la base (plan P6), atado a la operación, la persona destino, el laboratorio y quien actúa. `labden_auth` lo consume en la base y solo entonces actúa. | Del comprobante, **nunca** de la petición. |
 
 - **El laboratorio destino de GEN-102 lo valida la base:** el disparador de `sesiones` exige una relación activa de la
   persona con ese laboratorio y rechaza los demás (ADR-0002).
 - **Quién pone `factor_reiniciado_en`:** la función de `labden_funciones` que consume el comprobante del reinicio (2.8),
   llamada por `labden_auth`.
-- **Corrige el plan:** P5 decía que la ruta de GEN-042 era «la única» entre servicios. Son seis, con estas reglas.
+- **Corrige el plan:** P5 decía que la ruta de GEN-042 era «la única» entre servicios. Son siete, con estas reglas (ACC-057 se sumó el 2026-12-11).
 
 ### 7. Reconfirmación (GEN-039) y cambios sensibles
 - Siguen ADR-0004 y ACC-036: la reconfirmación pide el factor si la persona lo tiene.
@@ -491,7 +491,7 @@ se cumple tal cual; David aceptó todas las de esta tabla el 2026-12-11 (D-0008-
 | 7.4.1, 7.4.2 | Cumple | Cerrar sesión borra la fila. Suspender o dar de baja cierra las sesiones de ese laboratorio (ACC-054), y la base corta el acceso al instante. Desactivar la cuenta cierra todas. |
 | 7.4.3 | Cumple (D-0008-2, primera parte, y D-0008-8, aceptadas) | Al cambiar o quitar un factor se **ofrece** cerrar las demás sesiones (D-0008-2). La primera alta las cierra siempre (D-0008-8). |
 | 7.4.4 | Cumple | Botón de salir visible en toda pantalla con sesión (P10). |
-| 7.4.5 | **Pendiente** (D-0008-2, segunda parte) | Un titular del permiso protegido cierra las sesiones de una persona **en su laboratorio**; el operador, en ADM (ola 1b) (D-0008-2). |
+| 7.4.5 | Cumple (D-0008-2, decidida el 2026-12-11) | Un titular del permiso protegido cierra las sesiones de una persona **solo en su laboratorio**, nunca en otros (GEN-006), con reconfirmación, bitácora y aviso a la persona (ACC-057); el operador, en ADM (ola 1b). |
 | 7.5.1 | **Desviación parcial** | Cambiar factores y códigos exige pasar el factor existente (ACC-036), no la contraseña ni una reconfirmación aparte. ASVS pide reconfirmar. Cambiar la contraseña sí pide la actual (ACC-011). |
 | 7.5.2 | Cumple (D-0008-1, aceptada) | La persona ve sus sesiones activas (dispositivo aproximado por agente de usuario, hora; sin ubicación, como D-AUD-9) y cierra una o todas tras reconfirmar (GEN-041) (D-0008-1). |
 | 7.6.2 | Cumple | Ninguna sesión se crea sin una acción de la persona. |
@@ -619,7 +619,7 @@ propuestas salvo las que rebajaran una regla de la SPEC o de un ADR aceptado, qu
 | ID | Pregunta | Propuesta | Resolución |
 |---|---|---|---|
 | D-0008-1 | ¿Máximo de sesiones simultáneas por cuenta? ¿La persona ve la lista de sus sesiones? | Sin máximo; sí a la lista, con cierre de una o todas (GEN-041) tras reconfirmar | **Aceptada** la propuesta: sin máximo; lista visible, con cierre de una o todas tras reconfirmar. |
-| D-0008-2 | Al cambiar un factor (no al quitar el último, que ya cierra las demás, 2.5), ¿se ofrece cerrar las demás sesiones? ¿Un titular puede cerrar las sesiones de una persona en su laboratorio? | Sí a los dos | **Primera parte aceptada:** al cambiar un factor se ofrece cerrar las demás. **Segunda parte pendiente:** que un titular cierre sesiones ajenas choca con ACC-041 («lo único que un titular … puede hacer es mandar el enlace»); se le pregunta a David y no se construye mientras tanto. |
+| D-0008-2 | Al cambiar un factor (no al quitar el último, que ya cierra las demás, 2.5), ¿se ofrece cerrar las demás sesiones? ¿Un titular puede cerrar las sesiones de una persona en su laboratorio? | Sí a los dos | **Primera parte aceptada:** al cambiar un factor se ofrece cerrar las demás. **Segunda parte: sí** (David, 2026-12-11): solo en su laboratorio, nunca en otros (GEN-006), con reconfirmación, bitácora y aviso a la persona; ACC-041 se aclara y entra ACC-057. |
 | D-0008-3 | *(Retirada en la ronda 2: cambiar el correo no está en la SPEC y no se construye; sección 7.)* | — | Retirada. |
 | D-0008-4 | ¿Se rechazan las contraseñas con palabras del contexto (sección 8)? | Sí | **Aceptada:** sí; GEN-034 se ajusta en el PR de la SPEC de D-0008-13. |
 | D-0008-5 | ASVS 6.3.3 pide segundo factor para todos; ADR-0004 lo hace obligatorio solo con GEN-038. ¿Se mantiene? | Se mantiene, como desviación documentada | **Aceptada:** se mantiene ADR-0004, como desviación documentada. |
@@ -816,6 +816,8 @@ exige migrar cuentas, igual que antes.
 - **2026-12-11, aceptación:** David aprueba el ADR y responde la sección 13 (columna «Resolución»). Queda pendiente la
   segunda parte de D-0008-2 y el OK a `bcryptjs` (ola 1b). Se agregan en el mismo PR las notas de la sección 12 al pie
   de ADR-0002, ADR-0003, ADR-0004 y ADR-0005, y los ajustes del plan de cimientos.
+- **2026-12-11, D-0008-2:** David decide la segunda parte: el titular cierra las sesiones de una persona solo en su
+  laboratorio, con reconfirmación, bitácora y aviso (ACC-057, en el PR de la SPEC).
 
 ## Fuentes (consultadas 2026-12-10)
 - `docs/planes/cimientos-investigacion-better-auth.md` (P2, PR #17)

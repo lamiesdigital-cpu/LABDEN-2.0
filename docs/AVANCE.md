@@ -1,23 +1,23 @@
 # Avance de LABDEN 2.0
 
-**Cimientos 16.7 % · Ola 1a 15.0 % · Requisitos probados 0.0 %**
+**Cimientos 25.0 % · Ola 1a 15.0 % · Requisitos probados 0.0 %**
 
-Corte: 2026-12-10, sobre `dev` 7203f54. Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
+Corte: 2026-12-11, sobre `dev` 086a6f8. Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
 sesión (`guardar-sesion`). Pedido por David el 2026-12-10. El estado real sale de Git y de las pruebas; este archivo
 solo lo resume. Por ahora lo actualiza la sesión principal a mano. Agregar el recordatorio a la skill `guardar-sesion`
 o al plan es un cambio de nivel alto (`.claude/`) que va aparte.
 
-## 1. Plan de cimientos: 2 / 12 pasos terminados (16.7 %)
+## 1. Plan de cimientos: 3 / 12 pasos terminados (25.0 %)
 Plan: `docs/planes/cimientos-ola-1a-2026-12-10.md`. Un paso está terminado cuando está fusionado en `dev`.
 
 | Paso | Qué | Estado |
 |---|---|---|
 | P0 | SPEC de LAB, ACC y AUD | ✅ terminado (#12, #13, #14, #15) |
 | P1 | Esqueleto del repositorio | ✅ terminado (#16) |
-| P2 | Investigación de Better Auth | 🟡 investigado y decidido (salida 1, autenticación propia); documento en el PR #17 |
-| P3 | Base, permisos e instalación | ⬜ pendiente |
+| P2 | Investigación de Better Auth | ✅ terminado (#17; salida 1: autenticación propia, ADR-0008 aceptado en #20) |
+| P3 | Base, permisos e instalación | 🟡 plan detallado en redacción (rama `agrega/base-p3`; se audita antes de construir) |
 | P4 | Capa de datos de la API | ⬜ pendiente |
-| P5 | Servicio de inicio de sesión | ⬜ pendiente (espera el ADR nuevo de autenticación propia) |
+| P5 | Servicio de inicio de sesión | ⬜ pendiente (sobre ADR-0008) |
 | P6 | Segundo factor, reconfirmación y operaciones con comprobante | ⬜ pendiente |
 | P7 | LAB (API) | ⬜ pendiente |
 | P8 | ACC: personal, invitaciones, roles y permisos | ⬜ pendiente |
