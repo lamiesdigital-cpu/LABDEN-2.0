@@ -2,7 +2,7 @@
 
 - **Versión:** 0.2 (borrador) · **Fecha:** 2026-12-10 · **Depende de:** es la raíz de los datos (el laboratorio), pero
   su alta usa piezas de ACC (invitación, roles, permiso protegido), de AUD (bitácora) y la reconfirmación de P6: las
-  tres SPEC se aprueban juntas y se construyen en el orden del plan (P6, P7, P8, P9).
+  tres SPEC se aprueban cada una en su PR y se construyen en el orden del plan (P6, P7, P8, P9).
 - **Fuentes:** SPEC general (GEN-004, GEN-005, GEN-006, GEN-008, GEN-011, GEN-013, GEN-020, GEN-031, GEN-037, GEN-051,
   GEN-105, GEN-106, GEN-120, GEN-160, GEN-171); ADR-0002 (tabla de laboratorios, operaciones del operador,
   invitaciones), ADR-0005 (límite de sesión del laboratorio) y ADR-0006 (restaurar un laboratorio); informes de minado
@@ -34,10 +34,10 @@ permisos (ACC) ni la bitácora (AUD).
 ## 2. Usuarios y permisos
 | ID | Rol | Puede | No puede |
 |---|---|---|---|
-| LAB-R01 | **Operador de la plataforma** | Crear un laboratorio y mandarle la invitación a su dueño (LAB-001). Ver los datos de cuenta de cada laboratorio (GEN-011; la pantalla es de ADM, ola 1b). | Ver o cambiar datos internos de un laboratorio fuera del modo acompañamiento (GEN-011, GEN-110). Cambiar la configuración de un laboratorio (LAB-010 a LAB-022): eso lo hace el propio laboratorio. |
+| LAB-R01 | **Operador de la plataforma** | Crear un laboratorio y mandarle la invitación a su dueño (LAB-001). Ver los datos de cuenta de cada laboratorio (GEN-011; la pantalla es de ADM, ola 1b). | Ver o cambiar datos internos de un laboratorio fuera del modo acompañamiento (GEN-011, GEN-110). Cambiar la configuración de un laboratorio (LAB-010 a LAB-023): eso lo hace el propio laboratorio. |
 | LAB-R02 | **Titular del permiso protegido** (GEN-020) | Cambiar los contactos de rescate (LAB-013) y el límite de sesión (LAB-020). Lo de LAB-R03 solo si además tiene «configurar el laboratorio». | Nada de lo de otro laboratorio (GEN-004). |
 | LAB-R03 | Personal con el permiso **«configurar el laboratorio»** | Cambiar el nombre, el logotipo y la zona horaria (LAB-011, LAB-012, LAB-014). | Cambiar los contactos de rescate ni el límite de sesión. |
-| LAB-R04 | Resto del personal del laboratorio | Ver el nombre, el logotipo y la zona horaria de su laboratorio (*propuesta*, D-LAB-10). | Cambiar nada de LAB. Ver los contactos de rescate ni el límite de sesión (*propuesta*, D-LAB-10). |
+| LAB-R04 | Resto del personal del laboratorio | Ver el nombre, el logotipo y la zona horaria de su laboratorio (*propuesta*, D-LAB-10). | Cambiar nada de LAB. Ver los contactos de rescate (la base lo impone, §4) ni el límite de sesión (lo impone la API; no es dato sensible) (*propuesta*, D-LAB-10). |
 | LAB-R05 | Usuarios de los clientes del laboratorio (portal) | Ver el nombre y el logotipo del laboratorio con el que trabajan (*propuesta*, D-LAB-10). | Cualquier otra cosa de LAB (*propuesta*, D-LAB-10). Saber con qué otros laboratorios trabaja la misma cuenta (GEN-006). |
 
 - **«Configurar el laboratorio»** es el permiso que en WL se llama `lab.configure` (MIN-ROL-017). De los 7 roles de
@@ -72,8 +72,8 @@ permisos (ACC) ni la bitácora (AUD).
 ### 3.3 Límite de sesión del laboratorio (ola 1a)
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
-| LAB-020 | Cada laboratorio puede fijar un límite de sesión **más estricto** que el de la plataforma (30 minutos sin uso y 12 horas como máximo, GEN-037): un tiempo sin uso menor y una duración máxima menor. **Nunca más laxo** y **nunca menor que el mínimo** de LAB-022. Sin configurarlo, vale el de la plataforma. Los dos límites (sin uso y máximo) los **impone la base en cada consulta**, como el de la plataforma. | Prueba: un valor mayor que el de la plataforma o menor que el mínimo se rechaza (422); con el límite fijado, una sesión en ese laboratorio vence según él, comprobado en la base. | GEN-037; ADR-0002 (límites impuestos por el disparador de `sesiones`); ADR-0005 |
-| LAB-021 | El límite nuevo vale para **todas** las sesiones del laboratorio, también las abiertas, **desde su siguiente petición**. Así, si un laboratorio sospecha de una sesión robada, endurecer el límite la corta. | Prueba en la base: una sesión abierta antes del cambio se acorta en su siguiente consulta. | ADR-0002 (el vencimiento nunca pasa del límite más estricto del laboratorio; el disparador lo recalcula en cada cambio de la sesión). Corrige la versión 0.1, que contradecía ese ADR (Fable, ronda 1, B1) |
+| LAB-020 | Cada laboratorio puede fijar un límite de sesión **más estricto** que el de la plataforma (30 minutos sin uso y 12 horas como máximo, GEN-037): un tiempo sin uso menor y una duración máxima menor. **Nunca más laxo** y **nunca menor que el mínimo** de LAB-022. Sin configurarlo, vale el de la plataforma. Los dos límites (sin uso y máximo) los **impone la base en cada consulta**, como el de la plataforma. | Prueba: un valor mayor que el de la plataforma o menor que el mínimo se rechaza (422); con el límite fijado, una sesión en ese laboratorio vence según él, comprobado en la base. | GEN-037; ADR-0005. **Dependencia:** ADR-0002 solo fija que el vencimiento no pasa del límite más estricto del laboratorio; el límite **sin uso** propio del laboratorio exige ajustar en P3 el disparador de `sesiones` y `tocar_sesion` (sección 7, «Disparador») |
+| LAB-021 | El límite nuevo vale para **todas** las sesiones del laboratorio, también las abiertas, **desde su siguiente petición**. Así, si un laboratorio sospecha de una sesión robada, endurecer el límite la corta. | Prueba en la base: una sesión abierta antes del cambio se acorta en su siguiente consulta. | ADR-0002 (el vencimiento nunca pasa del límite más estricto del laboratorio) y su prueba de concepto (el disparador recalcula el vencimiento en cada cambio de la sesión, `esquema.sql`). Que también lo haga con el límite sin uso es la dependencia de LAB-020. Corrige la versión 0.1, que contradecía ese ADR (Fable, ronda 1, B1) |
 | LAB-022 | Hay un **valor mínimo** para cada límite, para que nadie (ni quien tome la sesión de un titular) deje al laboratorio sin poder entrar. *Propuesta* (D-LAB-7): **10 minutos sin uso y 1 hora como máximo**. Con ese mínimo, un titular siempre puede entrar a corregir un límite mal puesto. **Si David no fija el mínimo, LAB-020 a LAB-023 no entran en la ola 1a.** | Prueba: 0, un valor negativo o uno menor que el mínimo se rechazan (422). | Caso de Fable, ronda 1 (B3): con 0 segundos ninguna sesión sobrevive y nadie lo puede revertir. El valor es *propuesta* (D-LAB-7) |
 | LAB-023 | Cambiar el límite exige el **permiso protegido** y **reconfirmación** (GEN-039), y queda en la bitácora. | Prueba: 403 sin el permiso protegido; sin reconfirmación, rechazado. | *Propuesta* (D-LAB-3) |
 
@@ -86,7 +86,7 @@ permisos (ACC) ni la bitácora (AUD).
 | ID | Requisito | Criterio de aceptación | Fuente |
 |---|---|---|---|
 | LAB-040 | Un laboratorio puede **descargar todos sus datos**. Quién la pide: **pendiente** (D-LAB-8); *propuesta*: un titular del permiso protegido, con reconfirmación. | — | WL capacidad 13 (`lab-export*`) |
-| LAB-041 | Si la descarga se entrega con un **enlace que no pide sesión**, ese enlace: se puede **revocar**; deja **rastro de cada uso**; deja de servir al **cerrar sesión en todos lados** o **cambiar la contraseña** quien lo pidió, y también si **pierde el permiso con el que lo pidió o es dado de baja** en ese laboratorio; y **vence a las 24 horas**. El enlace nunca lleva el laboratorio a la vista y nunca sirve como credencial de sesión, ni al revés. | Prueba: enlace revocado, vencido o tras cambiar la contraseña → no descarga; cada descarga queda en la bitácora. | GEN-105, GEN-106; corrige WL R13 y MIN-TEN-020 (15 días, sin revocación ni rastro) |
+| LAB-041 | Si la descarga se entrega con un **enlace que no pide sesión**, ese enlace: se puede **revocar**; deja **rastro de cada uso**; deja de servir al **cerrar sesión en todos lados** o **cambiar la contraseña** quien lo pidió, y también si **pierde el permiso con el que lo pidió o es dado de baja** en ese laboratorio (*propuesta*, D-LAB-12); y **vence a las 24 horas**. El enlace nunca lleva el laboratorio a la vista y nunca sirve como credencial de sesión, ni al revés. | Prueba: enlace revocado, vencido, tras cambiar la contraseña, o con quien lo pidió dado de baja o sin el permiso → no descarga; cada descarga queda en la bitácora. | GEN-105, GEN-106; corrige WL R13 y MIN-TEN-020 (15 días, sin revocación ni rastro) |
 | LAB-042 | Qué incluye la exportación (qué tablas, si van los archivos clínicos) y en qué formato: **pendiente** (D-LAB-8). Lo que lleve datos de pacientes sigue GEN-131. | — | WL capacidad 13; GEN-131 |
 | LAB-045 | La exportación y cada descarga quedan en la **bitácora** (GEN-120). | Prueba: una descarga sin registro en la bitácora no ocurre. | GEN-120; corrige WL D17 (sin bitácora de descarga) |
 
@@ -125,7 +125,7 @@ exactos los fija la implementación y se anotan aquí en el PR de P7.
 | Sin sesión | «Inicia sesión» (401) |
 | Sin el permiso que pide la acción | «Prohibido» (403), sin decir si el recurso existe (GEN-016) |
 | Laboratorio ajeno o inexistente | «No encontrado» (404) |
-| Datos inválidos: zona horaria, límite más laxo que el de la plataforma, contactos que faltan o repiten el correo de un titular | 422, con el campo que falla |
+| Datos inválidos: zona horaria, límite más laxo que el de la plataforma o menor que el mínimo, contactos que faltan o repiten el correo de un titular | 422, con el campo que falla |
 | Acción que exige reconfirmación sin ella | Rechazo que pide reconfirmar (lo fija P6) |
 | La bitácora no se puede guardar en una acción crítica | 500 sin detalles; la acción no ocurre (GEN-122) |
 
@@ -147,13 +147,15 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David como dueño 
 | D-LAB-1 | ¿Crear un laboratorio entra en la lista de acciones con reconfirmación (GEN-039)? | Sí | LAB-002, LAB-007 |
 | D-LAB-2 | ¿El dueño recibe también el **rol Administrador** al aceptar? Sin un rol no puede trabajar, y nadie cambia sus propios roles (GEN-019): solo tendría el permiso protegido hasta que otro titular le dé un rol, y al principio no hay otro | Sí, como los dueños migrados (GEN-202) | LAB-005 |
 | D-LAB-3 | ¿Cambiar los contactos de rescate y el límite de sesión exige el **permiso protegido** y reconfirmación (y el de contactos, aviso a los titulares y a los contactos anteriores)? Quien controle los contactos puede callar el aviso de un rescate (GEN-051) | Sí; se suman a GEN-052 | LAB-015, LAB-016, LAB-023 |
-| D-LAB-4 | Si la invitación del dueño vence sin usarse, ¿el operador puede mandar otra (solo sin titular, al mismo correo)? Y si el correo del dueño estaba mal, ¿se puede corregir? | Sí al reenvío. Corregir el correo: solo en un laboratorio creado por alta y todavía sin datos, con reconfirmación; en los migrados lo fija la SPEC de MIG | LAB-006 |
+| D-LAB-4 | Si la invitación del dueño vence sin usarse, ¿el operador puede mandar otra (solo sin titular, al mismo correo)? Y si el correo del dueño estaba mal, ¿se puede corregir? | Sí al reenvío. Corregir el correo: solo en un laboratorio creado por alta y todavía sin datos (sin ninguna persona aceptada y sin más registros que los de su alta), con reconfirmación y repitiendo la comprobación (a) de LAB-013; en los migrados lo fija la SPEC de MIG | LAB-006 |
 | D-LAB-5 | El correo de rescate, ¿distinto del de **todos** los titulares, o solo del dueño? | De todos | LAB-013 |
 | D-LAB-7 | Valor **mínimo** del límite de sesión del laboratorio | 10 minutos sin uso y 1 hora como máximo. Si no se fija, LAB-020 a LAB-023 salen de la ola 1a | LAB-020 a LAB-023 |
 | D-LAB-8 | Exportación: quién la pide, qué incluye y en qué formato | Un titular con reconfirmación; el resto, al escribir la ola 1b | LAB-040, LAB-042 (ola 1b) |
 | D-LAB-9 | Baja y purga: quién, plazos de gracia y de conservación, exportación previa | Pendiente (GEN-160) | LAB-051 (ola 1b) |
 | D-LAB-10 | **Quién ve qué** de LAB: el personal ve nombre, logotipo y zona horaria; el portal, nombre y logotipo; solo los titulares ven contactos de rescate y límite de sesión; el logotipo solo con sesión | Sí | LAB-R04, LAB-R05, LAB-012 |
-| D-LAB-11 | ¿Todo cambio de datos del laboratorio va a la bitácora, con los contactos de rescate sin sus valores? | Sí (alineado con AUD-005) | LAB-016 |
+| D-LAB-11 | ¿Todo cambio de datos del laboratorio va a la bitácora, con los contactos de rescate sin sus valores? | Sí (la misma propuesta va en la SPEC de AUD, en su PR) | LAB-016 |
+| D-LAB-12 | ¿El enlace de exportación muere también cuando quien lo pidió pierde el permiso o es dado de baja? | Sí | LAB-041 (ola 1b) |
+| Disparador | El límite **sin uso** propio del laboratorio y el recorte de las sesiones abiertas exigen que el disparador de `sesiones` y `tocar_sesion` lean el límite del laboratorio. Se hace en P3 como ajuste de implementación de ADR-0002; si contradice el ADR, se detiene y se propone uno nuevo | — | LAB-020, LAB-021 |
 | GEN-005 | Estados del laboratorio | Pendiente; ola 1b con SUS y ADM | LAB-030 |
 | ADR-0006 | Restaurar un solo laboratorio: reemplazar o combinar, y tablas globales | Pendiente | LAB-060 |
 | Teléfono | ¿Por qué medio se avisa al teléfono de rescate (llamada o mensaje)? Lo resuelve la SPEC de NOT con su proveedor | — | Aviso de GEN-051 (no bloquea la ola 1a) |
@@ -162,6 +164,14 @@ Ninguna lleva fila en `docs/PREGUNTAS-CLIENTE.md`: las decide David como dueño 
 Este PR solo cambia la fila de LAB en la tabla de la sección 5. Si David aprueba **D-LAB-1** y **D-LAB-3**, este mismo PR
 agrega, antes de fusionarse, el alta de un laboratorio a la lista de GEN-039 y las dos acciones de D-LAB-3 a GEN-052.
 GEN-052 también cambia en el PR de ACC (D9): el que se fusione segundo se rebasa sobre el primero.
+
+## 8b. Condiciones de la auditoría Fable (ronda 2, se cumplen al implementar)
+1. **El límite de sesión lo impone la base (P3, P7):** la cuenta de la aplicación no cambia directo las columnas del
+   límite; el cambio va por una función que exige el permiso protegido y consume el sello (plan A3), y el mínimo de
+   LAB-022 va también como restricción de la tabla, no solo como 422 de la API.
+2. **LAB-013 se cruza con ACC:** el momento (b) vive en la operación de dar el permiso protegido (ACC-047), que debe
+   citarlo y traer su prueba. La SPEC de MIG aplica la misma comprobación a los contactos de los laboratorios migrados.
+3. **LAB-041 (ola 1b):** su criterio incluye «dado de baja o sin el permiso → no descarga».
 
 ## 9. Registro de cambios
 - 0.1 (2026-12-10): versión inicial.
@@ -176,3 +186,8 @@ GEN-052 también cambia en el PR de ACC (D9): el que se fusione segundo se rebas
     contactos fuera del alcance directo de la cuenta de la aplicación; el enlace de exportación muere con la baja de
     quien lo pidió; aviso a los contactos anteriores; «mi laboratorio» sin identificador; logotipo solo con sesión;
     dependencias explicadas; sin «sin valor de fábrica» en la zona horaria.
+- 0.2, ronda 2 (2026-12-10): `revisor-spec` sin importantes; `auditor-fable` **APROBADO CON CONDICIONES** (sección
+  8b). Detalles menores corregidos sin otra ronda: dependencia del disparador declarada (LAB-020, LAB-021), LAB-041
+  marcado como propuesta (D-LAB-12) con su criterio, cita a AUD-005 quitada, cabecera alineada con el plan (una SPEC
+  por PR), LAB-R01 hasta LAB-023, «sin datos» definido en D-LAB-4, error del mínimo en la tabla de errores y LAB-R04
+  aclarado.
