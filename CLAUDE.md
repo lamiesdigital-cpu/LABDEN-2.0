@@ -20,6 +20,8 @@ Las reglas del repositorio son las de `AGENTS.md`, comunes a Claude y Codex; se 
 - Subagentes: `revisor-spec`, `revisor-seguridad`, `verificador`, `auditor-de-plan`, `auditor-fable` y `minero-spec`.
   Todos corren en Sonnet salvo `auditor-fable`, que corre en Fable: `.claude/settings.json` apaga
   `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` en este repo para que valga el modelo de cada archivo (David, 2026-12-10).
+- **Llamadas no interactivas** (`claude -p` u otra que lance un agente): siempre con `--model` explícito, `sonnet` por
+  defecto y Fable solo para `auditor-fable`. El modelo de las sesiones interactivas lo elige David (David, 2026-12-10).
 - La auditoría del plan (`AGENTS.md` §2) se lanza con el subagente `auditor-de-plan`, en contexto limpio; nunca la hace
   la misma sesión que escribió el plan.
 - Los ganchos de `.claude/settings.json` (verificar al terminar, vigilar mapas, bloquear secretos y hechos antes de editar)

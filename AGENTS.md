@@ -31,20 +31,29 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
   abrir el PR. Si le gusta, se abre el PR a `dev`; los ajustes que pida se hacen en la misma rama y se le vuelven a
   mostrar. Después, `dev` pasa a `main` con su OK.
 - **A `dev`:** por PR, fusionado con **squash**, después de la verificación local y de los revisores (§5).
-- **Niveles de riesgo** (David, 2026-12-10). Cada PR declara su nivel en la plantilla. **Si hay duda, se toma el más
-  alto.**
-  - **Bajo:** solo documentos `.md`, fuera de `.github/`, `.githooks/`, `.claude/hooks/` y de las migraciones; sin
-    código. El agente hace push, abre el PR y lo fusiona a `dev` con squash por su cuenta **si** el CI sale en verde
-    (leído completo) y el `revisor-spec` no tiene hallazgos importantes. Después le avisa a David con el resumen.
-  - **Medio:** código que no entra en «alto». El agente hace push y abre el PR por su cuenta; para fusionar a `dev`
-    hace falta **un OK de David**, que recibe el resumen de los revisores y del CI.
-  - **Alto:** toca dinero, permisos o autenticación, migraciones, datos personales, despliegue o infraestructura,
-    `.github/workflows`, `.githooks` o `.claude/hooks`, o cambia las reglas de autorización (como esta). Como siempre:
-    **OK de David por acción** (push, PR y fusión).
+- **Niveles de riesgo** (David, 2026-12-10). **El nivel se comprueba, no se declara:** sale de los archivos que toca
+  el PR (`git diff --name-only origin/dev...HEAD`, pegado en el PR) comparados con estas listas; manda el archivo de
+  nivel más alto, y si hay duda, el más alto. El `revisor-spec` verifica que el nivel coincide con los archivos; si no
+  coincide, es un hallazgo importante.
+  - **Alto** (archivos de control y de autoridad, sea cual sea su extensión): `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`,
+    `.claude/` completo, `.github/` completo, `.githooks/`, `scripts/kit/`, `kit.config.json`, `.gitleaks.toml`,
+    `docs/reglas/`, `docs/decisiones/`, `docs/DECISIONES-DISCREPANCIAS-SPEC.md`, `docs/PREGUNTAS-CLIENTE.md`,
+    `docs/AMENAZAS.md` y las migraciones; y todo cambio que toque dinero, permisos o autenticación, datos personales,
+    despliegue o infraestructura, o las reglas de autorización. **OK de David por acción** (push, PR y fusión).
+  - **Medio:** la SPEC (`docs/specs/`), los ADR (`docs/adr/`) y el código que no entra en «alto». El agente hace push
+    y abre el PR por su cuenta; para fusionar a `dev` hace falta **un OK de David**, que recibe el resumen de los
+    revisores y del CI. Si el cambio se ve en pantalla, «primero en local» sigue antes de abrir el PR.
+  - **Bajo** (lista cerrada): solo documentos `.md` de `docs/` que no están en las listas de arriba, y `README.md`;
+    sin código. El agente hace push, abre el PR y lo fusiona a `dev` con squash por su cuenta **si** el CI sale en
+    verde (leído completo) y el `revisor-spec` no tiene hallazgos importantes. Después le avisa a David con el resumen.
+  - **Qué verde vale:** solo el del commit exacto que se fusiona (`gh pr merge --match-head-commit <sha>`); cada push
+    nuevo exige leer otra corrida.
   - **Siempre con OK de David, sin excepción:** pases de `dev` a `main`, producción, despliegues, migraciones en
-    cualquier ambiente real, servicios pagados y cambios de ajustes del repositorio.
+    cualquier ambiente real, servicios pagados y ajustes del repositorio en GitHub. El agente nunca cambia esos
+    ajustes. El plan gratuito de GitHub no protege ramas en repos privados: estas reglas dependen de que el agente
+    las cumpla.
   - Ningún nivel quita gitleaks, los ganchos, los revisores en contexto limpio (§5) ni leer el CI completo antes de
-    decir «verde».
+    decir «verde». Los hallazgos menores de los revisores se corrigen en el mismo PR.
 - **A `main`:** solo por PR de `dev` a `main`, con el OK explícito de David para ese pase, fusionado con **merge commit**
   (nunca squash ni rebase) y sin borrar `dev`. Un OK para una entrega no autoriza las siguientes.
 - Como máximo **un pase de `dev` a `main` por día** (hora de México). Un segundo pase el mismo día solo con OK explícito.
