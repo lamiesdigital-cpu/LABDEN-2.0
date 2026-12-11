@@ -24,10 +24,10 @@
 
 ## Riesgo
 <!-- Nivel: bajo, medio o alto (AGENTS.md §1, «Niveles de riesgo»). Sale de los archivos tocados, no se declara:
-     pega la salida de `git diff --name-only origin/dev...HEAD`. Manda el archivo de nivel más alto; si hay duda, el
-     más alto. Alto: archivos de control y de autoridad (lista en AGENTS.md §1), migraciones, dinero, permisos o
-     autenticación, datos personales, despliegue o infraestructura. Medio: SPEC, ADR y el resto del código.
-     Bajo: solo .md de docs/ fuera de esas listas, y README.md. -->
+     pega la salida de `git diff --name-only --no-renames origin/dev...HEAD`. Manda el archivo de nivel más alto; si
+     hay duda, el más alto. Alto: archivos de control y de autoridad (lista en AGENTS.md §1), migraciones, dinero,
+     permisos o autenticación, datos personales, despliegue o infraestructura. Bajo: solo README.md,
+     docs/LESSONS.md y docs/INCIDENTS.md. Medio: todo lo demás. -->
 **Nivel:** 
 
 ## Cómo se deshace

@@ -14,14 +14,14 @@ Solo revisa; no edita, no corrige, no hace commit, push ni merge. Lee `AGENTS.md
 1. Confirma rama, `HEAD` y `git status`. Distingue los cambios de otras sesiones.
 2. Guarda el diff en `test-results/revision/<rama>-ronda<N>.diff` (Git ignora esa carpeta). Desde la ronda 2, guarda
    también el diff solo de lo que cambió desde la ronda anterior.
-3. Identifica qué pedía la tarea, sus ID de SPEC, los archivos cambiados, el módulo tocado y el «Riesgo» (bajo, medio o
-   alto: alto si toca dinero, permisos, autenticación, migraciones, despliegue, `.github/workflows`, `.githooks` o
-   `.claude/hooks`).
+3. Identifica qué pedía la tarea, sus ID de SPEC, el módulo tocado, los archivos cambiados (con
+   `git diff --name-only --no-renames origin/dev...HEAD` más `git status --porcelain`) y el nivel de riesgo, que sale
+   de esa lista según `AGENTS.md` §1 («Niveles de riesgo»). Pasa la lista y el nivel al `revisor-spec`.
 
 ## 2. Lanzar a los revisores (cada uno en su subagente, en paralelo cuando se pueda)
 - `revisor-spec`: siempre antes de fusionar en `dev`.
 - `verificador`: si el cambio toca pantallas o la API de un módulo.
-- `revisor-seguridad`: si el riesgo es alto, si el cambio toca SQL o migraciones (revisa además rendimiento e índices), y
+- `revisor-seguridad`: si el nivel es alto (cualquier archivo de la lista de alto de `AGENTS.md` §1), si el cambio toca SQL o migraciones (revisa además rendimiento e índices), y
   siempre antes de un PR de `dev` a `main`.
 
 Si la sesión que pide la revisión es la misma que escribió el cambio, la revisión del checklist (paso 3) también va en
