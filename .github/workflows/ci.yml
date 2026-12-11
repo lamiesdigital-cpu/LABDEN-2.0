@@ -106,6 +106,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ steps.config.outputs.node }}
+      - name: Instalar dependencias
+        working-directory: ${{ steps.config.outputs.directorio }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: CI completo del proyecto
         working-directory: ${{ steps.config.outputs.directorio }}
         env:

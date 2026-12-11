@@ -2,28 +2,32 @@
   "_comentario": "Configuración del kit para este proyecto. La leen los ganchos y los scripts de scripts/kit/. Cada comando corre desde 'directorio'. Un comando vacío ('') se salta y se reporta como no configurado.",
   "proyecto": "labden-2.0",
   "directorio": ".",
-  "node": "22",
+  "node": "24",
   "comandos": {
-    "lint": "",
-    "tipos": "",
-    "build": "",
-    "pruebas": "",
-    "verificar": "",
+    "lint": "npm run lint",
+    "tipos": "npm run tipos",
+    "build": "npm run build",
+    "pruebas": "npm run pruebas",
+    "verificar": "npm run verificar",
     "pruebasNavegador": "",
-    "ciCompleto": "",
+    "ciCompleto": "npm run pruebas:base",
     "salud": "",
     "_ciCompleto": "Lo que corre el CI completo a mano antes de pasar dev a main (base de datos real, navegador). Obligatorio llenarlo.",
-    "_pendiente": "lint, tipos, build, pruebas, verificar y pruebasNavegador quedan vacíos porque aún no hay package.json; se llenan en el mismo PR que lo traiga.",
+    "_pendiente": "pruebasNavegador se llena en P10 (Playwright, con su propio OK); salud, solo con clientes en producción.",
     "_salud": "Opcional (salud-semanal.yml). Solo con clientes en producción."
   },
   "rutasDeCodigo": [
-    "src",
     "apps",
     "packages",
     "pruebas",
-    "tests",
+    "scripts/arnes-aislado.mjs",
+    "scripts/sin-omitidas.mjs",
+    "db",
     "package.json",
     "package-lock.json",
+    "tsconfig.base.json",
+    "vitest.config.ts",
+    "eslint.config.js",
     ".github/workflows",
     ".githooks"
   ],
@@ -39,31 +43,24 @@
       "e2e"
     ]
   },
-  "suitesPorCambio": [
-    {
-      "_ejemplo": "Si cambia algo dentro de estas rutas, el verificador corre estas suites de navegador.",
-      "rutas": [
-        "src/modulos/ordenes/"
-      ],
-      "suites": [
-        "pruebas/navegador/ordenes.spec.ts"
-      ]
-    }
-  ],
+  "suitesPorCambio": [],
   "suitesDelNucleo": {
     "rutas": [
-      "src/nucleo/",
+      "packages/servidor/",
+      "packages/config/",
+      "apps/web/src/proxy.ts",
       "package.json",
       "package-lock.json"
     ],
     "suites": [
-      "pruebas/navegador/humo.spec.ts"
+      "pruebas/con-base/humo-base.prueba.ts"
     ]
   },
   "limitesVerificador": {
     "suites": 12,
     "minutos": 15
   },
-  "arnesAislado": "",
-  "_arnesAislado": "Comando que envuelve una suite para correrla con su propia base desechable. Si queda vacío, el verificador solo corre pruebas que no usan base ni navegador."
+  "arnesAislado": "node scripts/arnes-aislado.mjs --",
+  "_arnesAislado": "Comando que envuelve una suite para correrla con su propia base desechable. Si queda vacío, el verificador solo corre pruebas que no usan base ni navegador.",
+  "_suitesPorCambio": "Se llena con las suites de navegador de cada módulo cuando existan (P10)."
 }

@@ -1,0 +1,18 @@
+# Prettier solo revisa el código; la documentación tiene su propio formato (docs/reglas).
+*.md
+docs/
+opcionales/
+pruebas/plantillas/
+pruebas/poc/
+.claude/
+.github/
+package-lock.json
+apps/web/.next/
+apps/*/dist/
+test-results/
+# Archivos del kit (vienen del kit de agentes; su formato no lo fija este proyecto).
+scripts/kit/
+kit.config.json
+skills-lock.json
+pruebas/casos-dorados/
+apps/web/next-env.d.ts

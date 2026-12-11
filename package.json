@@ -1,0 +1,30 @@
+{
+  "name": "labden-2.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "lint": "eslint . && prettier --check .",
+    "tipos": "tsc --noEmit -p . && npm run tipos --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "pruebas": "vitest run --project sin-base",
+    "verificar": "npm run lint && npm run tipos && npm run build && npm run pruebas",
+    "pruebas:base": "node scripts/arnes-aislado.mjs -- npx vitest run --project con-base --reporter=default --reporter=json --outputFile.json=test-results/con-base.json && node scripts/sin-omitidas.mjs test-results/con-base.json"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "eslint": "10.16.0",
+    "pg": "8.23.1",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

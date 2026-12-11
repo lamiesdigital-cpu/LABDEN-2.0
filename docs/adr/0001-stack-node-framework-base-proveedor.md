@@ -112,6 +112,19 @@ en la raíz del monorepo):
 
 `node` pasa de `"22"` a `"24"` en el mismo PR.
 
+**Versión de TypeScript (David, 2026-12-10; PR de P1).** Se fija **TypeScript 6.0.3**, no la 7.0.2 (la última
+publicada), porque `typescript-eslint` 8.75.0 todavía no soporta la 7:
+- su documentación (typescript-eslint.io/users/dependency-versions, consultada el 2026-12-10) declara
+  `>=4.8.4 <6.1.0`, y el anuncio de TypeScript 7.0 dice que la 7.0 «no trae API» y que herramientas como
+  typescript-eslint siguen con la 6.0;
+- prueba local del 2026-12-10: con `typescript@7.0.2`, npm rechaza la instalación (`ERESOLVE`, peer
+  `typescript@">=4.8.4 <6.1.0"`) y, forzada, ESLint se detiene con «typescript-eslint does not support TS 7.0»;
+  con la 6.0.3, `tsc` y ESLint corren bien;
+- Next.js 16.5.1 compila con la 6.0.3 (`next build` en el PR de P1). Su documentación solo soporta la 7 en parte (el
+  CLI `tsc`, no la API).
+
+**La subida a TypeScript 7 va en un PR aparte**, cuando typescript-eslint la soporte (issue 10940 de su repositorio).
+
 ### F. Base en la región de México (documentación oficial de Google Cloud, consultada 2026-12-10)
 - Cloud SQL para PostgreSQL y Cloud Run **existen** en `northamerica-south1` (Querétaro). Cloud SQL ofrece ahí
   PostgreSQL 18 como versión por defecto.

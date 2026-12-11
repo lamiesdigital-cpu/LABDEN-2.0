@@ -1,0 +1,15 @@
+{
+  "name": "@labden/servidor",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "tipos": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@labden/contratos": "*",
+    "hono": "5.0.1"
+  }
+}
