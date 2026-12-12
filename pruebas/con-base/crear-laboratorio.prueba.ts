@@ -9,6 +9,8 @@ import { abrirSesion, estadoEfectivo, ID, renovarSesion, sembrarMundo } from './
 import { crearSello, destinoAlta, hashDe } from './apoyo/permisos.ts';
 
 let base: BaseDePrueba;
+const RESCATE = 'rescate@ejemplo.test';
+const TELEFONO = '5512345678';
 const OPERADOR_SIN_FACTOR = '02000000-0000-4000-8000-000000000000';
 
 interface Alta {
@@ -24,8 +26,8 @@ const crear = (c: Client, a: Alta) =>
   c.query<{ id: string }>('SELECT labden.crear_laboratorio($1, $2, $3, $4, $5, $6) AS id', [
     a.nombre,
     a.zona === undefined ? 'America/Mexico_City' : a.zona,
-    a.rescate ?? 'rescate@ejemplo.test',
-    a.telefono ?? '5512345678',
+    a.rescate ?? RESCATE,
+    a.telefono ?? TELEFONO,
     a.dueno,
     hashDe(a.invitacion ?? `inv-${a.nombre}`),
   ]);
@@ -72,7 +74,12 @@ describe('prueba de concepto, grupo 6: solo el operador crea laboratorios (GEN-0
   });
 
   it('LAB-001 el operador crea un laboratorio', async () => {
-    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta('Laboratorio C', 'duena.c@ejemplo.test'));
+    await crearSello(
+      base,
+      'c-oscar',
+      'crear_laboratorio',
+      destinoAlta('Laboratorio C', 'duena.c@ejemplo.test', RESCATE, TELEFONO),
+    );
     const id = await intentar('c-oscar', { nombre: 'Laboratorio C', dueno: 'duena.c@ejemplo.test' });
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     expect(
@@ -84,7 +91,12 @@ describe('prueba de concepto, grupo 6: solo el operador crea laboratorios (GEN-0
 describe('lo que crea el alta (LAB-003 a LAB-007, LAB-013)', () => {
   let lab = '';
   beforeAll(async () => {
-    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta('Laboratorio D', 'Duena.D@Ejemplo.test'));
+    await crearSello(
+      base,
+      'c-oscar',
+      'crear_laboratorio',
+      destinoAlta('Laboratorio D', 'Duena.D@Ejemplo.test', 'Rescate.D@ejemplo.test', TELEFONO),
+    );
     lab = await intentar('c-oscar', {
       nombre: 'Laboratorio D',
       dueno: 'Duena.D@Ejemplo.test',
@@ -163,7 +175,7 @@ describe('lo que crea el alta (LAB-003 a LAB-007, LAB-013)', () => {
 
 describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
   const ALTA = { nombre: 'Laboratorio E', dueno: 'duena.e@ejemplo.test' };
-  const destino = destinoAlta(ALTA.nombre, ALTA.dueno);
+  const destino = destinoAlta(ALTA.nombre, ALTA.dueno, RESCATE, TELEFONO);
 
   it('GEN-039 sin sello se rechaza y no se crea nada', async () => {
     const antes = await laboratorios();
@@ -189,17 +201,26 @@ describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
     expect(await intentar('c-oscar', ALTA)).toBe('error:42501');
   });
 
-  it('Q3 el mismo sello con otro nombre o con otro correo del dueño se rechaza; con los mismos, funciona una vez', async () => {
+  it('Q3 el mismo sello con otro nombre, otro correo del dueño u otro contacto de rescate se rechaza; con los mismos, funciona una vez', async () => {
     await crearSello(base, 'c-oscar', 'crear_laboratorio', destino);
     expect(await intentar('c-oscar', { ...ALTA, nombre: 'Laboratorio F' })).toBe('error:42501');
     expect(await intentar('c-oscar', { ...ALTA, dueno: 'otra@ejemplo.test' })).toBe('error:42501');
+    // D-P3-4: el sello ata también el contacto de rescate que se vio al reconfirmar.
+    expect(await intentar('c-oscar', { ...ALTA, rescate: 'intruso@ejemplo.test' })).toBe('error:42501');
+    expect(await intentar('c-oscar', { ...ALTA, telefono: '5599999999' })).toBe('error:42501');
     expect(await intentar('c-oscar', ALTA)).toMatch(/^[0-9a-f-]{36}$/);
     expect(await intentar('c-oscar', { ...ALTA, invitacion: 'inv-e-2' })).toBe('error:42501');
   });
 
   it('GEN-039 un sello vencido no vale', async () => {
     // El sello ya nace vencido: un sello no se cambia después de escrito (lo impide su disparador).
-    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta('Laboratorio G', 'g@ejemplo.test'), '-1 second');
+    await crearSello(
+      base,
+      'c-oscar',
+      'crear_laboratorio',
+      destinoAlta('Laboratorio G', 'g@ejemplo.test', RESCATE, TELEFONO),
+      '-1 second',
+    );
     expect(await intentar('c-oscar', { nombre: 'Laboratorio G', dueno: 'g@ejemplo.test' })).toBe('error:42501');
   });
 
@@ -219,10 +240,15 @@ describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
 
   it('A3 un sello usado no se reanima ni cambia de destino, ni siquiera por la dueña de las tablas', async () => {
     const alta = { nombre: 'Laboratorio U', dueno: 'u@ejemplo.test' };
-    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta(alta.nombre, alta.dueno));
+    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta(alta.nombre, alta.dueno, RESCATE, TELEFONO));
     expect(await intentar('c-oscar', alta)).toMatch(/^[0-9a-f-]{36}$/);
     // Un sello sin usar propio de esta prueba, para que el segundo UPDATE no dependa de lo que dejaron las anteriores.
-    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta('Laboratorio U2', 'u2@ejemplo.test'));
+    await crearSello(
+      base,
+      'c-oscar',
+      'crear_laboratorio',
+      destinoAlta('Laboratorio U2', 'u2@ejemplo.test', RESCATE, TELEFONO),
+    );
     await base.transaccionAdmin(async (a) => {
       await rechaza(
         a,
@@ -233,7 +259,7 @@ describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
       await rechaza(
         a,
         'UPDATE labden.sellos_reconfirmacion SET destino = $1 WHERE usado_en IS NULL',
-        [destinoAlta('X', 'x@ejemplo.test')],
+        [destinoAlta('X', 'x@ejemplo.test', RESCATE, TELEFONO)],
         ['42501'],
       );
     });
@@ -250,7 +276,7 @@ describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
 
   it('A3 dos llamadas a la vez con el mismo sello: una falla', async () => {
     const alta = { nombre: 'Laboratorio H', dueno: 'h@ejemplo.test' };
-    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta(alta.nombre, alta.dueno));
+    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta(alta.nombre, alta.dueno, RESCATE, TELEFONO));
     const t1 = await base.cliente('labden_app');
     const t2 = await base.cliente('labden_app');
     for (const t of [t1, t2]) {
@@ -274,13 +300,18 @@ describe('quién puede (GEN-008, GEN-038, C7)', () => {
   const ALTA = { nombre: 'Laboratorio I', dueno: 'i@ejemplo.test' };
 
   it('C7 desde un acompañamiento se rechaza', async () => {
-    await crearSello(base, 'c-oscar-acomp', 'crear_laboratorio', destinoAlta(ALTA.nombre, ALTA.dueno));
+    await crearSello(
+      base,
+      'c-oscar-acomp',
+      'crear_laboratorio',
+      destinoAlta(ALTA.nombre, ALTA.dueno, RESCATE, TELEFONO),
+    );
     expect(await estadoEfectivo(base, 'c-oscar-acomp')).toBe('pasado');
     expect(await intentar('c-oscar-acomp', ALTA)).toBe('error:42501');
   });
 
   it('LAB-002 un operador sin el factor pasado no crea', async () => {
-    await crearSello(base, 'c-otro', 'crear_laboratorio', destinoAlta(ALTA.nombre, ALTA.dueno));
+    await crearSello(base, 'c-otro', 'crear_laboratorio', destinoAlta(ALTA.nombre, ALTA.dueno, RESCATE, TELEFONO));
     expect(await intentar('c-otro', ALTA)).toBe('error:42501');
   });
 
@@ -303,7 +334,12 @@ describe('quién puede (GEN-008, GEN-038, C7)', () => {
 
 describe('datos del alta (LAB-004, LAB-011, LAB-013, LAB-014, GEN-122)', () => {
   async function conSello(a: Alta): Promise<string> {
-    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta(a.nombre, a.dueno));
+    await crearSello(
+      base,
+      'c-oscar',
+      'crear_laboratorio',
+      destinoAlta(a.nombre, a.dueno, a.rescate ?? RESCATE, a.telefono ?? TELEFONO),
+    );
     return intentar('c-oscar', a);
   }
 

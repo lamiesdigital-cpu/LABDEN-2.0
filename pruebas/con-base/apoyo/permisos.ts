@@ -20,15 +20,27 @@ function recortarEspacios(texto: string): string {
   return texto.replace(/^ +| +$/g, '');
 }
 
-/** El destino del sello de `crear_laboratorio` (Q3): `sha256(nombre ‖ 0x00 ‖ correo del dueño)`, ya normalizados. */
-export function destinoAlta(nombre: string, correoDueno: string): Buffer {
+/**
+ * El destino del sello de `crear_laboratorio` (Q3, D-P3-4): `sha256(nombre ‖ 0x00 ‖ correo del dueño ‖ 0x00 ‖ correo de
+ * rescate ‖ 0x00 ‖ teléfono de rescate)`, ya normalizados como los normaliza la base.
+ */
+export function destinoAlta(
+  nombre: string,
+  correoDueno: string,
+  correoRescate: string,
+  telefonoRescate: string,
+): Buffer {
+  const partes = [
+    recortarEspacios(nombre).normalize('NFC'),
+    normalizarCorreo(correoDueno),
+    normalizarCorreo(correoRescate),
+    recortarEspacios(telefonoRescate),
+  ];
   return createHash('sha256')
     .update(
-      Buffer.concat([
-        Buffer.from(recortarEspacios(nombre).normalize('NFC'), 'utf8'),
-        Buffer.from([0]),
-        Buffer.from(normalizarCorreo(correoDueno), 'utf8'),
-      ]),
+      Buffer.concat(
+        partes.flatMap((p, i) => (i === 0 ? [Buffer.from(p, 'utf8')] : [Buffer.from([0]), Buffer.from(p, 'utf8')])),
+      ),
     )
     .digest();
 }

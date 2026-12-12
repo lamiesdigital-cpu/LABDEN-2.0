@@ -207,9 +207,14 @@ describe('cálculo de permisos (ACC-042, GEN-012, GEN-014)', () => {
     expect(await tiene('p-dora-b', 'configurar_laboratorio')).toBe(false);
   });
 
-  it('D-AUD-1 el titular trae siempre «consultar la bitácora» además del protegido (sin factor no usa el protegido)', async () => {
-    // Dora no tiene factor: su sesión es `sin_factor` y el protegido no vale (A8); `consultar_bitacora` no lo exige.
-    expect(await mios('p-dora-b')).toEqual(['consultar_bitacora']);
+  it('D-P3-5 lo que llega por ser titular exige el factor: sin él, Dora no usa ni el protegido ni la bitácora en B', async () => {
+    // Dora no tiene factor: su sesión es `sin_factor`. En B es titular y nada le llega por un rol (D-AUD-1, D-P3-5).
+    expect(await mios('p-dora-b')).toEqual([]);
+    expect(await tiene('p-dora-b', 'consultar_bitacora')).toBe(false);
+  });
+
+  it('D-P3-5 quien trae «consultar la bitácora» por su rol (Administrador) la usa sin factor, como antes', async () => {
+    expect(await tiene('p-dora-a', 'consultar_bitacora')).toBe(true);
   });
 
   it('ACC-071 el usuario del portal no tiene ningún permiso interno', async () => {
@@ -409,7 +414,7 @@ describe('bitácora: lectura con «consultar la bitácora» (Q2, AUD-030, D-AUD-
     });
   });
 
-  it('D-AUD-1 el titular la lee aunque no tenga un rol que la traiga', async () => {
+  it('D-AUD-1 D-P3-5 el titular con el factor pasado la lee aunque no tenga un rol que la traiga', async () => {
     await app(TOKEN_TITULAR, async (c) => {
       expect(await contar(c, 'SELECT id FROM labden.bitacora')).toBeGreaterThan(0);
     });

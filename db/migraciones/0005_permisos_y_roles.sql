@@ -143,16 +143,19 @@ $$;
 
 -- Interna: los permisos de una relación personal activa, sin mirar el factor (lo mira quien la usa). Unión de sus roles
 -- (ACC-042) más, si es titular con el protegido vigente, `administrar_accesos` (GEN-020) y `consultar_bitacora` (D-AUD-1).
--- La usan `mis_permisos` y, para volver a comprobar a quien invitó, `aceptar_invitacion` (0006).
-CREATE FUNCTION labden.permisos_de_relacion(p_laboratorio uuid, p_relacion uuid) RETURNS SETOF text
+-- `por_titular` dice si el permiso llegó por ser titular: así llegado, exige el segundo factor (D-P3-5). Un permiso que
+-- llega por las dos vías sale dos veces, una por cada una. La usan `mis_permisos` y, para volver a comprobar a quien
+-- invitó, `aceptar_invitacion` (0006).
+CREATE FUNCTION labden.permisos_de_relacion(p_laboratorio uuid, p_relacion uuid)
+RETURNS TABLE (codigo text, por_titular boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  SELECT rp.permiso_codigo
+  SELECT rp.permiso_codigo, false
   FROM labden.persona_laboratorio pl
   JOIN labden.roles_personas rpe ON rpe.laboratorio_id = pl.laboratorio_id AND rpe.relacion_id = pl.id
   JOIN labden.roles_permisos rp ON rp.laboratorio_id = rpe.laboratorio_id AND rp.rol_id = rpe.rol_id
   WHERE pl.laboratorio_id = p_laboratorio AND pl.id = p_relacion AND pl.estado = 'activa' AND pl.tipo = 'personal'
   UNION
-  SELECT t.codigo
+  SELECT t.codigo, true
   FROM labden.persona_laboratorio pl
   CROSS JOIN unnest(ARRAY['administrar_accesos', 'consultar_bitacora']) AS t(codigo)
   WHERE pl.laboratorio_id = p_laboratorio AND pl.id = p_relacion AND pl.estado = 'activa' AND pl.tipo = 'personal'
@@ -161,16 +164,18 @@ $$;
 
 -- Los permisos efectivos de la sesión (ACC-042, GEN-012): solo modo normal y relación personal activa en el laboratorio
 -- de la sesión; el operador no tiene permisos de laboratorio (GEN-011). Un permiso que exige el segundo factor, o el
--- protegido, solo vale con el factor pasado en esta sesión según el estado efectivo (A8, ACC-030, GEN-038).
+-- protegido, solo vale con el factor pasado en esta sesión según el estado efectivo (A8, ACC-030, GEN-038). Lo que llega
+-- por ser titular, también: el titular lee la bitácora solo con el factor pasado; quien la trae por su rol (el
+-- Administrador) la lee como cualquier permiso que no lo exige (D-P3-5, David 2026-12-12).
 CREATE FUNCTION labden.mis_permisos() RETURNS SETOF text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   SELECT DISTINCT p.codigo
   FROM labden.sesion_vigente() v
   JOIN labden.persona_laboratorio pl ON pl.laboratorio_id = v.laboratorio_id AND pl.persona_id = v.persona_id
-  CROSS JOIN LATERAL labden.permisos_de_relacion(pl.laboratorio_id, pl.id) AS p(codigo)
+  CROSS JOIN LATERAL labden.permisos_de_relacion(pl.laboratorio_id, pl.id) AS p
   JOIN labden.permisos k ON k.codigo = p.codigo
   WHERE v.modo = 'normal'
-    AND (v.estado_efectivo = 'pasado' OR NOT (k.exige_segundo_factor OR NOT k.asignable_a_rol))
+    AND (v.estado_efectivo = 'pasado' OR NOT (k.exige_segundo_factor OR NOT k.asignable_a_rol OR p.por_titular))
   ORDER BY 1
 $$;
 
@@ -251,7 +256,9 @@ GRANT SELECT (laboratorio_id, id, creada_en, autor_relacion_id, es_operador, mod
 -- Catálogo de partida (ACC-044; los permisos de otros módulos los agrega cada módulo en su migración) ------------------
 INSERT INTO labden.permisos (codigo, descripcion, modulo, exige_segundo_factor, asignable_a_rol) VALUES
   ('configurar_laboratorio', 'Configurar los datos del laboratorio', 'laboratorio', false, true),
-  ('gestionar_equipo', 'Gestionar el equipo: invitar personal, asignar roles, suspender', 'acceso', false, true),
+  -- GEN-009, ACC-060: dar acceso no está aquí, es del permiso protegido (prevalece la SPEC, David 2026-12-12).
+  ('gestionar_equipo', 'Gestionar el equipo: ver la lista del personal y editar sus datos de trabajo que no dan acceso',
+   'acceso', false, true),
   ('gestionar_clientes_portal', 'Gestionar a los clientes del laboratorio en el portal', 'acceso', false, true),
   ('consultar_bitacora', 'Consultar la bitácora del laboratorio', 'auditoria', false, true),
   -- GEN-020: el permiso protegido; no se asigna a un rol y exige el segundo factor (GEN-038).

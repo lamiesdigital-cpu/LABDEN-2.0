@@ -57,7 +57,8 @@ CREATE TRIGGER permiso_protegido_rescate BEFORE INSERT ON labden.permiso_protegi
   FOR EACH ROW EXECUTE FUNCTION labden.permiso_protegido_rescate();
 
 -- GEN-008, LAB-001 a LAB-007: solo el operador, en modo normal, con el factor pasado y un sello de `crear_laboratorio` de
--- esta misma sesión cuyo destino es el nombre y el correo del dueño que recibe la función (Q3). Todo en una transacción:
+-- esta misma sesión cuyo destino es lo que la persona vio al reconfirmar: el nombre, el correo del dueño y el correo y el
+-- teléfono de rescate que recibe la función (Q3; los de rescate, D-P3-4, David 2026-12-12). Todo en una transacción:
 -- si algo falla, incluida la bitácora, no queda nada (GEN-122). No consulta `cuentas`: la respuesta es la misma exista o
 -- no una cuenta con ese correo (LAB-004).
 CREATE FUNCTION labden.crear_laboratorio(p_nombre text, p_zona_horaria text, p_correo_rescate text, p_telefono_rescate text,
@@ -68,6 +69,7 @@ DECLARE
   v_nombre text := normalize(btrim(p_nombre), NFC);
   v_correo text := labden.normalizar_correo(p_correo_dueno);
   v_rescate text := labden.normalizar_correo(p_correo_rescate);
+  v_telefono text := btrim(p_telefono_rescate);
   v_laboratorio uuid;
   v_administrador uuid;
   v_invitacion uuid;
@@ -83,15 +85,18 @@ BEGIN
   IF labden.correos_equivalentes(v_rescate, v_correo) THEN
     RAISE EXCEPTION 'el correo de rescate no puede ser el del dueño' USING ERRCODE = '23514';
   END IF;
-  -- A3, A4, Q3: el destino lo recalcula la función con sus propios argumentos.
-  IF v_nombre IS NULL OR v_correo IS NULL OR NOT labden.consumir_sello('crear_laboratorio',
-       sha256(convert_to(v_nombre, 'UTF8') || '\x00'::bytea || convert_to(v_correo, 'UTF8'))) THEN
+  -- A3, A4, Q3, D-P3-4: el destino lo recalcula la función con sus propios argumentos ya normalizados, separados por un
+  -- byte 0x00 (que un texto de PostgreSQL no puede contener): nombre ‖ correo del dueño ‖ correo de rescate ‖ teléfono.
+  IF v_nombre IS NULL OR v_correo IS NULL OR v_rescate IS NULL OR v_telefono IS NULL
+     OR NOT labden.consumir_sello('crear_laboratorio',
+       sha256(convert_to(v_nombre, 'UTF8') || '\x00'::bytea || convert_to(v_correo, 'UTF8') || '\x00'::bytea
+              || convert_to(v_rescate, 'UTF8') || '\x00'::bytea || convert_to(v_telefono, 'UTF8'))) THEN
     RAISE EXCEPTION 'falta la reconfirmación' USING ERRCODE = '42501';
   END IF;
 
   INSERT INTO labden.laboratorios (nombre, zona_horaria, creado_por) VALUES (v_nombre, p_zona_horaria, v_persona)
   RETURNING id INTO v_laboratorio;
-  INSERT INTO labden.contactos_rescate (laboratorio_id, correo, telefono) VALUES (v_laboratorio, v_rescate, btrim(p_telefono_rescate));
+  INSERT INTO labden.contactos_rescate (laboratorio_id, correo, telefono) VALUES (v_laboratorio, v_rescate, v_telefono);
   PERFORM labden.instanciar_roles_de_partida(v_laboratorio);
   SELECT r.id INTO v_administrador FROM labden.roles r
    WHERE r.laboratorio_id = v_laboratorio AND r.clave_partida = 'administrador';

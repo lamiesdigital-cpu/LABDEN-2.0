@@ -118,7 +118,7 @@ BEGIN
   -- estricta; se le presenta a David en el PR de P3b.
   IF v_inv.origen = 'titular' THEN
     v_invitador := v_inv.invitada_por_relacion_id;
-    v_permisos := ARRAY(SELECT labden.permisos_de_relacion(v_inv.laboratorio_id, v_invitador));
+    v_permisos := ARRAY(SELECT p.codigo FROM labden.permisos_de_relacion(v_inv.laboratorio_id, v_invitador) p);
     IF (v_inv.tipo_relacion = 'personal' AND NOT ('administrar_accesos' = ANY (v_permisos)))
        OR (v_inv.tipo_relacion = 'portal' AND NOT ('gestionar_clientes_portal' = ANY (v_permisos)))
        OR EXISTS (SELECT 1 FROM labden.roles_permisos rp

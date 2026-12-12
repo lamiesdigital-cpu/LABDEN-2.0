@@ -41,7 +41,9 @@ registro de la cuenta: lo escriben P3 y P5; su consulta por la propia persona (A
 
 - **Quién trae «consultar la bitácora»:** decidido (D-AUD-1): el rol de partida **Administrador** y, siempre, cada
   **titular del permiso protegido**, para que el laboratorio nunca pierda la vista de los avisos de acompañamiento
-  aunque salga su último Administrador. La bitácora dice quién hizo qué con el dinero y con los accesos; en WL la
+  aunque salga su último Administrador. Lo que llega **por ser titular** se usa solo con el **segundo factor
+  pasado** en esa sesión, como el permiso protegido; quien lo trae por su rol (Administrador) lo usa igual que antes
+  (decidido por David, 2026-12-12, D-P3-5 del plan de P3). La bitácora dice quién hizo qué con el dinero y con los accesos; en WL la
   pantalla de auditoría es del panel del superadmin (capacidad 17).
 - La bitácora del laboratorio puede mostrar **acciones de dinero** (GEN-120). Decidido (D-AUD-2): quien no tenga el permiso
   de ver esas cifras (GEN-017) ve que la acción ocurrió, pero **no los importes**.
