@@ -87,8 +87,10 @@
         }
       },
       "labden_funciones": {
-        "tabla": ["SELECT"],
-        "columnas": {}
+        "tabla": [],
+        "columnas": {
+          "SELECT": ["persona_id"]
+        }
       },
       "labden_respaldo": {
         "tabla": ["SELECT"],
@@ -124,9 +126,10 @@
         }
       },
       "labden_funciones": {
-        "tabla": ["SELECT"],
+        "tabla": [],
         "columnas": {
-          "INSERT": ["hash", "tipo", "cuenta_id", "vence", "creado_en"],
+          "INSERT": ["hash", "tipo", "cuenta_id", "vence"],
+          "SELECT": ["tipo", "cuenta_id", "usado_en"],
           "UPDATE": ["usado_en"]
         }
       },

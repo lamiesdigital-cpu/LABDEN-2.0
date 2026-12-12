@@ -1,6 +1,15 @@
 // Correo en archivo, solo para local (plan de P3, sección 12, «El enlace del primer operador»): el enlace del primer
 // operador se escribe en un archivo 0600 fuera del repositorio y nunca en la consola ni en un registro.
-import { lstatSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,6 +44,17 @@ describe('CorreoEnArchivoLocal', () => {
     writeFileSync(ruta, '', { mode: 0o644 });
     await new CorreoEnArchivoLocal(ruta, LOCAL).enviar({ para: 'a@ejemplo.test', asunto: 'x', texto: 'y' });
     expect(lstatSync(ruta).mode & 0o777).toBe(0o600);
+  });
+
+  it('se niega si la carpeta ya existía con permisos para otros, y no escribe nada', async () => {
+    const abierta = join(carpeta, 'abierta');
+    mkdirSync(abierta, { mode: 0o755 });
+    chmodSync(abierta, 0o755);
+    const ruta = join(abierta, 'correos.jsonl');
+    await expect(
+      new CorreoEnArchivoLocal(ruta, LOCAL).enviar({ para: 'a@ejemplo.test', asunto: 'x', texto: 'y' }),
+    ).rejects.toThrow('0700');
+    expect(() => lstatSync(ruta)).toThrow();
   });
 
   it('no escribe a través de un enlace simbólico', async () => {

@@ -997,22 +997,26 @@ principal; Q16 a Q25, recomendaciones adoptadas.
   - 7.3: `mi_registro_de_cuenta(p_limite, p_antes_en, p_antes_id)`: el cursor lleva la hora **y** el identificador
     (SPEC de AUD 7c.4: «paginación por cursor (hora e identificador)»), los dos o ninguno, y el límite va de 1 a 100.
     Solo devuelve entradas a una sesión vigente en modo normal (con o sin laboratorio elegido): en acompañamiento o con
-    la sesión `pendiente` no devuelve nada.
+    la sesión `pendiente` no devuelve nada. La hora del cursor tiene microsegundos: P5 y P9 la llevan como texto, no
+    como `Date`, que la corta a milisegundos y saltaría entradas (prueba con dos entradas a la misma hora).
   - 6.5: `eventos_cuenta` siembra solo `recuperacion_pedida`, el evento que escribe una función de P3. Que
     `instalar_primer_operador` lo escriba en el registro de la cuenta es del agente: AUD-040 cuenta «enlaces de
     recuperación pedidos». P5 y P6 agregan los demás eventos de ACC-081 con la función que los escribe.
   - 7.3: `instalar_primer_operador` además rechaza si ya existe una cuenta con ese correo que no es operador (la
     instalación no convierte una cuenta en operador); invalida el enlace anterior marcándolo usado (ADR-0008 sección 4:
     un enlace nuevo invalida los anteriores del mismo tipo); se ordena con un candado de transacción; devuelve
-    `creado` o `reemitido`. Interna nueva: `escribir_registro_cuenta`.
+    `creado` o `reemitido`. Interna nueva: `escribir_registro_cuenta`. `labden_funciones` recibe solo las columnas que
+    usa: `persona_id` de `credenciales`, `cuenta_id`, `tipo` y `usado_en` de `enlaces`, y no escribe `creado_en`
+    (`revisor-seguridad`, menor 1).
   - 0009: `labden_dueno` conserva `UPDATE (id)` sobre `bitacora_cuentas`, con la misma salvedad de la llave foránea
     que la bitácora (registro de P3a).
   - `instalar`, paso 3, en `db/primer-operador.ts`: corre solo si llegan `LABDEN_PRIMER_OPERADOR_CORREO` y
     `LABDEN_PRIMER_OPERADOR_NOMBRE` (con `LABDEN_ORIGEN`), y solo en local con el criterio de ADR-0008 sección 3.1
     (`motivoNoLocal` en `db/entorno.ts`). Fuera de local no arranca y no toca la base. La función y el envío del correo
     van en una transacción: si el correo no sale, no queda nada. El correo en archivo (`CorreoEnArchivoLocal`) va por
-    omisión a la carpeta temporal del sistema, fuera del repositorio, o a `LABDEN_CORREO_ARCHIVO`. La ruta del enlace,
-    `/recuperar#<token>`, es provisional: la fija P5.
+    omisión a `~/.labden/correo-local/`, una carpeta 0700 de quien instala y fuera del repositorio, o a
+    `LABDEN_CORREO_ARCHIVO`; comprueba la carpeta y el archivo ya abierto (dueño y permisos). El enlace es el de ADR-0008
+    sección 4: `<origen>/auth/enlace#<token>`.
   - `instalar` se niega sobre una base que no es UTF8 (`auditor-fable`, recomendación 5 de la ronda 2 de P3a).
   - Semillas: `db/semillas/sembrar.ts` (`npm run bd:semillas`), con la conexión de administración de la base local y
     en una transacción; se niegan si la base ya tiene laboratorios. `docker-compose.yml` levanta la base local con la

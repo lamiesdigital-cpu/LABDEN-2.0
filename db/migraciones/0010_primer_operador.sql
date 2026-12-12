@@ -6,9 +6,12 @@ GRANT CREATE ON SCHEMA labden TO labden_funciones;
 -- Crear la cuenta: solo correo y nombre, como `labden_auth` (0001); `activa` nace en su valor por defecto.
 GRANT INSERT (correo, nombre) ON labden.cuentas TO labden_funciones;
 CREATE POLICY funciones_crea ON labden.cuentas FOR INSERT TO labden_funciones WITH CHECK (true);
--- Saber si el operador ya activó su cuenta (Q9) y emitir el enlace, o invalidar el anterior marcándolo usado.
-GRANT SELECT ON labden.credenciales TO labden_funciones;
-GRANT SELECT, INSERT (hash, tipo, cuenta_id, vence, creado_en) ON labden.enlaces TO labden_funciones;
+-- Saber si el operador ya activó su cuenta (Q9) y emitir el enlace, o invalidar el anterior marcándolo usado. Solo las
+-- columnas que usa: ni los hashes de las contraseñas ni los de los enlaces, y `creado_en` la pone la base (0002), así
+-- que nadie mueve el origen del tope de 15 minutos (revisor-seguridad, menor 1).
+GRANT SELECT (persona_id) ON labden.credenciales TO labden_funciones;
+GRANT SELECT (cuenta_id, tipo, usado_en) ON labden.enlaces TO labden_funciones;
+GRANT INSERT (hash, tipo, cuenta_id, vence) ON labden.enlaces TO labden_funciones;
 GRANT UPDATE (usado_en) ON labden.enlaces TO labden_funciones;
 
 SET LOCAL ROLE labden_funciones;
@@ -29,7 +32,6 @@ DECLARE
   v_cuenta uuid;
   v_operador uuid;
   v_resultado text;
-  v_ahora timestamptz;
 BEGIN
   IF v_correo IS NULL OR p_nombre IS NULL OR p_enlace_hash IS NULL THEN
     RAISE EXCEPTION 'faltan el correo, el nombre o el hash del enlace' USING ERRCODE = '22004';
@@ -64,9 +66,9 @@ BEGIN
     v_resultado := 'creado';
   END IF;
 
-  v_ahora := clock_timestamp();
-  INSERT INTO labden.enlaces (hash, tipo, cuenta_id, vence, creado_en)
-  VALUES (p_enlace_hash, 'recuperacion', v_operador, v_ahora + interval '15 minutes', v_ahora);
+  -- `creado_en` toma su valor por defecto al insertar, después de calcular `vence`: el CHECK de 15 minutos se cumple.
+  INSERT INTO labden.enlaces (hash, tipo, cuenta_id, vence)
+  VALUES (p_enlace_hash, 'recuperacion', v_operador, clock_timestamp() + interval '15 minutes');
   PERFORM labden.escribir_registro_cuenta(v_operador, 'recuperacion_pedida');
   RETURN v_resultado;
 END $$;

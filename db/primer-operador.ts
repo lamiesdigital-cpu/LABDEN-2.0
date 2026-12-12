@@ -18,10 +18,10 @@ export type ResultadoPrimerOperador = { tipo: 'creado' } | { tipo: 'reemitido' }
 export const ASUNTO_PRIMER_OPERADOR = 'Activa tu cuenta de operador de LABDEN';
 
 /**
- * La página que canjea el enlace la construye P5. El token va después de `#`: así no viaja en la URL que llega al
- * servidor (ADR-0008 sección 4). Si P5 cambia la ruta, cambia aquí también.
+ * La página que canjea el enlace (P5) es la de ADR-0008 sección 4: «El correo trae `https://…/auth/enlace#<token>`».
+ * El token va después de `#`: así no viaja en la URL que llega al servidor.
  */
-export const RUTA_ENLACE_RECUPERACION = '/recuperar';
+export const RUTA_ENLACE = '/auth/enlace';
 
 export function textoPrimerOperador(enlace: string): string {
   return [
@@ -38,7 +38,7 @@ export async function instalarPrimerOperador(
 ): Promise<ResultadoPrimerOperador> {
   const token = randomBytes(32).toString('base64url');
   const hash = createHash('sha256').update(token, 'utf8').digest();
-  const enlace = `${datos.origen}${RUTA_ENLACE_RECUPERACION}#${token}`;
+  const enlace = `${datos.origen}${RUTA_ENLACE}#${token}`;
   await dueno.query('BEGIN');
   try {
     const r = await dueno.query<{ resultado: string }>(

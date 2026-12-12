@@ -1,6 +1,6 @@
 // Variables de entorno de la instalación y las migraciones (plan de P3, 5.2; GEN-150, D8).
 // Se validan con @labden/config: si falta una o es débil, la corrida no arranca y el mensaje nunca repite su valor.
-import { tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { cargarConfiguracion, ErrorDeConfiguracion, origen, secretoFuerte } from '@labden/config';
 import { z } from 'zod';
@@ -120,20 +120,21 @@ export function motivoNoLocal(entorno: Record<string, string | undefined>, urlBa
   if (entorno['NODE_ENV'] === 'production') return 'NODE_ENV=production';
   const plataforma = VARIABLES_DE_PLATAFORMA.find((v) => entorno[v] !== undefined);
   if (plataforma) return `hay una variable de plataforma gestionada (${plataforma})`;
-  let servidor: string;
-  try {
-    servidor = new URL(urlBase).hostname;
-  } catch {
-    return 'la dirección de la base no es válida';
+  // `host` y `hostaddr` en la consulta pisan el servidor de la URL para `pg`: mismo criterio que `urlSegura`
+  // (revisor-spec, menor 2).
+  if (!URL.canParse(urlBase)) return 'la dirección de la base no es válida';
+  const u = new URL(urlBase);
+  if (u.searchParams.has('host') || u.searchParams.has('hostaddr') || u.searchParams.getAll('sslmode').length > 1) {
+    return 'la dirección de la base trae host, hostaddr o sslmode repetido en la consulta';
   }
-  return SERVIDORES_LOCALES.has(servidor) ? null : 'la base no está en esta máquina';
+  return SERVIDORES_LOCALES.has(u.hostname) ? null : 'la base no está en esta máquina';
 }
 
 export interface EntornoPrimerOperador {
   correo: string;
   nombre: string;
   origen: string;
-  /** Dónde deja el correo `CorreoEnArchivoLocal`: fuera del repositorio. */
+  /** Dónde deja el correo `CorreoEnArchivoLocal`: fuera del repositorio, en una carpeta propia del usuario. */
   archivoCorreo: string;
 }
 
@@ -170,6 +171,6 @@ export function cargarEntornoPrimerOperador(
     correo: e.LABDEN_PRIMER_OPERADOR_CORREO,
     nombre: e.LABDEN_PRIMER_OPERADOR_NOMBRE,
     origen: e.LABDEN_ORIGEN,
-    archivoCorreo: e.LABDEN_CORREO_ARCHIVO ?? join(tmpdir(), 'labden-correo-local', 'correos.jsonl'),
+    archivoCorreo: e.LABDEN_CORREO_ARCHIVO ?? join(homedir(), '.labden', 'correo-local', 'correos.jsonl'),
   };
 }

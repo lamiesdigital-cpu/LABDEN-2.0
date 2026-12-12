@@ -27,7 +27,7 @@ let carpeta: string;
 /** El token es lo que va después de `#` en el enlace del último correo enviado. */
 function tokenDe(correo: CorreoFalsoLocal): string {
   const texto = correo.enviados().at(-1)?.texto ?? '';
-  const token = /\/recuperar#([A-Za-z0-9_-]+)/.exec(texto)?.[1];
+  const token = /\/auth\/enlace#([A-Za-z0-9_-]+)/.exec(texto)?.[1];
   if (!token) throw new Error('el correo no trae el enlace');
   return token;
 }
@@ -71,7 +71,9 @@ describe('instalar_primer_operador (A11)', () => {
     expect(otros).toEqual([]);
     expect(enlace?.tipo).toBe('recuperacion');
     expect(enlace?.usado_en).toBeNull();
-    expect(Number(enlace?.minutos)).toBe(15);
+    // `vence` se calcula un instante antes de que la base ponga `creado_en`.
+    expect(Number(enlace?.minutos)).toBeCloseTo(15, 3);
+    expect(Number(enlace?.minutos)).toBeLessThanOrEqual(15);
     expect(enlace?.hash.equals(hashDe(token))).toBe(true);
   });
 
@@ -214,7 +216,7 @@ describe('node db/instalar.ts con el primer operador (A11, GEN-150)', () => {
       // Control: el registro sí está encendido y ve la llamada.
       expect(registro).toContain('instalar_primer_operador');
       const mensaje = JSON.parse(readFileSync(archivo, 'utf8').trim().split('\n').at(-1) ?? '{}') as { texto?: string };
-      const enlace = /http\S+\/recuperar#[A-Za-z0-9_-]+/.exec(mensaje.texto ?? '')?.[0];
+      const enlace = /http\S+\/auth\/enlace#[A-Za-z0-9_-]+/.exec(mensaje.texto ?? '')?.[0];
       const token = enlace?.split('#')[1];
       expect(token).toBeDefined();
       for (const salida of [r.stdout, r.stderr, registro]) {

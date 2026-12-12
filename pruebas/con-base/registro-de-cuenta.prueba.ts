@@ -22,6 +22,18 @@ const leerMio = (token: string, limite = 50, antesEn: string | null = null, ante
     ),
   );
 
+/** La hora del cursor como texto, con sus microsegundos: un `Date` de JavaScript la corta a milisegundos (7c.4). */
+const horaExacta = async (id: string | undefined): Promise<string | null> =>
+  id === undefined
+    ? null
+    : ((
+        await filas<{ h: string }>(
+          base.admin,
+          'SELECT creada_en::text AS h FROM labden.bitacora_cuentas WHERE id = $1',
+          [id],
+        )
+      )[0]?.h ?? null);
+
 beforeAll(async () => {
   base = await crearBase();
   await sembrarMundo(base);
@@ -226,8 +238,28 @@ describe('mi_registro_de_cuenta (AUD-040, AUD-041)', () => {
     const primera = await leerMio('rc-ana', 2);
     expect(primera).toEqual(todas.slice(0, 2));
     const ultima = primera[1];
-    const segunda = await leerMio('rc-ana', 2, ultima?.creada_en.toISOString() ?? null, ultima?.id ?? null);
+    const segunda = await leerMio('rc-ana', 2, await horaExacta(ultima?.id), ultima?.id ?? null);
     expect(segunda).toEqual(todas.slice(2));
+  });
+
+  it('AUD-040 7c.4 dos entradas con la misma hora exacta no se saltan: el identificador desempata', async () => {
+    const fede = 'f1000000-0000-4000-8000-000000000000';
+    await base.admin.query("INSERT INTO labden.cuentas (id, correo, nombre) VALUES ($1, 'fede@ejemplo.test', 'Fede')", [
+      fede,
+    ]);
+    // Dos entradas con la misma hora, al microsegundo (las siembra el administrador: la función pone siempre la hora).
+    await base.admin.query(
+      `INSERT INTO labden.bitacora_cuentas (persona_id, evento, creada_en)
+       SELECT $1, 'recuperacion_pedida', h FROM (SELECT clock_timestamp() AS h) t, generate_series(1, 2)`,
+      [fede],
+    );
+    await abrirSesion(base, 'rc-fede', { persona: fede });
+    const primera = await leerMio('rc-fede', 1);
+    const segunda = await leerMio('rc-fede', 1, await horaExacta(primera[0]?.id), primera[0]?.id ?? null);
+    expect(primera).toHaveLength(1);
+    expect(segunda).toHaveLength(1);
+    expect(segunda[0]?.id).not.toBe(primera[0]?.id);
+    expect(await leerMio('rc-fede', 1, await horaExacta(segunda[0]?.id), segunda[0]?.id ?? null)).toEqual([]);
   });
 
   it('AUD-040 un cursor a medias o un límite fuera de 1 a 100 se rechaza', async () => {

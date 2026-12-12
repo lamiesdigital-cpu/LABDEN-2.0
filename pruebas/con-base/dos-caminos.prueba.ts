@@ -158,6 +158,8 @@ describe('las semillas se niegan a correr fuera de local (plan de P3, 8.4)', () 
       [{ LABDEN_ENTORNO: 'local', K_SERVICE: 'x' }, LOCAL],
       [{ LABDEN_ENTORNO: 'local' }, 'postgres://u:c@10.0.0.5:5432/labden?sslmode=verify-full'],
       [{ LABDEN_ENTORNO: 'local' }, 'no es una url'],
+      [{ LABDEN_ENTORNO: 'local' }, 'postgres://u:c@localhost:5432/labden?host=bd.remota.example'],
+      [{ LABDEN_ENTORNO: 'local' }, 'postgres://u:c@127.0.0.1:5432/labden?hostaddr=10.0.0.5'],
     ] as const) {
       expect(
         () => {

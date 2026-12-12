@@ -18,6 +18,8 @@ CREATE TABLE labden.bitacora_cuentas (
 );
 -- 7c.4: lectura por cursor de la propia persona (hora e identificador).
 CREATE INDEX bitacora_cuentas_por_persona ON labden.bitacora_cuentas (persona_id, creada_en DESC, id DESC);
+-- Índice de la llave foránea hacia el catálogo (revisor-seguridad, rendimiento).
+CREATE INDEX bitacora_cuentas_por_evento ON labden.bitacora_cuentas (evento);
 
 REVOKE ALL ON labden.eventos_cuenta, labden.bitacora_cuentas FROM PUBLIC;
 ALTER TABLE labden.bitacora_cuentas ENABLE ROW LEVEL SECURITY;
@@ -60,9 +62,14 @@ END $$;
 -- AUD-040, AUD-041: la propia persona lee su registro. La persona sale de la sesión vigente en modo normal (con o sin
 -- laboratorio elegido), nunca de un argumento; sin sesión, en acompañamiento o con la sesión `pendiente` no devuelve
 -- nada. Cursor por hora e identificador (7c.4): los dos o ninguno. No devuelve la persona ni nada de la conexión.
+-- La hora del cursor tiene microsegundos: quien la lee la conserva como texto, no como `Date` de JavaScript, que la corta
+-- a milisegundos (revisor-spec y revisor-seguridad, menores). La persona se resuelve primero, para que la consulta use
+-- el índice por persona y no una unión con la función de la sesión (revisor-seguridad, rendimiento).
 CREATE FUNCTION labden.mi_registro_de_cuenta(p_limite integer, p_antes_en timestamptz, p_antes_id uuid)
 RETURNS TABLE (id uuid, creada_en timestamptz, evento text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  v_persona uuid;
 BEGIN
   IF p_limite IS NULL OR p_limite < 1 OR p_limite > 100 THEN
     RAISE EXCEPTION 'el límite va de 1 a 100' USING ERRCODE = '22023';
@@ -70,11 +77,14 @@ BEGIN
   IF (p_antes_en IS NULL) <> (p_antes_id IS NULL) THEN
     RAISE EXCEPTION 'el cursor lleva la hora y el identificador, o ninguno' USING ERRCODE = '22023';
   END IF;
+  SELECT v.persona_id INTO v_persona FROM labden.sesion_vigente() v WHERE v.modo = 'normal';
+  IF v_persona IS NULL THEN
+    RETURN;
+  END IF;
   RETURN QUERY
     SELECT b.id, b.creada_en, b.evento
-      FROM labden.sesion_vigente() v
-      JOIN labden.bitacora_cuentas b ON b.persona_id = v.persona_id
-     WHERE v.modo = 'normal'
+      FROM labden.bitacora_cuentas b
+     WHERE b.persona_id = v_persona
        AND (p_antes_en IS NULL OR (b.creada_en, b.id) < (p_antes_en, p_antes_id))
      ORDER BY b.creada_en DESC, b.id DESC
      LIMIT p_limite;
