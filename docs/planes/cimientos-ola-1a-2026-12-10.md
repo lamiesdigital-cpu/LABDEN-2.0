@@ -511,8 +511,8 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
 - **Aplicación:** `hono`, `@hono/node-server`, `next`, `react`, `react-dom`, `zod`, `@tanstack/react-query`,
   `tailwindcss` y `@tailwindcss/postcss`, `pg` (D3), y en P5 `better-auth` y la biblioteca de Argon2id que salga de P2.
 - **Nota (2026-12-11, ADR-0008):** sale `better-auth` y no hace falta biblioteca de Argon2id (`crypto.argon2` de Node).
-  Entran `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0 (OK de David, D-0008-7). `bcryptjs` 3.0.3 espera su OK
-  (ola 1b).
+  Entran `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0 (OK de David, D-0008-7). `bcryptjs` 3.0.3 tiene el OK de
+  David desde el 2026-12-12, pero entra en la ola 1b, no en los cimientos (ADR-0008, D-0008-7).
 - **Desarrollo:** `typescript`, `eslint`, `typescript-eslint`, `prettier`, `vitest`, `@types/node`, `@types/react`,
   `@types/react-dom` y `@types/pg`.
 - **Más adelante, con su propio OK:** Playwright (P10), el proveedor de correo (D7) y lo que pida el despliegue.

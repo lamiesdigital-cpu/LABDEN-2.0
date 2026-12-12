@@ -118,3 +118,10 @@ ADR-0008 (aceptado por David el 2026-12-11) precisa este ADR; lo decidido arriba
 - Cerrar sesión borra la fila.
 - Si Have I Been Pwned no responde, la contraseña se vuelve a revisar en el siguiente cambio, no en el siguiente inicio
   de sesión (ADR-0008, sección 9, 6.2.12; desviación aceptada por David en D-0008-10).
+
+## Nota posterior (2026-12-12): plazo de la contraseña heredada
+
+David fijó un plazo de 90 días desde la migración de cada laboratorio para entrar con la contraseña de WL (GEN-205,
+ADR-0008 sección 10). Las cuentas que no entren en ese plazo restablecen su contraseña: es una salvedad a GEN-203 solo
+para ellas. La opción 2 de este ADR («las de WL se piden restablecer») sigue descartada para el resto: quien entra a
+tiempo no cambia nada.

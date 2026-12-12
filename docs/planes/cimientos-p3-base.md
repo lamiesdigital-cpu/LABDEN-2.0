@@ -793,8 +793,9 @@ sin uso y 12 horas (GEN-037), 15 minutos del acompañamiento (GEN-110), mínimo 
 **Respuestas de David (2026-12-11):**
 
 - **D-P3-1:** ningún rol existente cambia solo; el permiso nuevo entra en la plantilla y se sugiere a los titulares
-  (ACC-044). Después precisó (D-ACC-23) que el rol Administrador lo recibe solo; sus choques con otras reglas esperan
-  D-ACC-26 y D-ACC-27 (SPEC de ACC, PR #22). No afecta a P3.
+  (ACC-044). Después precisó (D-ACC-23) que el rol Administrador lo recibe solo, y el 2026-12-12 decidió D-ACC-25 a
+  D-ACC-27 (SPEC de ACC 0.8; quedan dos puntos de sus excepciones, que se le presentan aparte). No se construye en P3: lo que P3b deja listo es `roles.clave_partida`,
+  que dice de qué plantilla nació cada rol (D-ACC-26).
 - **D-P3-2:** aprueba los cinco desvíos de la tabla de abajo.
 - **D-P3-3:** no; el operador en acompañamiento no lee la bitácora hasta que ADM lo defina. P3b lo implementa así.
 - **Migración 0003:** no bloquea P3a por la revisión humana; antes de fusionar la revisa `auditor-fable`. La revisión
