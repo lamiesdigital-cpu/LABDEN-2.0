@@ -209,6 +209,8 @@ describe('cálculo de permisos (ACC-042, GEN-012, GEN-014)', () => {
 
   it('D-P3-5 lo que llega por ser titular exige el factor: sin él, Dora no usa ni el protegido ni la bitácora en B', async () => {
     // Dora no tiene factor: su sesión es `sin_factor`. En B es titular y nada le llega por un rol (D-AUD-1, D-P3-5).
+    // Control positivo: la sesión vale en B, así que la lista vacía no sale de una sesión muerta.
+    expect(await app('p-dora-b', (c) => valor(c, 'SELECT labden.laboratorio_actual()'))).toBe(ID.labB);
     expect(await mios('p-dora-b')).toEqual([]);
     expect(await tiene('p-dora-b', 'consultar_bitacora')).toBe(false);
   });
