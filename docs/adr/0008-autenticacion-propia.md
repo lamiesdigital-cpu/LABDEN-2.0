@@ -1,7 +1,7 @@
 # ADR-0008: Autenticación y sesiones propias, sin Better Auth
 
-- **Estado:** aceptado (David, 2026-12-11), revisado en 3 rondas. Queda pendiente el OK a `bcryptjs` (sección 13): no se
-  instala mientras David no lo decida. La segunda parte de D-0008-2 la decidió David el 2026-12-11.
+- **Estado:** aceptado (David, 2026-12-11), revisado en 3 rondas. El OK a `bcryptjs` lo dio David el 2026-12-12
+  (D-0008-7): entra en la ola 1b, no antes. La segunda parte de D-0008-2 la decidió David el 2026-12-11.
 - **Fecha:** 2026-12-10
 - **Decide:** David
 - **Sustituye:** en ADR-0003, la opción 1 («Better Auth en nuestra base») y su «Ajuste por ADR-0002» en lo que dice de
@@ -57,7 +57,7 @@ Los plazos que vienen de la SPEC (15 minutos, 72 horas, 30 minutos, 12 horas, 5 
 | Texto de la contraseña | Bytes UTF-8 | **Contraseñas nuevas** (alta, cambio, recuperación): se normalizan a Unicode NFC y se cuentan en puntos de código: mínimo 15 (GEN-034) y máximo 256 (propuesta; ASVS pide permitir al menos 64). **Al verificar:** una cuenta nueva se verifica solo con el texto en NFC; una de WL, solo con los bytes crudos. Nunca hay un segundo intento con otra forma: un intento del usuario cuenta una vez en el freno y ocupa un solo lugar en la cola. **Las capas de WL** (ola 1b) se verifican sobre los bytes tal como llegan, sin normalizar, porque WL no normalizaba. Detalle en la sección 9 (6.2.8). |
 | Tope de cálculo | Cola con un máximo de cálculos simultáneos | **Tamaño:** el tope sale de la memoria del servicio: con 46 MiB por cálculo, 50 simultáneos son unos 2,3 GiB (ADR-0005). `UV_THREADPOOL_SIZE` se fija igual al tope de la cola, porque libuv trae 4 hilos y el cálculo corre ahí. **Orden:** (1) se pide lugar en la cola, sin calcular todavía; (2) con el lugar ya tomado se hace la reserva del intento (sección 3); si está frenado, se suelta el lugar y no se calcula; (3) se calcula. **Espera:** si una petición no consigue lugar en el límite, responde «intenta más tarde» (503 con `Retry-After`) **sin haber tocado ningún contador**, porque la reserva aún no ocurrió; así la carga ajena no frena a nadie. `UV_THREADPOOL_SIZE` deja además unos hilos libres para DNS y el cliente de base; el número se mide en la prueba de carga. **Cupo por origen:** cada origen tiene como máximo N lugares a la vez en la cola (propuesta: 5), para que uno solo no la llene. |
 | Cuenta inexistente | Hash de relleno | Se calcula un Argon2id contra un hash fijo de relleno, para que el tiempo y la respuesta sean iguales (GEN-032; ASVS 6.3.1). |
-| Contraseñas de WL envueltas (ola 1b) | `argon2id(bcrypt)` o `argon2id(sha256)` (ADR-0005 A1) | Verificarlas exige calcular bcrypt, que Node no trae: **hace falta una biblioteca** (candidata `bcryptjs` 3.0.3, sección 10). Solo cuando llegue MIG (ola 1b); en la 1a no hay cuentas de WL. Al entrar bien, se rehace el hash con el formato nuevo (ADR-0005). |
+| Contraseñas de WL envueltas (ola 1b) | `argon2id(bcrypt)` o `argon2id(sha256)` (ADR-0005 A1) | Verificarlas exige calcular bcrypt, que Node no trae: **hace falta una biblioteca** (`bcryptjs` 3.0.3, OK de David el 2026-12-12, sección 10). Solo cuando llegue MIG (ola 1b); en la 1a no hay cuentas de WL. Al entrar bien, se rehace el hash con el formato nuevo (ADR-0005). |
 | Token de sesión | `randomBytes(32)` (256 bits), en base64url | Se guarda solo `sha256` de la **cadena base64url** (no de los bytes), igual que la calcula `sesion_actual()` en la base: `sha256(convert_to(token, 'UTF8'))`. Se busca por igualdad del hash en un índice único. Comparar hashes en la base no filtra tiempo útil del token. |
 | Cookie de sesión | `__Host-labden-sesion` | `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, sin `Domain`. **Sin `Max-Age`** (cookie de sesión del navegador); los vencimientos reales los impone la base (ADR-0002). |
 | Enlaces de un solo uso | `randomBytes(32)` | Sección 4. |
@@ -511,7 +511,24 @@ se cumple tal cual; David aceptó todas las de esta tabla el 2026-12-11 (D-0008-
 - un módulo propio envuelve cada biblioteca, para poder cambiarla sin tocar el resto.
 
 **OK de David (2026-12-11, D-0008-7):** `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0, con versión fija.
-`bcryptjs` 3.0.3 **no tiene OK todavía**: se le pregunta antes de la ola 1b y no se instala mientras tanto.
+`bcryptjs` 3.0.3 **tiene el OK de David (2026-12-12)**, con estas condiciones:
+- versión fija (`3.0.3`, sin `^`) y se instala con `--ignore-scripts`: el paquete no tiene scripts de instalación ni
+  dependencias (comprobado el 2026-12-12 en una carpeta aparte: instala, calcula y compara hashes, `npm audit` sin
+  hallazgos);
+- vive en **un solo archivo de `apps/auth`**, el que verifica las contraseñas de WL envueltas; nada más lo importa;
+- entra en la ola 1b (MIG), no antes;
+- **se quita** cuando no quede ninguna cuenta con hash heredado. El plazo es de **90 días desde la migración de cada
+  laboratorio**: las cuentas que no hayan entrado para entonces pasan a restablecer su contraseña (GEN-205).
+
+Condiciones de `revisor-seguridad` (2026-12-12) para cuando se construya:
+- **Sin enumeración por tiempo:** mientras algún laboratorio tenga el plazo abierto, toda verificación hace el mismo
+  trabajo (un bcrypt del mismo coste y luego Argon2id), sea la cuenta heredada, nueva o inexistente, con la contraseña
+  correcta o con una equivocada. Una prueba compara los tiempos de los seis casos (GEN-032).
+- **Dentro de la cola de cálculo:** el bcrypt toma su lugar en la cola de la sección 3 y corre fuera del hilo
+  principal (variante asíncrona o un hilo de trabajo). Un hash heredado con un coste fuera de lo esperado se rechaza.
+- **«Un solo archivo» se comprueba:** una regla de lint (`no-restricted-imports`) o una prueba falla si otro archivo
+  importa `bcryptjs`.
+- Pruebas con hashes `$2a$`, `$2b$` y `$2y$`, contraseñas de más de 72 bytes y caracteres no ASCII.
 
 ### 11. Esquema que P3 debe crear (resumen; el detalle va en el plan de P3)
 **Tablas globales** de ADR-0002: sin `laboratorio_id` de inquilino y sin permisos para la aplicación. Solo `labden_auth`
@@ -624,7 +641,7 @@ propuestas salvo las que rebajaran una regla de la SPEC o de un ADR aceptado, qu
 | D-0008-4 | ¿Se rechazan las contraseñas con palabras del contexto (sección 8)? | Sí | **Aceptada:** sí; GEN-034 se ajusta en el PR de la SPEC de D-0008-13. |
 | D-0008-5 | ASVS 6.3.3 pide segundo factor para todos; ADR-0004 lo hace obligatorio solo con GEN-038. ¿Se mantiene? | Se mantiene, como desviación documentada | **Aceptada:** se mantiene ADR-0004, como desviación documentada. |
 | D-0008-6 | ¿Los enlaces por correo vencen a los 10 minutos de ASVS o a los 15 de GEN-036? | 15 (GEN-036), como desviación documentada | **Aceptada:** 15 minutos (GEN-036), como desviación documentada. |
-| D-0008-7 | OK a `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0 (ahora) y a `bcryptjs` 3.0.3 (ola 1b) | Sí | **OK** a `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0, con versión fija. `bcryptjs`: **sin OK**, se pregunta antes de la ola 1b. |
+| D-0008-7 | OK a `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0 (ahora) y a `bcryptjs` 3.0.3 (ola 1b) | Sí | **OK** a `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0, con versión fija. `bcryptjs`: **OK** (David, 2026-12-12) a la 3.0.3 con versión fija, en un solo archivo de `apps/auth`, en la ola 1b; se quita a los 90 días de la migración de cada laboratorio (sección 10, GEN-205). |
 | D-0008-8 | Al dar de alta un factor desde una sesión sin factor (primera alta o después de un reinicio), ¿se cierran las demás sesiones de la persona? **Sostiene el cierre de B1:** si es «no», quedan vivas sesiones sin factor de quien ya tiene factor. | Sí (2.5) | **Sí** (David, explícito); ACC-036 lo recoge en el PR de la SPEC de D-0008-13. |
 | D-0008-9 | ¿Cifrar el secreto TOTP con `aes-256-gcm` de `crypto` cabe en «nada de criptografía hecha a mano»? Es una primitiva estándar de Node, compuesta con nonce aleatorio y dato asociado. | Sí; la alternativa (KMS de Google) agrega un servicio pagado y una llamada de red en cada verificación | **Sí** (David, explícito): cuenta como criptografía estándar, no hecha a mano. |
 | D-0008-10 | ¿Se aceptan las desviaciones de ASVS de la sección 9 (6.2.8, 6.2.12, 6.3.3, 6.5.5, 7.2.4, 7.5.1) y los riesgos asumidos? Con solo la contraseña, un tercero puede: retrasar hasta 15 minutos cada entrada del dueño (sección 3); invalidar sus enlaces de alta pidiendo otros (sección 3); ocupar sus filas `pendiente` (2.4); ver los nombres de sus laboratorios (2.3). Con solo el correo, un tercero entra en una cuenta sin factor y puede dar de alta uno (sección 4; lo permite la SPEC). La salida de la persona en todos: recuperar la contraseña, que cierra todo (ACC-012). | Sí, cada una con su control compensatorio | **Sí** (David, explícito): desviaciones y riesgos asumidos, tal como están escritos. |
@@ -818,6 +835,8 @@ exige migrar cuentas, igual que antes.
   de ADR-0002, ADR-0003, ADR-0004 y ADR-0005, y los ajustes del plan de cimientos.
 - **2026-12-11, D-0008-2:** David decide la segunda parte: el titular cierra las sesiones de una persona solo en su
   laboratorio, con reconfirmación, bitácora y aviso (ACC-057, en el PR de la SPEC).
+- **2026-12-12, D-0008-7:** David da el OK a `bcryptjs` 3.0.3 con sus condiciones (sección 10) y fija el plazo de
+  retiro: 90 días desde la migración de cada laboratorio (GEN-205).
 
 ## Fuentes (consultadas 2026-12-10)
 - `docs/planes/cimientos-investigacion-better-auth.md` (P2, PR #17)
