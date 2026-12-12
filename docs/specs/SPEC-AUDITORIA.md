@@ -1,6 +1,6 @@
 # SPEC — Módulo Auditoría (prefijo AUD)
 
-- **Versión:** 0.4 (aprobada por David) · **Fecha:** 2026-12-12 · **Depende de:** ACC (personas y permisos) y LAB (el
+- **Versión:** 0.5 (aprobada por David) · **Fecha:** 2026-12-12 · **Depende de:** ACC (personas y permisos) y LAB (el
   laboratorio). Los demás módulos escriben en la bitácora; este módulo fija cómo se guarda y quién la consulta.
 - **Fuentes:** SPEC general (GEN-006, GEN-011, GEN-016, GEN-104, GEN-110, GEN-111, GEN-120 a GEN-122, GEN-130,
   GEN-131); ADR-0002 (bitácora escrita por la base, acompañamiento, `registro_sesiones`, cuentas de base); informes de
@@ -41,7 +41,9 @@ registro de la cuenta: lo escriben P3 y P5; su consulta por la propia persona (A
 
 - **Quién trae «consultar la bitácora»:** decidido (D-AUD-1): el rol de partida **Administrador** y, siempre, cada
   **titular del permiso protegido**, para que el laboratorio nunca pierda la vista de los avisos de acompañamiento
-  aunque salga su último Administrador. La bitácora dice quién hizo qué con el dinero y con los accesos; en WL la
+  aunque salga su último Administrador. Lo que llega **por ser titular** se usa solo con el **segundo factor
+  pasado** en esa sesión, como el permiso protegido; quien lo trae por su rol (Administrador) lo usa igual que antes
+  (decidido por David, 2026-12-12, D-P3-5 del plan de P3). La bitácora dice quién hizo qué con el dinero y con los accesos; en WL la
   pantalla de auditoría es del panel del superadmin (capacidad 17).
 - La bitácora del laboratorio puede mostrar **acciones de dinero** (GEN-120). Decidido (D-AUD-2): quien no tenga el permiso
   de ver esas cifras (GEN-017) ve que la acción ocurrió, pero **no los importes**.
@@ -143,7 +145,7 @@ las demás propuestas.
 
 | ID | Decisión | Decidido (David, 2026-12-10) | Afecta |
 |---|---|---|---|
-| D-AUD-1 | ¿Quién trae «consultar la bitácora»? Ojo: si los titulares lo traen siempre, por GEN-018 también pueden darlo a otros | El rol Administrador y, siempre, los titulares del permiso protegido | AUD-R01 |
+| D-AUD-1 | ¿Quién trae «consultar la bitácora»? Ojo: si los titulares lo traen siempre, por GEN-018 también pueden darlo a otros | El rol Administrador y, siempre, los titulares del permiso protegido. Lo que llega por ser titular exige el segundo factor pasado; el Administrador por su rol queda igual (David, 2026-12-12, D-P3-5) | AUD-R01 |
 | D-AUD-2 | En la bitácora, ¿quien no ve importes ve la acción sin la cifra? | Sí | AUD-035 |
 | D-AUD-3 | Cambios de datos personales: ¿se registran sin el valor anterior ni el nuevo? Si no, quien consulte la bitácora leería, por ejemplo, los contactos de rescate que LAB no le deja ver | Sí, solo «cambió» (la SPEC de LAB ya lo sigue, LAB-016) | AUD-005 |
 | D-AUD-4 | ¿Cada persona ve el registro de su propia cuenta? Cambia lo que el plan P3 dejó escrito (solo lo leía el registro técnico del operador) | Sí | AUD-040, AUD-041 |
@@ -219,3 +221,6 @@ no decisiones de David; si el plan no puede cumplir alguna, se le presenta a Dav
 - 0.4 (2026-12-12): David vuelve obligatorio, en D-AUD-10, que la cadena de AUD-062 guarde una huella fuera del
   alcance de la cuenta dueña de la base, al aceptar ese riesgo en `docs/AMENAZAS.md`. Cambian AUD-062, D-AUD-10 y el
   alcance de la sección 1. `revisor-seguridad` (ronda 2) agrega las condiciones 5 a 9 de la sección 7c.
+- 0.5 (2026-12-12, P3b): David decide que «consultar la bitácora», cuando llega por ser titular, exige el segundo
+  factor pasado; el Administrador que la trae por su rol queda igual (D-P3-5 del plan de P3). Cambian la sección 2 y
+  D-AUD-1.

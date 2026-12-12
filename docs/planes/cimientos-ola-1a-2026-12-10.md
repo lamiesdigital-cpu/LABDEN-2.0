@@ -315,6 +315,12 @@ Modelo sugerido (`AGENTS.md` §2.10):
 ### P6 — Segundo factor, reconfirmación y operaciones con comprobante
 - **Nota (2026-12-11, ADR-0008):** P6 se rehace sobre ADR-0008 (2.5 a 2.8, secciones 7 y 9) y construye el reinicio
   del factor (2.8). El plan de P6 fija en qué paso va el levantamiento de ACC-034. Manda sobre lo que diga abajo.
+- **Requisito (David, 2026-12-12): freno de pedir y cancelar el reinicio en bucle** (ACC-032), que no vive solo en el
+  intermediario de la red. Propuesta del agente para el plan de P6: cancelar cuenta en el mismo freno que pedir; el
+  contador es por cuenta (no por cuenta y laboratorio) y por origen, y lo lleva el servicio de inicio de sesión en la
+  base (ADR-0008 sección 3). Prueba de P6: muchas vueltas de pedir y cancelar (misma cuenta, también entre sus
+  laboratorios; mismo origen con cuentas distintas) llegan al tope y desde ahí no crecen las solicitudes ni la
+  bitácora, ni salen avisos, también llamando al servicio directo.
 - **Qué:**
   - **Segundo factor** de ADR-0004, sin SMS, con códigos de respaldo de un solo uso. Quién está obligado sale de
     GEN-038; `labden_auth` no ve los permisos, así que lo pregunta a una función de lista cerrada que solo responde si

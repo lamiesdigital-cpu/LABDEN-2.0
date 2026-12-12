@@ -1,6 +1,6 @@
 // Bitácora del laboratorio (plan de P3, 6.3 y 8.2; GEN-120, GEN-121, AUD-001 a AUD-005, AUD-012, AUD-021, AUD-033, Q2, Q22):
-// solo de agregar, escrita por la base con la persona, el modo y la hora de la sesión, y sin lectura para la aplicación
-// hasta que exista `tiene_permiso` (P3b). Las aserciones de lectura usan `labden_respaldo`.
+// solo de agregar, escrita por la base con la persona, el modo y la hora de la sesión. La aplicación la lee solo con
+// «consultar la bitácora» (P3b; su prueba está en permisos.prueba.ts). Las aserciones de lectura usan `labden_respaldo`.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crearBase, type BaseDePrueba } from './apoyo/base.ts';
 import { contar, filas, rechaza } from './apoyo/comprobar.ts';
@@ -83,7 +83,7 @@ describe('solo de agregar (AUD-003)', () => {
 });
 
 describe('registrar_evento: la base pone persona, laboratorio, modo, operador y hora (T12, AUD-001, AUD-002, AUD-033)', () => {
-  it('AUD-001 la aplicación no inserta directo en la bitácora ni la lee (Q2): no tiene ningún privilegio sobre ella', async () => {
+  it('AUD-001 la aplicación no inserta directo en la bitácora y, sin «consultar la bitácora», no ve ninguna fila (Q2)', async () => {
     await app('b-ana', async (c) => {
       await rechaza(
         c,
@@ -91,12 +91,13 @@ describe('registrar_evento: la base pone persona, laboratorio, modo, operador y 
         [ID.labA, ID.ana],
         '42501',
       );
-      await rechaza(c, 'SELECT count(*) FROM labden.bitacora', [], '42501');
-      await rechaza(c, 'SELECT laboratorio_id FROM labden.bitacora', [], '42501');
+      // Ana no tiene ningún rol: la política la deja en cero filas (P3b abrió la lectura atada a `tiene_permiso`).
+      expect(await contar(c, 'SELECT 1 FROM labden.bitacora')).toBe(0);
+      await rechaza(c, 'SELECT autor_persona_id FROM labden.bitacora', [], '42501');
     });
     const sin = await filas<{ tiene: boolean }>(
       base.admin,
-      "SELECT has_any_column_privilege('labden_app', 'labden.bitacora', 'SELECT,INSERT,UPDATE,REFERENCES') AS tiene",
+      "SELECT has_any_column_privilege('labden_app', 'labden.bitacora', 'INSERT,UPDATE,REFERENCES') AS tiene",
     );
     expect(sin[0]?.tiene).toBe(false);
   });

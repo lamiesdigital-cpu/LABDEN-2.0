@@ -14,10 +14,21 @@ export interface Fabrica {
   borrar?: string;
 }
 
+const SIN_NADA = { SELECT: false, INSERT: false, UPDATE: false, DELETE: false } as const;
+
 export const FABRICAS: Record<string, Fabrica> = {
   'labden.persona_laboratorio': { app: { SELECT: true, INSERT: false, UPDATE: false, DELETE: false } },
-  // Q2: sin lectura hasta que exista `tiene_permiso` (P3b); nunca escritura directa.
-  'labden.bitacora': { app: { SELECT: false, INSERT: false, UPDATE: false, DELETE: false } },
+  // Q2: la lee quien tiene «consultar la bitácora» (P3b, 0005); nunca escritura directa.
+  'labden.bitacora': { app: { SELECT: true, INSERT: false, UPDATE: false, DELETE: false } },
+  // P3b: roles, permisos, invitaciones, rescate y reinicios solo por funciones (A3); P8 abre la lectura de la gestión.
+  'labden.roles': { app: SIN_NADA },
+  'labden.roles_permisos': { app: SIN_NADA },
+  'labden.roles_personas': { app: SIN_NADA },
+  'labden.permiso_protegido': { app: SIN_NADA },
+  'labden.invitaciones': { app: SIN_NADA },
+  'labden.contactos_rescate': { app: SIN_NADA },
+  'labden.solicitudes_reinicio_factor': { app: SIN_NADA },
+  'labden.levantamientos_suspension': { app: SIN_NADA },
   'labden_prueba.ordenes': {
     app: { SELECT: true, INSERT: true, UPDATE: true, DELETE: true },
     insertar: (laboratorio) => ({
