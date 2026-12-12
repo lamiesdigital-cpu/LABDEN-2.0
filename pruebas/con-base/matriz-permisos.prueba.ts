@@ -88,8 +88,24 @@ describe('matriz de permisos contra el catálogo (T11)', () => {
     }
   });
 
-  it('Q2 labden_app no tiene ningún privilegio sobre la bitácora', async () => {
-    expect((await leerCatalogo(base.admin)).tablas['labden.bitacora']?.['labden_app']).toBeUndefined();
+  it('Q2 labden_app solo lee la bitácora por columnas, sin el identificador global del autor (P3b, GEN-006)', async () => {
+    expect((await leerCatalogo(base.admin)).tablas['labden.bitacora']?.['labden_app']).toEqual({
+      tabla: [],
+      columnas: {
+        SELECT: [
+          'laboratorio_id',
+          'id',
+          'creada_en',
+          'autor_relacion_id',
+          'es_operador',
+          'modo',
+          'accion',
+          'sobre_tipo',
+          'sobre_id',
+          'detalle',
+        ],
+      },
+    });
   });
 
   it('AUD-003 la dueña tiene todos los privilegios de tabla, salvo UPDATE, DELETE y TRUNCATE en las dos tablas de solo agregar', async () => {

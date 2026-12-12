@@ -8,7 +8,11 @@
     "intentos",
     "llaves_acceso",
     "migraciones_aplicadas",
+    "operaciones_criticas",
     "operadores",
+    "permisos",
+    "plantilla_roles",
+    "plantilla_roles_permisos",
     "registro_sesiones",
     "retos_webauthn",
     "sesiones",
@@ -16,6 +20,23 @@
   ],
   "tablas": {
     "labden.bitacora": {
+      "labden_app": {
+        "tabla": [],
+        "columnas": {
+          "SELECT": [
+            "laboratorio_id",
+            "id",
+            "creada_en",
+            "autor_relacion_id",
+            "es_operador",
+            "modo",
+            "accion",
+            "sobre_tipo",
+            "sobre_id",
+            "detalle"
+          ]
+        }
+      },
       "labden_funciones": {
         "tabla": ["INSERT", "SELECT"],
         "columnas": {}
@@ -32,6 +53,16 @@
       }
     },
     "labden.concesiones_alta": {
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.contactos_rescate": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
       "labden_respaldo": {
         "tabla": ["SELECT"],
         "columnas": {}
@@ -106,6 +137,18 @@
         "columnas": {}
       }
     },
+    "labden.invitaciones": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {
+          "UPDATE": ["estado", "relacion_id", "aceptada_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
     "labden.laboratorios": {
       "labden_app": {
         "tabla": [],
@@ -115,6 +158,16 @@
       },
       "labden_funciones": {
         "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.levantamientos_suspension": {
+      "labden_funciones": {
+        "tabla": ["SELECT"],
         "columnas": {}
       },
       "labden_respaldo": {
@@ -147,9 +200,39 @@
         "columnas": {}
       }
     },
+    "labden.operaciones_criticas": {
+      "labden_funciones": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
     "labden.operadores": {
       "labden_funciones": {
         "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.permiso_protegido": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.permisos": {
+      "labden_funciones": {
+        "tabla": ["SELECT"],
         "columnas": {}
       },
       "labden_respaldo": {
@@ -173,6 +256,26 @@
         "columnas": {}
       }
     },
+    "labden.plantilla_roles": {
+      "labden_funciones": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.plantilla_roles_permisos": {
+      "labden_funciones": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
     "labden.registro_sesiones": {
       "labden_funciones": {
         "tabla": ["INSERT"],
@@ -184,6 +287,54 @@
       }
     },
     "labden.retos_webauthn": {
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.roles": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.roles_permisos": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.roles_personas": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.sellos_reconfirmacion": {
+      "labden_auth": {
+        "tabla": ["SELECT"],
+        "columnas": {
+          "INSERT": ["token_hash", "operacion", "destino", "vence"]
+        }
+      },
+      "labden_funciones": {
+        "tabla": ["SELECT"],
+        "columnas": {
+          "UPDATE": ["usado_en"]
+        }
+      },
       "labden_respaldo": {
         "tabla": ["SELECT"],
         "columnas": {}
@@ -223,6 +374,18 @@
         "columnas": {}
       }
     },
+    "labden.solicitudes_reinicio_factor": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {
+          "UPDATE": ["atendida_en", "cancelada_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
     "labden.tipos_accion": {
       "labden_funciones": {
         "tabla": ["SELECT"],
@@ -235,9 +398,39 @@
     }
   },
   "funciones": {
+    "labden.aceptar_invitacion(p_token_hash bytea, p_persona uuid)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_auth"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.bitacora_validar()": {
       "dueno": "labden_funciones",
       "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.cancelar_solicitud_reinicio(p_laboratorio uuid)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_auth"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.consumir_sello(p_operacion text, p_destino bytea)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.correos_equivalentes(a text, b text)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.crear_laboratorio(p_nombre text, p_zona_horaria text, p_correo_rescate text, p_telefono_rescate text, p_correo_dueno text, p_invitacion_hash bytea)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app"],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
@@ -253,9 +446,21 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.instanciar_roles_de_partida(p_laboratorio uuid)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.laboratorio_actual()": {
       "dueno": "labden_funciones",
       "ejecutan": ["labden_app", "labden_dueno"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.laboratorios_de_sesion_pendiente()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_auth"],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
@@ -277,9 +482,21 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.mis_permisos()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.modo_actual()": {
       "dueno": "labden_funciones",
       "ejecutan": ["labden_app", "labden_dueno"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.normalizar_correo(p_correo text)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
@@ -289,7 +506,25 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.permiso_protegido_rescate()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.permisos_de_relacion(p_laboratorio uuid, p_relacion uuid)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.persona_laboratorio_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.protegido_vigente(p_laboratorio uuid, p_relacion uuid)": {
       "dueno": "labden_funciones",
       "ejecutan": [],
       "definer": true,
@@ -310,6 +545,12 @@
     "labden.relacion_actual()": {
       "dueno": "labden_funciones",
       "ejecutan": ["labden_app", "labden_dueno"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.sellos_reconfirmacion_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
@@ -343,6 +584,12 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.solicitar_reinicio_factor(p_laboratorio uuid)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_auth"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.solo_agregar()": {
       "dueno": "labden_funciones",
       "ejecutan": [],
@@ -355,9 +602,21 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.tiene_permiso(p_codigo text)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app", "labden_dueno"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.tocar_sesion()": {
       "dueno": "labden_funciones",
       "ejecutan": ["labden_app"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.ultimo_titular_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },

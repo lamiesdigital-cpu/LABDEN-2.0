@@ -6,6 +6,7 @@ import { crearBase, type BaseDePrueba } from './apoyo/base.ts';
 import { cerosFilas, contar, filas, rechaza, valor } from './apoyo/comprobar.ts';
 import { abrirSesion, ID, sembrarMundo } from './apoyo/escenario.ts';
 import { EXCEPCIONES_SIN_APP, FABRICAS } from './apoyo/fabricas.ts';
+import { darRol, instanciarRoles } from './apoyo/permisos.ts';
 
 let base: BaseDePrueba;
 let tablas: string[] = [];
@@ -30,6 +31,14 @@ beforeAll(async () => {
   await base.admin.query(
     `INSERT INTO labden_prueba.pagos (laboratorio_id, orden_id, importe) VALUES ($1, $3, 10.00), ($2, $4, 20.00)`,
     [ID.labA, ID.labB, ID.ordenA, ID.ordenB],
+  );
+  // Ana es Administradora en A para leer la bitácora (P3b): una fila en cada laboratorio.
+  await instanciarRoles(base, ID.labA);
+  await darRol(base, ID.labA, ID.ana, 'administrador');
+  await base.admin.query(
+    `INSERT INTO labden.bitacora (laboratorio_id, autor_persona_id, es_operador, modo, accion)
+     VALUES ($1, $3, false, 'normal', 'sesion_laboratorio_elegida'), ($2, $4, false, 'normal', 'sesion_laboratorio_elegida')`,
+    [ID.labA, ID.labB, ID.ana, ID.beto],
   );
   await abrirSesion(base, 'cob-ana', { persona: ID.ana, laboratorio: ID.labA });
   await abrirSesion(base, 'cob-oscar', {
