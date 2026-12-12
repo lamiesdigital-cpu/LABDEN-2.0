@@ -257,7 +257,8 @@ D-0008-13, que cambian ACC-032 y ACC-036, y decide la segunda parte de D-0008-2 
    migración del módulo con el OK de David. Un `CHECK` permite el autor «sistema» solo con su tipo reservado, y ese
    tipo no admite persona (AUD-001).
 10. **Prueba del titular que se vuelve «único»:** A suspende a B e intenta aceptar sobre su propio rol: se rechaza, según la salida que elija
-    David.
+    David. La prueba cubre los dos órdenes: A suspende a B **después** de abrirse la sugerencia y **antes** de que
+    llegue el permiso nuevo (fijar «único» al abrir la sugerencia no basta para el segundo).
 11. Las dos excepciones se prueban también por la negativa: fuera de una sugerencia abierta, GEN-018 y GEN-019 rigen
     sin salvedad.
 12. La sugerencia de un laboratorio no se lista ni se acepta desde otro (prueba de aislamiento, `AGENTS.md` §4).
