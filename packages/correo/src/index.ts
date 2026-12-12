@@ -25,3 +25,5 @@ export class CorreoFalsoLocal implements PuertoCorreo {
     return this.#enviados.map((m) => ({ ...m }));
   }
 }
+
+export { CorreoEnArchivoLocal, MENSAJE_SOLO_LOCAL } from './archivo-local.ts';

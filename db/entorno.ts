@@ -1,6 +1,8 @@
 // Variables de entorno de la instalación y las migraciones (plan de P3, 5.2; GEN-150, D8).
 // Se validan con @labden/config: si falta una o es débil, la corrida no arranca y el mensaje nunca repite su valor.
-import { cargarConfiguracion, secretoFuerte } from '@labden/config';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { cargarConfiguracion, ErrorDeConfiguracion, origen, secretoFuerte } from '@labden/config';
 import { z } from 'zod';
 
 /** Las cinco cuentas de base de la ola 1a (ADR-0002). `labden_plataforma` llega con ADM. */
@@ -94,4 +96,80 @@ export function urlComo(urlBase: string, usuario: string, clave: string, base?: 
   u.password = clave;
   if (base !== undefined) u.pathname = `/${base}`;
   return u.toString();
+}
+
+/** Variables que pone una plataforma gestionada (Cloud Run, App Engine, Functions): si hay alguna, no es local. */
+export const VARIABLES_DE_PLATAFORMA = [
+  'K_SERVICE',
+  'K_REVISION',
+  'K_CONFIGURATION',
+  'CLOUD_RUN_JOB',
+  'CLOUD_RUN_EXECUTION',
+  'GAE_ENV',
+  'GAE_SERVICE',
+  'FUNCTION_TARGET',
+] as const;
+
+/**
+ * Por qué una corrida no es local, o `null` si lo es. El mismo criterio de ADR-0008 sección 3.1: `LABDEN_ENTORNO=local`
+ * explícito (si falta, vale producción), sin `NODE_ENV=production`, sin variables de una plataforma gestionada y con la
+ * base en esta máquina. El motivo nunca repite la URL.
+ */
+export function motivoNoLocal(entorno: Record<string, string | undefined>, urlBase: string): string | null {
+  if (entorno['LABDEN_ENTORNO'] !== 'local') return 'falta LABDEN_ENTORNO=local';
+  if (entorno['NODE_ENV'] === 'production') return 'NODE_ENV=production';
+  const plataforma = VARIABLES_DE_PLATAFORMA.find((v) => entorno[v] !== undefined);
+  if (plataforma) return `hay una variable de plataforma gestionada (${plataforma})`;
+  let servidor: string;
+  try {
+    servidor = new URL(urlBase).hostname;
+  } catch {
+    return 'la dirección de la base no es válida';
+  }
+  return SERVIDORES_LOCALES.has(servidor) ? null : 'la base no está en esta máquina';
+}
+
+export interface EntornoPrimerOperador {
+  correo: string;
+  nombre: string;
+  origen: string;
+  /** Dónde deja el correo `CorreoEnArchivoLocal`: fuera del repositorio. */
+  archivoCorreo: string;
+}
+
+const esquemaPrimerOperador = z.object({
+  LABDEN_PRIMER_OPERADOR_CORREO: z.email(),
+  LABDEN_PRIMER_OPERADOR_NOMBRE: z.string().trim().min(1),
+  LABDEN_ORIGEN: origen(),
+  LABDEN_CORREO_ARCHIVO: z.string().min(1).optional(),
+});
+
+/**
+ * Paso 3 de `instalar` (plan de P3, 5.2 y sección 12): solo corre si llegan los datos del primer operador, y solo en
+ * local mientras no haya proveedor de correo (D7, plan de despliegue). Fuera de local no arranca nada: se valida antes de
+ * tocar la base. Ningún mensaje repite el correo ni el nombre.
+ */
+export function cargarEntornoPrimerOperador(
+  entorno: Record<string, string | undefined>,
+  urlBase: string,
+): EntornoPrimerOperador | null {
+  if (
+    entorno['LABDEN_PRIMER_OPERADOR_CORREO'] === undefined &&
+    entorno['LABDEN_PRIMER_OPERADOR_NOMBRE'] === undefined
+  ) {
+    return null;
+  }
+  const motivo = motivoNoLocal(entorno, urlBase);
+  if (motivo !== null) {
+    throw new ErrorDeConfiguracion(
+      `El primer operador solo se instala en local mientras no haya proveedor de correo (D7): ${motivo}.`,
+    );
+  }
+  const e = cargarConfiguracion(esquemaPrimerOperador, entorno);
+  return {
+    correo: e.LABDEN_PRIMER_OPERADOR_CORREO,
+    nombre: e.LABDEN_PRIMER_OPERADOR_NOMBRE,
+    origen: e.LABDEN_ORIGEN,
+    archivoCorreo: e.LABDEN_CORREO_ARCHIVO ?? join(tmpdir(), 'labden-correo-local', 'correos.jsonl'),
+  };
 }

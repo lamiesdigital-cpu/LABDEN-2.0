@@ -1,0 +1,27 @@
+# Base de datos local de desarrollo (plan de P3, sección 18). Solo para tu máquina: nunca staging ni producción.
+# - La imagen va fijada por su digest, la misma del arnés de pruebas (scripts/arnes-aislado.mjs).
+# - El puerto se publica solo en 127.0.0.1.
+# - La contraseña del administrador local entra por variable de entorno; no hay valor por defecto (GEN-150, D8).
+# Camino de desarrollo (AGENTS.md §4):
+#   LABDEN_BD_LOCAL_CLAVE=… docker compose up -d
+#   LABDEN_BD_ADMIN_URL=postgres://postgres:…@127.0.0.1:5432/labden LABDEN_CLAVE_DUENO=… LABDEN_CLAVE_APP=… \
+#     LABDEN_CLAVE_AUTH=… LABDEN_CLAVE_RESPALDO=… npm run bd:instalar
+#   LABDEN_ENTORNO=local LABDEN_BD_ADMIN_URL=… npm run bd:semillas
+services:
+  base:
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    environment:
+      POSTGRES_PASSWORD: ${LABDEN_BD_LOCAL_CLAVE:?Falta LABDEN_BD_LOCAL_CLAVE (genérala al azar, por ejemplo con openssl rand -base64 32)}
+      POSTGRES_DB: labden
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - labden-bd-local:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-h', '127.0.0.1', '-q']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+volumes:
+  labden-bd-local:

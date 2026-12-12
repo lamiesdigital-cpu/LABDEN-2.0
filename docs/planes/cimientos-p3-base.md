@@ -794,7 +794,7 @@ sin uso y 12 horas (GEN-037), 15 minutos del acompañamiento (GEN-110), mínimo 
 
 - **D-P3-1:** ningún rol existente cambia solo; el permiso nuevo entra en la plantilla y se sugiere a los titulares
   (ACC-044). Después precisó (D-ACC-23) que el rol Administrador lo recibe solo, y el 2026-12-12 decidió D-ACC-25 a
-  D-ACC-27 (SPEC de ACC 0.8; quedan dos puntos de sus excepciones, que se le presentan aparte). No se construye en P3: lo que P3b deja listo es `roles.clave_partida`,
+  D-ACC-27 (SPEC de ACC 0.8); los dos puntos de sus excepciones los decidió el mismo día (D-ACC-28 y D-ACC-29, SPEC de ACC 0.9). No se construye en P3: lo que P3b deja listo es `roles.clave_partida`,
   que dice de qué plantilla nació cada rol (D-ACC-26).
 - **D-P3-2:** aprueba los cinco desvíos de la tabla de abajo.
 - **D-P3-3:** no; el operador en acompañamiento no lee la bitácora hasta que ADM lo defina. P3b lo implementa así.
@@ -992,3 +992,28 @@ principal; Q16 a Q25, recomendaciones adoptadas.
   y D-P3-5 (la bitácora que llega por ser titular exige el factor; 8.3) entran en 0005 y 0008, con su prueba; la
   descripción de `gestionar_equipo` se corrige (prevalece la SPEC). Pruebas: el sello con otro correo o teléfono de
   rescate da 42501; la titular sin factor no tiene `consultar_bitacora`, la Administradora por su rol sí.
+- 2026-12-12 (implementación de P3c). Ajustes que salieron de construir y probar, todos con su prueba; ninguno es
+  decisión de David:
+  - 7.3: `mi_registro_de_cuenta(p_limite, p_antes_en, p_antes_id)`: el cursor lleva la hora **y** el identificador
+    (SPEC de AUD 7c.4: «paginación por cursor (hora e identificador)»), los dos o ninguno, y el límite va de 1 a 100.
+    Solo devuelve entradas a una sesión vigente en modo normal (con o sin laboratorio elegido): en acompañamiento o con
+    la sesión `pendiente` no devuelve nada.
+  - 6.5: `eventos_cuenta` siembra solo `recuperacion_pedida`, el evento que escribe una función de P3. Que
+    `instalar_primer_operador` lo escriba en el registro de la cuenta es del agente: AUD-040 cuenta «enlaces de
+    recuperación pedidos». P5 y P6 agregan los demás eventos de ACC-081 con la función que los escribe.
+  - 7.3: `instalar_primer_operador` además rechaza si ya existe una cuenta con ese correo que no es operador (la
+    instalación no convierte una cuenta en operador); invalida el enlace anterior marcándolo usado (ADR-0008 sección 4:
+    un enlace nuevo invalida los anteriores del mismo tipo); se ordena con un candado de transacción; devuelve
+    `creado` o `reemitido`. Interna nueva: `escribir_registro_cuenta`.
+  - 0009: `labden_dueno` conserva `UPDATE (id)` sobre `bitacora_cuentas`, con la misma salvedad de la llave foránea
+    que la bitácora (registro de P3a).
+  - `instalar`, paso 3, en `db/primer-operador.ts`: corre solo si llegan `LABDEN_PRIMER_OPERADOR_CORREO` y
+    `LABDEN_PRIMER_OPERADOR_NOMBRE` (con `LABDEN_ORIGEN`), y solo en local con el criterio de ADR-0008 sección 3.1
+    (`motivoNoLocal` en `db/entorno.ts`). Fuera de local no arranca y no toca la base. La función y el envío del correo
+    van en una transacción: si el correo no sale, no queda nada. El correo en archivo (`CorreoEnArchivoLocal`) va por
+    omisión a la carpeta temporal del sistema, fuera del repositorio, o a `LABDEN_CORREO_ARCHIVO`. La ruta del enlace,
+    `/recuperar#<token>`, es provisional: la fija P5.
+  - `instalar` se niega sobre una base que no es UTF8 (`auditor-fable`, recomendación 5 de la ronda 2 de P3a).
+  - Semillas: `db/semillas/sembrar.ts` (`npm run bd:semillas`), con la conexión de administración de la base local y
+    en una transacción; se niegan si la base ya tiene laboratorios. `docker-compose.yml` levanta la base local con la
+    imagen fijada del arnés y el puerto solo en `127.0.0.1`.

@@ -108,9 +108,9 @@ describe('matriz de permisos contra el catálogo (T11)', () => {
     });
   });
 
-  it('AUD-003 la dueña tiene todos los privilegios de tabla, salvo UPDATE, DELETE y TRUNCATE en las dos tablas de solo agregar', async () => {
+  it('AUD-003 la dueña tiene todos los privilegios de tabla, salvo UPDATE, DELETE y TRUNCATE en las tres tablas de solo agregar', async () => {
     const todas = ['DELETE', 'INSERT', 'REFERENCES', 'SELECT', 'TRIGGER', 'TRUNCATE', 'UPDATE'];
-    const soloAgregar = ['bitacora', 'registro_sesiones'];
+    const soloAgregar = ['bitacora', 'bitacora_cuentas', 'registro_sesiones'];
     const tablas = await filas<{ relname: string }>(
       base.admin,
       "SELECT relname FROM pg_class WHERE relnamespace = 'labden'::regnamespace AND relkind = 'r' ORDER BY 1",
