@@ -1,6 +1,6 @@
 # SPEC — Módulo Auditoría (prefijo AUD)
 
-- **Versión:** 0.3 (aprobada por David) · **Fecha:** 2026-12-10 · **Depende de:** ACC (personas y permisos) y LAB (el
+- **Versión:** 0.4 (aprobada por David) · **Fecha:** 2026-12-12 · **Depende de:** ACC (personas y permisos) y LAB (el
   laboratorio). Los demás módulos escriben en la bitácora; este módulo fija cómo se guarda y quién la consulta.
 - **Fuentes:** SPEC general (GEN-006, GEN-011, GEN-016, GEN-104, GEN-110, GEN-111, GEN-120 a GEN-122, GEN-130,
   GEN-131); ADR-0002 (bitácora escrita por la base, acompañamiento, `registro_sesiones`, cuentas de base); informes de
@@ -99,7 +99,7 @@ registro de la cuenta: lo escriben P3 y P5; su consulta por la propia persona (A
 |---|---|---|---|
 | AUD-060 | **Cuánto tiempo** se conserva la bitácora y qué pasa con ella al purgar un laboratorio: **pendiente** (depende de GEN-131 y GEN-160). Mientras tanto, **no se borra nada**. | — | GEN-131, GEN-160 |
 | AUD-061 | **Exportar** la bitácora (por ejemplo, para un auditor externo): **pendiente**. | — | Sin fuente |
-| AUD-062 | **Huellas de integridad** encadenadas: cada entrada lleva la huella de la anterior, para detectar un cambio hecho directo en la base por fuera de la aplicación. Se construyen en la **ola 1b, antes de migrar a clientes reales** (decidido, D-AUD-10). Cómo se encadenan y cómo se verifican lo fija el plan de la ola 1b. LID las usa en sus bitácoras de custodia. | En la ola 1b: cambiar una entrada directo en la base hace fallar la verificación. | LID (migraciones 086 a 090, capacidades transversales); D-AUD-10 (David, 2026-12-10) |
+| AUD-062 | **Huellas de integridad** encadenadas: cada entrada lleva la huella de la anterior, para detectar un cambio hecho directo en la base por fuera de la aplicación. Se construyen en la **ola 1b, antes de migrar a clientes reales** (decidido, D-AUD-10). Cómo se encadenan y cómo se verifican lo fija el plan de la ola 1b. **Requisito obligatorio** (David, 2026-12-12): la cadena guarda una huella **fuera del alcance de la cuenta dueña de la base** (`labden_dueno`), en otro sistema o firmada con una clave que esa cuenta no tenga, para que ni ella pueda recalcular la cadena ni borrar las últimas entradas sin que se note (`docs/AMENAZAS.md`, riesgo aceptado de la cuenta dueña). Sin esa huella externa, la cadena no cuenta como construida. LID las usa en sus bitácoras de custodia. | En la ola 1b: cambiar una entrada directo en la base hace fallar la verificación; con la clave de `labden_dueno`, recalcular toda la cadena o borrar las últimas entradas también la hace fallar, porque no coincide con la huella guardada fuera. | LID (migraciones 086 a 090, capacidades transversales); D-AUD-10 (David, 2026-12-10) |
 
 ## 4. Datos
 - **Entrada de la bitácora** (con `laboratorio_id`; `ENABLE` y `FORCE ROW LEVEL SECURITY`; política de inserción con
@@ -151,7 +151,7 @@ las demás propuestas.
 | D-AUD-7 | ¿Toda entrada cuyo autor es un operador muestra «operador de la plataforma» sin su nombre? | Sí | AUD-033 |
 | D-AUD-8 | ¿Consultar la bitácora queda sin registrar? | Sí | AUD-034 |
 | D-AUD-9 | ¿El registro de la cuenta muestra dispositivo o lugar aproximado? | **No** guardar dispositivo ni lugar aproximado, por ahora | AUD-041 |
-| D-AUD-10 | ¿Huellas de integridad encadenadas, y en qué ola? | **Sí, en la ola 1b**, antes de migrar a clientes reales | AUD-062 |
+| D-AUD-10 | ¿Huellas de integridad encadenadas, y en qué ola? | **Sí, en la ola 1b**, antes de migrar a clientes reales. **Requisito obligatorio** (David, 2026-12-12): una huella guardada fuera del alcance de `labden_dueno` | AUD-062 |
 | D-AUD-11 | ¿Las entradas de inicio y renovación del acompañamiento guardan su vencimiento, para saber cuándo terminó si solo venció? | Sí | AUD-012 |
 | D-AUD-12 | **Endurecimientos sugeridos por la auditoría** (no vienen de ninguna decisión): la base impone el modo y reserva los tipos del acompañamiento (AUD-001); la inmutabilidad cubre el registro de la cuenta, `TRUNCATE` y las cascadas (AUD-003); ninguna entrada guarda IP (AUD-005); las entradas del acompañamiento no se ocultan con ningún filtro (AUD-036); los intentos durante la espera del freno no se anotan uno por uno (AUD-040) | Sí a todos | AUD-001, AUD-003, AUD-005, AUD-036, AUD-040 |
 | GEN-131 / GEN-160 | Conservación de la bitácora | Pendiente; no se borra nada | AUD-060 |
@@ -196,3 +196,5 @@ las demás propuestas.
   D-AUD-10 (huellas encadenadas en la ola 1b, antes de migrar a clientes reales) y las demás propuestas aceptadas.
   Cambia el texto de AUD-041 y AUD-062, y el alcance de la sección 1 (la lectura del registro de la cuenta entra en
   P9).
+- 0.4 (2026-12-12): David vuelve obligatorio, en D-AUD-10, que la cadena de AUD-062 guarde una huella fuera del
+  alcance de la cuenta dueña de la base, al aceptar ese riesgo en `docs/AMENAZAS.md`. Cambian AUD-062 y D-AUD-10.
