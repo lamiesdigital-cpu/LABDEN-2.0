@@ -221,6 +221,8 @@ describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
     const alta = { nombre: 'Laboratorio U', dueno: 'u@ejemplo.test' };
     await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta(alta.nombre, alta.dueno));
     expect(await intentar('c-oscar', alta)).toMatch(/^[0-9a-f-]{36}$/);
+    // Un sello sin usar propio de esta prueba, para que el segundo UPDATE no dependa de lo que dejaron las anteriores.
+    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta('Laboratorio U2', 'u2@ejemplo.test'));
     await base.transaccionAdmin(async (a) => {
       await rechaza(
         a,

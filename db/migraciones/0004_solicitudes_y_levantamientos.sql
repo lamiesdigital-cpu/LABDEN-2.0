@@ -1,5 +1,5 @@
 -- 0004: solicitudes de reinicio del segundo factor y levantamientos de la suspensión del permiso protegido (plan de P3,
--- 6.4; ACC-032, ACC-034, D-ACC-13 b, D-ACC-19; ADR-0008 2.3 y 2.8). Solo tablas: las funciones que las usan llegan en
+-- 6.4; ACC-032, ACC-034, D-ACC-13 b, D-ACC-19; ADR-0008 2.3 y 2.8). Tablas y la guarda que impide reabrir una solicitud; las funciones que las usan llegan en
 -- 0005 (`tiene_permiso` lee los levantamientos) y 0008 (`solicitar_reinicio_factor`). Nadie las toca directamente: ni la
 -- aplicación ni `labden_auth`. Ningún dato de ejemplo.
 

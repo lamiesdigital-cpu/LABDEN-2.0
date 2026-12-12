@@ -35,8 +35,8 @@ CREATE TABLE labden.roles (
   id uuid NOT NULL DEFAULT uuidv7(),
   -- Sin UNIQUE sobre el nombre: la SPEC no lo pide.
   nombre text NOT NULL CHECK (btrim(nombre) <> ''),
-  -- De qué rol de la plantilla nació; nulo si lo creó el laboratorio. D-ACC-26 (a), David 2026-12-12: el Administrador se
-  -- identifica por su origen (la SPEC lo recoge en el PR de las decisiones D-ACC-25 a D-ACC-27).
+  -- De qué rol de la plantilla nació; nulo si lo creó el laboratorio. Que el Administrador se identifique por su origen es
+  -- D-ACC-26: decisión de David del 2026-12-12, aún sin anotar en la SPEC (la anota el PR de D-ACC-25 a D-ACC-27).
   clave_partida text REFERENCES labden.plantilla_roles (clave),
   creado_en timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (laboratorio_id, id)

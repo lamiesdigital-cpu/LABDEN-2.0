@@ -402,10 +402,15 @@ describe('invitación del dueño (LAB-005, ACC-051, LAB-013 b)', () => {
 
 describe('GEN-122: la aceptación y su bitácora van juntas', () => {
   it('GEN-122 si la bitácora falla, no queda relación, rol ni invitación aceptada', async () => {
+    // Su propia cuenta: no depende de lo que siembran otras pruebas.
+    const ROTA = 'f2000000-0000-4000-8000-000000000000';
+    await base.admin.query("INSERT INTO labden.cuentas (id, correo, nombre) VALUES ($1, 'rota@ejemplo.test', 'Rota')", [
+      ROTA,
+    ]);
     await invitar({
       token: 'inv-rota',
       laboratorio: ID.labA,
-      correo: 'beto2@ejemplo.test',
+      correo: 'rota@ejemplo.test',
       roles: [await rolDe(base, ID.labA, 'recepcion')],
     });
     await base.admin.query(`CREATE FUNCTION labden_prueba.romper_aceptacion() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -416,12 +421,10 @@ describe('GEN-122: la aceptación y su bitácora van juntas', () => {
       'CREATE TRIGGER romper BEFORE INSERT ON labden.bitacora FOR EACH ROW EXECUTE FUNCTION labden_prueba.romper_aceptacion()',
     );
     try {
-      expect(await intentar('inv-rota', 'f1000000-0000-4000-8000-000000000000')).toBe('error:P0001');
-      expect(
-        await contar(base.admin, 'SELECT 1 FROM labden.persona_laboratorio WHERE persona_id = $1', [
-          'f1000000-0000-4000-8000-000000000000',
-        ]),
-      ).toBe(0);
+      expect(await intentar('inv-rota', ROTA)).toBe('error:P0001');
+      expect(await contar(base.admin, 'SELECT 1 FROM labden.persona_laboratorio WHERE persona_id = $1', [ROTA])).toBe(
+        0,
+      );
       expect(
         await filas(base.admin, 'SELECT estado FROM labden.invitaciones WHERE token_hash = $1', [hashDe('inv-rota')]),
       ).toEqual([{ estado: 'pendiente' }]);
