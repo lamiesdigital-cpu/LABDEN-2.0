@@ -97,8 +97,18 @@ describe('prueba de concepto, grupo 7: aceptar_invitacion (GEN-031)', () => {
     expect(await intentar('inv-b-ana', ID.beto)).toBe(`error:${NO_VALE}`);
   });
 
-  it('ACC-006 un operador no puede aceptar invitaciones', async () => {
+  it('ACC-050 una cuenta sin relación ni nada más que la descarte tampoco usa la de Ana: solo cuenta el correo', async () => {
+    // Nueva no tiene relación con B ni es operadora: el único motivo de rechazo es que el correo no es el suyo.
+    expect(await intentar('inv-b-ana', NUEVA)).toBe(`error:${NO_VALE}`);
+  });
+
+  it('ACC-006 un operador no puede aceptar invitaciones, ni la dirigida a su propio correo', async () => {
     expect(await intentar('inv-b-ana', ID.oscar)).toBe(`error:${NO_VALE}`);
+    await invitar({ token: 'inv-b-oscar', laboratorio: ID.labB, correo: 'oscar@ejemplo.test' });
+    expect(await intentar('inv-b-oscar', ID.oscar)).toBe(`error:${NO_VALE}`);
+    await base.admin.query("UPDATE labden.invitaciones SET estado = 'revocada' WHERE token_hash = $1", [
+      hashDe('inv-b-oscar'),
+    ]);
   });
 
   it('GEN-031 el módulo de inicio de sesión acepta la invitación de B para Ana', async () => {
@@ -134,11 +144,8 @@ describe('rechazos uniformes (GEN-006, GEN-031, ACC-052)', () => {
   });
 
   it('GEN-031 una invitación vencida no se acepta', async () => {
-    await invitar({ token: 'inv-vencida', laboratorio: ID.labA, correo: 'nueva@ejemplo.test' });
-    await base.admin.query(
-      "UPDATE labden.invitaciones SET vence = clock_timestamp() - interval '1 second', creada_en = clock_timestamp() - interval '1 hour' WHERE token_hash = $1",
-      [hashDe('inv-vencida')],
-    );
+    // Nace vencida: una invitación no cambia sus fechas después de escrita (lo impide su disparador).
+    await invitar({ token: 'inv-vencida', laboratorio: ID.labA, correo: 'nueva@ejemplo.test', vence: '-1 second' });
     expect(await intentar('inv-vencida', NUEVA)).toBe(`error:${NO_VALE}`);
   });
 
@@ -160,6 +167,40 @@ describe('rechazos uniformes (GEN-006, GEN-031, ACC-052)', () => {
   it('D-ACC-16 quien ya tiene relación con el laboratorio, en cualquier estado, no acepta otra', async () => {
     await invitar({ token: 'inv-a-dora', laboratorio: ID.labA, correo: 'dora@ejemplo.test' });
     expect(await intentar('inv-a-dora', ID.dora)).toBe(`error:${NO_VALE}`);
+    for (const estado of ['suspendida', 'baja']) {
+      await base.admin.query(
+        'UPDATE labden.persona_laboratorio SET estado = $3 WHERE laboratorio_id = $1 AND persona_id = $2',
+        [ID.labA, ID.dora, estado],
+      );
+      expect(await intentar('inv-a-dora', ID.dora), estado).toBe(`error:${NO_VALE}`);
+    }
+    await base.admin.query(
+      "UPDATE labden.persona_laboratorio SET estado = 'activa' WHERE laboratorio_id = $1 AND persona_id = $2",
+      [ID.labA, ID.dora],
+    );
+  });
+
+  it('ACC-052 una invitación aceptada, revocada o reemplazada no vuelve a pendiente, ni cambia de correo', async () => {
+    await base.transaccionAdmin(async (a) => {
+      await rechaza(
+        a,
+        "UPDATE labden.invitaciones SET estado = 'pendiente', relacion_id = NULL, aceptada_en = NULL WHERE token_hash = $1",
+        [hashDe('inv-b-ana')],
+        '42501',
+      );
+      await rechaza(
+        a,
+        "UPDATE labden.invitaciones SET estado = 'pendiente' WHERE token_hash = $1",
+        [hashDe('inv-revocada')],
+        '42501',
+      );
+      await rechaza(
+        a,
+        "UPDATE labden.invitaciones SET correo = 'otro@ejemplo.test' WHERE token_hash = $1",
+        [hashDe('inv-a-dora')],
+        '42501',
+      );
+    });
   });
 });
 
@@ -356,6 +397,37 @@ describe('invitación del dueño (LAB-005, ACC-051, LAB-013 b)', () => {
       [ID.labB],
     );
     expect(await intentar('inv-dueno-b', 'f1000000-0000-4000-8000-000000000000')).toBe('error:23514');
+  });
+});
+
+describe('GEN-122: la aceptación y su bitácora van juntas', () => {
+  it('GEN-122 si la bitácora falla, no queda relación, rol ni invitación aceptada', async () => {
+    await invitar({
+      token: 'inv-rota',
+      laboratorio: ID.labA,
+      correo: 'beto2@ejemplo.test',
+      roles: [await rolDe(base, ID.labA, 'recepcion')],
+    });
+    await base.admin.query(`CREATE FUNCTION labden_prueba.romper_aceptacion() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.accion = 'invitacion_aceptada' THEN RAISE EXCEPTION 'bitácora rota a propósito'; END IF; RETURN NEW; END $$`);
+    await base.admin.query('GRANT USAGE ON SCHEMA labden_prueba TO labden_funciones');
+    await base.admin.query('GRANT EXECUTE ON FUNCTION labden_prueba.romper_aceptacion() TO labden_funciones');
+    await base.admin.query(
+      'CREATE TRIGGER romper BEFORE INSERT ON labden.bitacora FOR EACH ROW EXECUTE FUNCTION labden_prueba.romper_aceptacion()',
+    );
+    try {
+      expect(await intentar('inv-rota', 'f1000000-0000-4000-8000-000000000000')).toBe('error:P0001');
+      expect(
+        await contar(base.admin, 'SELECT 1 FROM labden.persona_laboratorio WHERE persona_id = $1', [
+          'f1000000-0000-4000-8000-000000000000',
+        ]),
+      ).toBe(0);
+      expect(
+        await filas(base.admin, 'SELECT estado FROM labden.invitaciones WHERE token_hash = $1', [hashDe('inv-rota')]),
+      ).toEqual([{ estado: 'pendiente' }]);
+    } finally {
+      await base.admin.query('DROP TRIGGER romper ON labden.bitacora');
+    }
   });
 });
 

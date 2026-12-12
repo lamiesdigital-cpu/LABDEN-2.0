@@ -12,7 +12,12 @@ export function hashDe(token: string): Buffer {
 
 /** El correo como lo normaliza la base: recortado, NFC y en minúsculas (ADR-0008, «Correo»). */
 export function normalizarCorreo(correo: string): string {
-  return correo.trim().normalize('NFC').toLowerCase().normalize('NFC');
+  return recortarEspacios(correo).normalize('NFC').toLowerCase().normalize('NFC');
+}
+
+/** Como `btrim` de PostgreSQL: solo espacios, no tabuladores ni NBSP (`trim` de JS quita más y daría otro hash). */
+function recortarEspacios(texto: string): string {
+  return texto.replace(/^ +| +$/g, '');
 }
 
 /** El destino del sello de `crear_laboratorio` (Q3): `sha256(nombre ‖ 0x00 ‖ correo del dueño)`, ya normalizados. */
@@ -20,7 +25,7 @@ export function destinoAlta(nombre: string, correoDueno: string): Buffer {
   return createHash('sha256')
     .update(
       Buffer.concat([
-        Buffer.from(nombre.trim().normalize('NFC'), 'utf8'),
+        Buffer.from(recortarEspacios(nombre).normalize('NFC'), 'utf8'),
         Buffer.from([0]),
         Buffer.from(normalizarCorreo(correoDueno), 'utf8'),
       ]),

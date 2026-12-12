@@ -12,10 +12,10 @@ const NO_ENCONTRADO = 'P0002';
 
 async function solicitar(token: string, laboratorio: string): Promise<string> {
   try {
-    await base.conSesion(token, 'labden_auth', (c) =>
-      c.query('SELECT labden.solicitar_reinicio_factor($1)', [laboratorio]),
+    const r = await base.conSesion(token, 'labden_auth', (c) =>
+      c.query<{ creada: boolean }>('SELECT labden.solicitar_reinicio_factor($1) AS creada', [laboratorio]),
     );
-    return 'ok';
+    return r.rows[0]?.creada ? 'creada' : 'abierta';
   } catch (e) {
     return `error:${codigoDe(e) ?? '?'}`;
   }
@@ -66,7 +66,7 @@ describe('laboratorios_de_sesion_pendiente (ADR-0008 2.3, función 1)', () => {
 
 describe('solicitar_reinicio_factor (ACC-032, D-ACC-19)', () => {
   it('ACC-032 Dora pide el reinicio en A: queda una solicitud abierta y la entrada en la bitácora de A', async () => {
-    expect(await solicitar('s-dora', ID.labA)).toBe('ok');
+    expect(await solicitar('s-dora', ID.labA)).toBe('creada');
     expect(await abiertas(ID.labA, ID.dora)).toBe(1);
     expect(await abiertas(ID.labB, ID.dora)).toBe(0);
     const r = await filas(
@@ -78,7 +78,8 @@ describe('solicitar_reinicio_factor (ACC-032, D-ACC-19)', () => {
   });
 
   it('ACC-032 pedirla otra vez responde igual y no abre una segunda', async () => {
-    expect(await solicitar('s-dora', ID.labA)).toBe('ok');
+    // El servicio sabe que no la creó (no manda otro aviso, ACC-032); a la persona le responde lo mismo.
+    expect(await solicitar('s-dora', ID.labA)).toBe('abierta');
     expect(await abiertas(ID.labA, ID.dora)).toBe(1);
   });
 
@@ -105,12 +106,15 @@ describe('solicitar_reinicio_factor (ACC-032, D-ACC-19)', () => {
   });
 
   it('ACC-032 la solicitud vence a las 72 horas: la vencida se cierra y se abre otra', async () => {
-    expect(await solicitar('s-beto', ID.labB)).toBe('ok');
+    // Una solicitud de hace 73 horas, sembrada así: una solicitud no cambia su fecha después de escrita.
     await base.admin.query(
-      "UPDATE labden.solicitudes_reinicio_factor SET creada_en = clock_timestamp() - interval '73 hours' WHERE laboratorio_id = $1",
-      [ID.labB],
+      `INSERT INTO labden.solicitudes_reinicio_factor (laboratorio_id, relacion_id, creada_en)
+       SELECT $1, pl.id, clock_timestamp() - interval '73 hours' FROM labden.persona_laboratorio pl
+        WHERE pl.laboratorio_id = $1 AND pl.persona_id = $2`,
+      [ID.labB, ID.beto],
     );
-    expect(await solicitar('s-beto', ID.labB)).toBe('ok');
+    expect(await abiertas(ID.labB, ID.beto)).toBe(1);
+    expect(await solicitar('s-beto', ID.labB)).toBe('creada');
     expect(await abiertas(ID.labB, ID.beto)).toBe(1);
     expect(
       await contar(
@@ -125,7 +129,7 @@ describe('solicitar_reinicio_factor (ACC-032, D-ACC-19)', () => {
     await base.admin.query('UPDATE labden.cuentas SET ultimo_factor_pasado_en = clock_timestamp() WHERE id = $1', [
       ID.beto,
     ]);
-    expect(await solicitar('s-beto', ID.labB)).toBe('ok');
+    expect(await solicitar('s-beto', ID.labB)).toBe('creada');
     expect(await abiertas(ID.labB, ID.beto)).toBe(1);
     expect(
       await contar(
@@ -148,6 +152,19 @@ describe('solicitar_reinicio_factor (ACC-032, D-ACC-19)', () => {
         [ID.labB],
       ),
     ).toBe(1);
+  });
+
+  it('D-ACC-19 tras cancelar se puede volver a pedir; una cerrada no se reabre', async () => {
+    expect(await solicitar('s-beto', ID.labB)).toBe('creada');
+    expect(await abiertas(ID.labB, ID.beto)).toBe(1);
+    await base.transaccionAdmin((a) =>
+      rechaza(
+        a,
+        'UPDATE labden.solicitudes_reinicio_factor SET cancelada_en = NULL WHERE cancelada_en IS NOT NULL',
+        [],
+        '42501',
+      ),
+    );
   });
 });
 

@@ -85,6 +85,20 @@ describe('catálogo y plantilla de roles (Q4, GEN-013, LAB-003)', () => {
     ]);
   });
 
+  it('ACC-044 el catálogo de partida es exactamente este; solo el protegido exige el factor y no se asigna', async () => {
+    const r = await filas(
+      base.admin,
+      "SELECT codigo, exige_segundo_factor, asignable_a_rol FROM labden.permisos WHERE modulo <> 'prueba' ORDER BY codigo",
+    );
+    expect(r).toEqual([
+      { codigo: 'administrar_accesos', exige_segundo_factor: true, asignable_a_rol: false },
+      { codigo: 'configurar_laboratorio', exige_segundo_factor: false, asignable_a_rol: true },
+      { codigo: 'consultar_bitacora', exige_segundo_factor: false, asignable_a_rol: true },
+      { codigo: 'gestionar_clientes_portal', exige_segundo_factor: false, asignable_a_rol: true },
+      { codigo: 'gestionar_equipo', exige_segundo_factor: false, asignable_a_rol: true },
+    ]);
+  });
+
   it('GEN-020 el permiso protegido está en el catálogo, no se asigna a un rol y exige el segundo factor', async () => {
     const r = await filas(
       base.admin,
@@ -401,14 +415,18 @@ describe('bitácora: lectura con «consultar la bitácora» (Q2, AUD-030, D-AUD-
     });
   });
 
-  it('AUD-030 quien no tiene el permiso (Recepción) ve cero filas', async () => {
-    await app('p-ana', async (c) => {
+  it('AUD-030 quien no tiene el permiso (Recepción) ve cero filas, con una sesión que sí vale', async () => {
+    // `p-ana-pasado` vale (control positivo): las cero filas salen de la falta del permiso, no de una sesión muerta.
+    await app('p-ana-pasado', async (c) => {
+      expect(await valor(c, 'SELECT labden.laboratorio_actual()')).toBe(ID.labA);
+      expect(await valor(c, "SELECT labden.tiene_permiso('consultar_bitacora')")).toBe(false);
       expect(await contar(c, 'SELECT id FROM labden.bitacora')).toBe(0);
     });
   });
 
   it('D-P3-3 el operador en acompañamiento no la lee', async () => {
     await app('p-oscar-acomp', async (c) => {
+      expect(await valor(c, 'SELECT labden.laboratorio_actual()')).toBe(ID.labA);
       expect(await contar(c, 'SELECT id FROM labden.bitacora')).toBe(0);
     });
   });

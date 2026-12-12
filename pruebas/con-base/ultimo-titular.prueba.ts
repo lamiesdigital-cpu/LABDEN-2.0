@@ -128,6 +128,26 @@ describe('último titular (GEN-020, ACC-047)', () => {
   });
 });
 
+describe('la regla del último titular exige READ COMMITTED (revisor-seguridad, P3b ronda 1)', () => {
+  it('ACC-047 quitar o suspender a un titular en REPEATABLE READ o SERIALIZABLE se rechaza', async () => {
+    const t = await base.clienteAdmin();
+    for (const nivel of ['REPEATABLE READ', 'SERIALIZABLE']) {
+      await t.query(`BEGIN ISOLATION LEVEL ${nivel}`);
+      const r = await t
+        .query(
+          "UPDATE labden.persona_laboratorio SET estado = 'suspendida' WHERE laboratorio_id = $1 AND persona_id = $2",
+          [ID.labA, ID.dora],
+        )
+        .then(
+          () => null,
+          (e: unknown) => codigoDe(e),
+        );
+      await t.query('ROLLBACK');
+      expect(r, nivel).toBe('25001');
+    }
+  });
+});
+
 describe('LAB-013 (b): el correo de rescate nunca es el de un titular', () => {
   it('LAB-013 dar el protegido a una cuenta cuyo correo equivale al de rescate se rechaza (alias + y mayúsculas)', async () => {
     await base.admin.query(

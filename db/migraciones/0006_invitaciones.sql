@@ -50,6 +50,7 @@ ALTER TABLE labden.invitaciones ENABLE ROW LEVEL SECURITY;
 ALTER TABLE labden.invitaciones FORCE ROW LEVEL SECURITY;
 
 GRANT CREATE ON SCHEMA labden TO labden_funciones;
+GRANT TRIGGER ON labden.invitaciones TO labden_funciones;
 GRANT SELECT, INSERT ON labden.invitaciones TO labden_funciones;
 GRANT UPDATE (estado, relacion_id, aceptada_en) ON labden.invitaciones TO labden_funciones;
 CREATE POLICY funciones_lee ON labden.invitaciones FOR SELECT TO labden_funciones USING (true);
@@ -57,6 +58,24 @@ CREATE POLICY funciones_crea ON labden.invitaciones FOR INSERT TO labden_funcion
 CREATE POLICY funciones_acepta ON labden.invitaciones FOR UPDATE TO labden_funciones USING (true) WITH CHECK (true);
 
 SET LOCAL ROLE labden_funciones;
+
+-- Una invitación solo sale de `pendiente`, nunca vuelve, y lo demás no cambia: un token usado o revocado no se reanima
+-- (revisor-seguridad, P3b ronda 1, hallazgo 5; el mismo criterio que `enlaces`, Q17).
+CREATE FUNCTION labden.invitaciones_validar() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF OLD.estado <> 'pendiente'
+     OR (NEW.laboratorio_id, NEW.id, NEW.token_hash, NEW.correo, NEW.tipo_relacion, NEW.roles_propuestos,
+         NEW.otorga_protegido, NEW.origen, NEW.invitada_por_relacion_id, NEW.vence, NEW.creada_en)
+        IS DISTINCT FROM
+        (OLD.laboratorio_id, OLD.id, OLD.token_hash, OLD.correo, OLD.tipo_relacion, OLD.roles_propuestos,
+         OLD.otorga_protegido, OLD.origen, OLD.invitada_por_relacion_id, OLD.vence, OLD.creada_en) THEN
+    RAISE EXCEPTION 'una invitación solo deja de estar pendiente; no se cambia ni se reabre' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER invitaciones_validar BEFORE UPDATE ON labden.invitaciones
+  FOR EACH ROW EXECUTE FUNCTION labden.invitaciones_validar();
 
 -- GEN-031 y las reglas de 7.2. Persona y token llegan del servicio de inicio de sesión: la persona es la de la cuenta que
 -- acaba de entrar o de crearse, y el hash lo calcula el servicio (la base nunca ve el token, T13). Toda invitación que no
@@ -94,7 +113,9 @@ BEGIN
   END IF;
 
   -- D-ACC-14, ACC-045: al aceptar se vuelve a comprobar a quien invitó. Para personal, que siga siendo titular con el
-  -- protegido vigente y que tenga todos los permisos de los roles que propuso; para el portal, que pueda gestionarlo.
+  -- protegido vigente y que tenga todos los permisos de los roles que propuso. Para el portal, que conserve
+  -- `gestionar_clientes_portal`: lectura propia (la SPEC habla de los permisos de ACC-045 y calla sobre el portal), más
+  -- estricta; se le presenta a David en el PR de P3b.
   IF v_inv.origen = 'titular' THEN
     v_invitador := v_inv.invitada_por_relacion_id;
     v_permisos := ARRAY(SELECT labden.permisos_de_relacion(v_inv.laboratorio_id, v_invitador));
@@ -113,7 +134,7 @@ BEGIN
   RETURNING id INTO v_relacion;
 
   INSERT INTO labden.roles_personas (laboratorio_id, relacion_id, rol_id)
-  SELECT v_inv.laboratorio_id, v_relacion, r.id FROM unnest(v_inv.roles_propuestos) AS r(id);
+  SELECT DISTINCT v_inv.laboratorio_id, v_relacion, r.id FROM unnest(v_inv.roles_propuestos) AS r(id);
 
   -- GEN-020 a, LAB-005: el dueño recibe el permiso protegido. Si su correo equivale al de rescate, el disparador de
   -- `permiso_protegido` lo rechaza (LAB-013 b, 0008).
@@ -133,6 +154,7 @@ GRANT EXECUTE ON FUNCTION labden.aceptar_invitacion(bytea, uuid) TO labden_auth;
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA labden FROM PUBLIC;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA labden FROM labden_funciones;
+REVOKE TRIGGER ON labden.invitaciones FROM labden_funciones;
 
 CREATE POLICY respaldo_lee ON labden.invitaciones FOR SELECT TO labden_respaldo USING (true);
 GRANT SELECT ON labden.invitaciones TO labden_respaldo;

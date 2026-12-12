@@ -63,14 +63,33 @@ END $$;
 CREATE TRIGGER sellos_reconfirmacion_validar BEFORE INSERT ON labden.sellos_reconfirmacion
   FOR EACH ROW EXECUTE FUNCTION labden.sellos_reconfirmacion_validar();
 
+-- Un sello usado no se reanima y nada más de él cambia (revisor-seguridad, P3b ronda 1, hallazgo 5).
+CREATE FUNCTION labden.sellos_reconfirmacion_solo_usar() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF OLD.usado_en IS NOT NULL OR NEW.usado_en IS NULL
+     OR (NEW.id, NEW.token_hash, NEW.operacion, NEW.destino, NEW.creado_en, NEW.vence)
+        IS DISTINCT FROM (OLD.id, OLD.token_hash, OLD.operacion, OLD.destino, OLD.creado_en, OLD.vence) THEN
+    RAISE EXCEPTION 'un sello solo se marca usado, una vez' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER sellos_reconfirmacion_solo_usar BEFORE UPDATE ON labden.sellos_reconfirmacion
+  FOR EACH ROW EXECUTE FUNCTION labden.sellos_reconfirmacion_solo_usar();
+
 -- Interna: consume el sello de la sesión de esta transacción (`app.sesion`) para la operación y el destino que calcula
 -- quien llama con sus propios argumentos (Q3). El bloqueo de la fila hace que dos llamadas con el mismo sello no lo usen
--- las dos: la segunda espera, vuelve a mirar `usado_en` y no encuentra nada (A3). Devuelve si lo consumió.
+-- las dos: la segunda espera, vuelve a mirar `usado_en` y no encuentra nada (A3). Solo con la sesión vigente, en modo
+-- normal y con el factor pasado según el estado efectivo: quien llama no tiene que repetirlo (revisor-seguridad, P3b
+-- ronda 1, hallazgo 5). Devuelve si lo consumió.
 CREATE FUNCTION labden.consumir_sello(p_operacion text, p_destino bytea) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_id uuid;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM labden.sesion_vigente() v WHERE v.modo = 'normal' AND v.estado_efectivo = 'pasado') THEN
+    RETURN false;
+  END IF;
   SELECT s.id INTO v_id FROM labden.sellos_reconfirmacion s
    WHERE s.token_hash = sha256(convert_to(nullif(current_setting('app.sesion', true), ''), 'UTF8'))
      AND s.operacion = p_operacion

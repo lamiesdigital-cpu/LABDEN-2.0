@@ -35,7 +35,8 @@ CREATE TABLE labden.roles (
   id uuid NOT NULL DEFAULT uuidv7(),
   -- Sin UNIQUE sobre el nombre: la SPEC no lo pide.
   nombre text NOT NULL CHECK (btrim(nombre) <> ''),
-  -- De qué rol de la plantilla nació; nulo si lo creó el laboratorio (D-ACC-26 identifica al Administrador por su origen).
+  -- De qué rol de la plantilla nació; nulo si lo creó el laboratorio. D-ACC-26 (a), David 2026-12-12: el Administrador se
+  -- identifica por su origen (la SPEC lo recoge en el PR de las decisiones D-ACC-25 a D-ACC-27).
   clave_partida text REFERENCES labden.plantilla_roles (clave),
   creado_en timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (laboratorio_id, id)
@@ -203,6 +204,11 @@ BEGIN
                     WHERE pp.laboratorio_id = v_laboratorio AND pp.relacion_id = NEW.id) THEN
       RETURN NULL;
     END IF;
+  END IF;
+  -- La cuenta de abajo necesita ver lo que otras transacciones confirmaron mientras esta esperaba el bloqueo: eso solo
+  -- pasa en READ COMMITTED. Con un aislamiento mayor la instantánea sería la vieja y dos quitas a la vez pasarían.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'quitar o suspender titulares exige READ COMMITTED' USING ERRCODE = '25001';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM labden.permiso_protegido pp
                  JOIN labden.persona_laboratorio pl ON pl.laboratorio_id = pp.laboratorio_id AND pl.id = pp.relacion_id

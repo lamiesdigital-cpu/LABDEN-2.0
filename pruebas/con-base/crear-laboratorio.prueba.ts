@@ -5,7 +5,7 @@ import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crearBase, type BaseDePrueba } from './apoyo/base.ts';
 import { codigoDe, contar, filas, rechaza, valor } from './apoyo/comprobar.ts';
-import { abrirSesion, ID, renovarSesion, sembrarMundo } from './apoyo/escenario.ts';
+import { abrirSesion, estadoEfectivo, ID, renovarSesion, sembrarMundo } from './apoyo/escenario.ts';
 import { crearSello, destinoAlta, hashDe } from './apoyo/permisos.ts';
 
 let base: BaseDePrueba;
@@ -176,6 +176,8 @@ describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
     await crearSello(base, 'c-oscar-2', 'crear_laboratorio', destino);
     expect(await intentar('c-oscar', ALTA)).toBe('error:42501');
     await renovarSesion(base, 'c-oscar-2b', 'c-oscar-2', { estado: 'pasado' });
+    // Control positivo: la sesión renovada vale; lo que falla es el sello, que era del identificador anterior.
+    expect(await estadoEfectivo(base, 'c-oscar-2b')).toBe('pasado');
     expect(await intentar('c-oscar-2b', ALTA)).toBe('error:42501');
   });
 
@@ -196,11 +198,8 @@ describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
   });
 
   it('GEN-039 un sello vencido no vale', async () => {
-    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta('Laboratorio G', 'g@ejemplo.test'));
-    await base.admin.query(
-      "UPDATE labden.sellos_reconfirmacion SET vence = clock_timestamp() - interval '1 second' WHERE destino = $1",
-      [destinoAlta('Laboratorio G', 'g@ejemplo.test')],
-    );
+    // El sello ya nace vencido: un sello no se cambia después de escrito (lo impide su disparador).
+    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta('Laboratorio G', 'g@ejemplo.test'), '-1 second');
     expect(await intentar('c-oscar', { nombre: 'Laboratorio G', dueno: 'g@ejemplo.test' })).toBe('error:42501');
   });
 
@@ -216,6 +215,26 @@ describe('el sello de reconfirmación (A3, A4, Q3, GEN-039)', () => {
 
   it('GEN-039 crear_laboratorio exige el destino: sin él el sello no se crea', async () => {
     await expect(crearSello(base, 'c-oscar', 'crear_laboratorio', null)).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('A3 un sello usado no se reanima ni cambia de destino, ni siquiera por la dueña de las tablas', async () => {
+    const alta = { nombre: 'Laboratorio U', dueno: 'u@ejemplo.test' };
+    await crearSello(base, 'c-oscar', 'crear_laboratorio', destinoAlta(alta.nombre, alta.dueno));
+    expect(await intentar('c-oscar', alta)).toMatch(/^[0-9a-f-]{36}$/);
+    await base.transaccionAdmin(async (a) => {
+      await rechaza(
+        a,
+        'UPDATE labden.sellos_reconfirmacion SET usado_en = NULL WHERE usado_en IS NOT NULL',
+        [],
+        '42501',
+      );
+      await rechaza(
+        a,
+        'UPDATE labden.sellos_reconfirmacion SET destino = $1 WHERE usado_en IS NULL',
+        [destinoAlta('X', 'x@ejemplo.test')],
+        ['42501'],
+      );
+    });
   });
 
   it('A3 labden_auth no cambia un sello ni lo marca usado; la aplicación no los lee', async () => {
@@ -254,6 +273,7 @@ describe('quién puede (GEN-008, GEN-038, C7)', () => {
 
   it('C7 desde un acompañamiento se rechaza', async () => {
     await crearSello(base, 'c-oscar-acomp', 'crear_laboratorio', destinoAlta(ALTA.nombre, ALTA.dueno));
+    expect(await estadoEfectivo(base, 'c-oscar-acomp')).toBe('pasado');
     expect(await intentar('c-oscar-acomp', ALTA)).toBe('error:42501');
   });
 

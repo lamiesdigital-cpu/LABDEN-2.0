@@ -452,6 +452,12 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.invitaciones_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.laboratorio_actual()": {
       "dueno": "labden_funciones",
       "ejecutan": ["labden_app", "labden_dueno"],
@@ -548,6 +554,12 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.sellos_reconfirmacion_solo_usar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.sellos_reconfirmacion_validar()": {
       "dueno": "labden_funciones",
       "ejecutan": [],
@@ -587,6 +599,12 @@
     "labden.solicitar_reinicio_factor(p_laboratorio uuid)": {
       "dueno": "labden_funciones",
       "ejecutan": ["labden_auth"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.solicitudes_reinicio_validar()": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },

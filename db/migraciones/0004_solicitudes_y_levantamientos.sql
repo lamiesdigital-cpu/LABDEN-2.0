@@ -52,6 +52,29 @@ CREATE POLICY funciones_crea ON labden.solicitudes_reinicio_factor FOR INSERT TO
 CREATE POLICY funciones_cierra ON labden.solicitudes_reinicio_factor FOR UPDATE TO labden_funciones USING (true) WITH CHECK (true);
 CREATE POLICY funciones_lee ON labden.levantamientos_suspension FOR SELECT TO labden_funciones USING (true);
 
+-- Una solicitud cerrada no se reabre: `atendida_en` y `cancelada_en` solo pasan de nulo a una fecha (revisor-seguridad,
+-- P3b ronda 1, hallazgo 5).
+GRANT CREATE ON SCHEMA labden TO labden_funciones;
+GRANT TRIGGER ON labden.solicitudes_reinicio_factor TO labden_funciones;
+SET LOCAL ROLE labden_funciones;
+CREATE FUNCTION labden.solicitudes_reinicio_validar() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NEW.laboratorio_id IS DISTINCT FROM OLD.laboratorio_id OR NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.relacion_id IS DISTINCT FROM OLD.relacion_id OR NEW.creada_en IS DISTINCT FROM OLD.creada_en
+     OR (OLD.atendida_en IS NOT NULL AND NEW.atendida_en IS DISTINCT FROM OLD.atendida_en)
+     OR (OLD.cancelada_en IS NOT NULL AND NEW.cancelada_en IS DISTINCT FROM OLD.cancelada_en) THEN
+    RAISE EXCEPTION 'una solicitud de reinicio solo se cierra, no se cambia ni se reabre' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER solicitudes_reinicio_validar BEFORE UPDATE ON labden.solicitudes_reinicio_factor
+  FOR EACH ROW EXECUTE FUNCTION labden.solicitudes_reinicio_validar();
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA labden FROM PUBLIC;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA labden FROM labden_funciones;
+REVOKE TRIGGER ON labden.solicitudes_reinicio_factor FROM labden_funciones;
+
 CREATE POLICY respaldo_lee ON labden.solicitudes_reinicio_factor FOR SELECT TO labden_respaldo USING (true);
 CREATE POLICY respaldo_lee ON labden.levantamientos_suspension FOR SELECT TO labden_respaldo USING (true);
 GRANT SELECT ON labden.solicitudes_reinicio_factor, labden.levantamientos_suspension TO labden_respaldo;

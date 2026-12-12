@@ -121,8 +121,9 @@ $$;
 
 -- ACC-032, D-ACC-19 (ADR-0008 2.3, función 2): la persona de una sesión `pendiente` pide el reinicio en un laboratorio
 -- donde tiene relación activa; si no la tiene, «no encontrado», igual que uno ajeno. Primero cierra las vencidas (72 h) o
--- superadas (la persona pasó su factor después); luego crea una, o deja la abierta con la misma respuesta.
-CREATE FUNCTION labden.solicitar_reinicio_factor(p_laboratorio uuid) RETURNS void
+-- superadas (la persona pasó su factor después); luego crea una, o deja la abierta. Devuelve si la creó: el servicio
+-- manda el aviso solo al crearla (ACC-032, D-ACC-24); a la persona le responde lo mismo en los dos casos.
+CREATE FUNCTION labden.solicitar_reinicio_factor(p_laboratorio uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_persona uuid;
@@ -136,7 +137,7 @@ BEGIN
   -- Bloquea la relación: dos peticiones a la vez no abren dos solicitudes ni chocan con el índice.
   SELECT pl.id INTO v_relacion FROM labden.persona_laboratorio pl
    WHERE pl.laboratorio_id = p_laboratorio AND pl.persona_id = v_persona AND pl.estado = 'activa'
-   FOR UPDATE;
+   FOR NO KEY UPDATE;
   IF v_relacion IS NULL THEN
     RAISE EXCEPTION 'no encontrado' USING ERRCODE = 'P0002';
   END IF;
@@ -148,12 +149,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM labden.solicitudes_reinicio_factor s
               WHERE s.laboratorio_id = p_laboratorio AND s.relacion_id = v_relacion
                 AND s.atendida_en IS NULL AND s.cancelada_en IS NULL) THEN
-    RETURN;
+    RETURN false;
   END IF;
   INSERT INTO labden.solicitudes_reinicio_factor (laboratorio_id, relacion_id) VALUES (p_laboratorio, v_relacion)
   RETURNING id INTO v_solicitud;
   PERFORM labden.escribir_bitacora(p_laboratorio, v_persona, 'normal', 'reinicio_factor_solicitado', 'solicitud_reinicio',
                                    v_solicitud, '{}');
+  RETURN true;
 END $$;
 
 -- D-ACC-19 (función 2): la persona cancela su solicitud abierta en ese laboratorio; queda en la bitácora (ACC-080).
@@ -170,7 +172,7 @@ BEGIN
   END IF;
   SELECT pl.id INTO v_relacion FROM labden.persona_laboratorio pl
    WHERE pl.laboratorio_id = p_laboratorio AND pl.persona_id = v_persona AND pl.estado = 'activa'
-   FOR UPDATE;
+   FOR NO KEY UPDATE;
   IF v_relacion IS NULL THEN
     RAISE EXCEPTION 'no encontrado' USING ERRCODE = 'P0002';
   END IF;
