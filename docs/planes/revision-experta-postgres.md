@@ -126,12 +126,12 @@ con dos conexiones.
 
 **Riesgo aceptado sobre la cuenta dueña:** `labden_dueno` puede saltarse cualquier regla de la base, porque es la
 dueña. `revisor-seguridad` lo encontró en la revisión de P3a. David lo aceptó con su alcance completo (2026-12-11 y
-2026-12-12): alterar la bitácora, falsificar sesiones y leer entre laboratorios. Lo considera irreducible mientras esa
-cuenta sea la dueña de las tablas. Está en `docs/AMENAZAS.md` («Hallazgos conocidos y aceptados»), en un PR aparte;
-mientras no se fusione, esa cita no existe en `dev`. Las defensas son guardar la clave solo en Secret Manager,
-registrar cada uso (`pgaudit`, pendiente al crear la instancia) y, en la ola 1b, la cadena de huellas de la bitácora.
-Desde el 2026-12-12 es requisito obligatorio que esa cadena guarde una huella fuera del alcance de `labden_dueno`
-(D-AUD-10, AUD-062). Aun así queremos su opinión en la pregunta 6.
+2026-12-12): alterar la bitácora, falsificar sesiones y leer entre laboratorios. En sus palabras, «es irreducible».
+Está en `docs/AMENAZAS.md` («Hallazgos conocidos y aceptados», PR #25). Las defensas que dictó David: la clave vive
+solo en Secret Manager; la aplicación nunca la usa, solo sirve para aplicar migraciones; cada uso queda en los
+registros de auditoría de Cloud SQL (el mecanismo, `pgaudit`, está pendiente al crear la instancia), y en la ola 1b
+la cadena de huellas de la bitácora. Desde el 2026-12-12 es requisito obligatorio que esa cadena guarde una huella
+fuera del alcance de `labden_dueno` (D-AUD-10 y AUD-062 en `docs/specs/SPEC-AUDITORIA.md`, PR #25). Aun así queremos su opinión en la pregunta 6.
 
 **Recomendaciones que se dejaron para pasos posteriores:**
 - P3b: unicidad con restricciones y no con `NOT EXISTS`, y `EXPLAIN` de tres tablas con política.
@@ -333,12 +333,14 @@ Ningún dato real, ninguna credencial y ninguna conexión a la nube. Si algo de 
 - **Un canal privado para el informe**, porque describirá fallas que se pueden explotar.
 - **Enlaces rotos en el export:** los ADR y los planes citan archivos de `docs/specs/minado/` y `.claude/`. Si se
   excluyen, esos enlaces no abren. No es una fuga, pero conviene avisarle a la persona experta.
-- **Comprobación del export (2026-12-12):** sobre el `git archive` del commit `ef31a2a` (esta rama sobre `dev`
-  `4728039`, sin `.claude/`, `.sesiones/` ni `docs/specs/minado/`; 168 archivos), gitleaks no encontró fugas.
+- **Comprobación del export (2026-12-12):** sobre el `git archive` de esta rama, sin `.claude/`, `.sesiones/` ni
+  `docs/specs/minado/`, gitleaks no encontró fugas. El commit exacto y el número de archivos están en el PR que fusionó
+  este documento.
   Además se buscó a mano: no hay archivos `.env`, llaves ni certificados; no hay rutas de una máquina; las cadenas de
   conexión son de ejemplo (claves como `x` o `secreto-xyz`, dominios `.test` o `127.0.0.1`), y el arnés genera su
-  clave al azar en cada corrida; los correos y teléfonos son de ejemplo (`@ejemplo.com`, `55 1234 5678`); no hay RFC,
-  CURP ni nombres de laboratorios o clientes reales. **Hay que repetirla sobre el commit que se envíe**, porque `dev`
+  clave al azar en cada corrida; los correos y teléfonos son de ejemplo (`@ejemplo.com`, `55 1234 5678`), y no hay RFC
+  ni CURP. Que no haya nombres de laboratorios o clientes reales no se puede demostrar con búsquedas: conviene que
+  David lea por encima `docs/specs/`, `docs/adr/` y `docs/planes/` antes de enviar. **Hay que repetirla sobre el commit que se envíe**, porque `dev`
   habrá cambiado.
 - **Una versión limpia del paquete:** las secciones 0 y 4 nombran a David, a los agentes y al modelo. Es inofensivo,
   pero conviene decidirlo a propósito.
