@@ -27,7 +27,8 @@ registro de la cuenta: lo escriben P3 y P5; su consulta por la propia persona (A
 - la bitácora técnica que ve el operador (GEN-011) y la consulta del operador: ADM, ola 1b (AUD-050);
 - las entradas de cada consulta en modo acompañamiento (GEN-110): llegan con ADM (AUD-022);
 - plazos de conservación y exportación de la bitácora: pendientes (AUD-060, AUD-061);
-- huellas de integridad encadenadas: ola 1b, antes de migrar a clientes reales (AUD-062, D-AUD-10).
+- huellas de integridad encadenadas: ola 1b, antes de migrar a clientes reales, con una huella guardada fuera del
+  alcance de la cuenta dueña de la base (AUD-062, D-AUD-10).
 
 ## 2. Usuarios y permisos
 | ID | Rol | Puede | No puede |
@@ -99,7 +100,7 @@ registro de la cuenta: lo escriben P3 y P5; su consulta por la propia persona (A
 |---|---|---|---|
 | AUD-060 | **Cuánto tiempo** se conserva la bitácora y qué pasa con ella al purgar un laboratorio: **pendiente** (depende de GEN-131 y GEN-160). Mientras tanto, **no se borra nada**. | — | GEN-131, GEN-160 |
 | AUD-061 | **Exportar** la bitácora (por ejemplo, para un auditor externo): **pendiente**. | — | Sin fuente |
-| AUD-062 | **Huellas de integridad** encadenadas: cada entrada lleva la huella de la anterior, para detectar un cambio hecho directo en la base por fuera de la aplicación. Se construyen en la **ola 1b, antes de migrar a clientes reales** (decidido, D-AUD-10). Cómo se encadenan y cómo se verifican lo fija el plan de la ola 1b. **Requisito obligatorio** (David, 2026-12-12): la cadena guarda una huella **fuera del alcance de la cuenta dueña de la base** (`labden_dueno`), en otro sistema o firmada con una clave que esa cuenta no tenga, para que ni ella pueda recalcular la cadena ni borrar las últimas entradas sin que se note (`docs/AMENAZAS.md`, riesgo aceptado de la cuenta dueña). Sin esa huella externa, la cadena no cuenta como construida. LID las usa en sus bitácoras de custodia. | En la ola 1b: cambiar una entrada directo en la base hace fallar la verificación; con la clave de `labden_dueno`, recalcular toda la cadena o borrar las últimas entradas también la hace fallar, porque no coincide con la huella guardada fuera. | LID (migraciones 086 a 090, capacidades transversales); D-AUD-10 (David, 2026-12-10) |
+| AUD-062 | **Huellas de integridad** encadenadas: cada entrada lleva la huella de la anterior, para detectar un cambio hecho directo en la base por fuera de la aplicación. Se construyen en la **ola 1b, antes de migrar a clientes reales** (decidido, D-AUD-10). Cómo se encadenan y cómo se verifican lo fija el plan de la ola 1b. **Requisito obligatorio** (David, 2026-12-12): la cadena guarda una huella **fuera del alcance de la cuenta dueña de la base** (`labden_dueno`), en otro sistema o firmada con una clave que esa cuenta no tenga, para que ni ella pueda recalcular la cadena ni borrar las últimas entradas sin que se note (`docs/AMENAZAS.md`, riesgo aceptado de la cuenta dueña). Sin esa huella externa, la cadena no cuenta como construida. Cómo cumplirlo: condiciones 5 a 9 de la sección 7c. LID las usa en sus bitácoras de custodia. | En la ola 1b: cambiar una entrada directo en la base hace fallar la verificación; con la clave de `labden_dueno`, recalcular toda la cadena o borrar las últimas entradas también la hace fallar, porque no coincide con la huella guardada fuera. | LID (migraciones 086 a 090, capacidades transversales); D-AUD-10 (David, 2026-12-10) |
 
 ## 4. Datos
 - **Entrada de la bitácora** (con `laboratorio_id`; `ENABLE` y `FORCE ROW LEVEL SECURITY`; política de inserción con
@@ -161,7 +162,7 @@ las demás propuestas.
 2. La marca de «operador» de AUD-033 sale de un dato que escribe la base, con prueba (P3 y P9).
 3. P5: anotar un intento fallido solo cuando la cuenta existe no debe notarse en el tiempo de respuesta (GEN-033 c).
 
-## 7c. Condiciones de `revisor-seguridad` (ronda 1, se cumplen al implementar)
+## 7c. Condiciones de `revisor-seguridad` (rondas 1 y 2, se cumplen al implementar)
 1. **Registro de la cuenta en la base:** nace con `ENABLE` y `FORCE ROW LEVEL SECURITY`, sin ningún permiso para la
    cuenta de la aplicación, con lectura solo por una función que toma a la persona de la sesión y con su política de
    lectura para `labden_respaldo`; prueba de que la cuenta de la aplicación no puede leerlo directo.
@@ -173,6 +174,25 @@ las demás propuestas.
 4. **Rendimiento:** paginación por cursor (hora e identificador), no por desplazamiento; la bitácora tiene llave
    primaria e índices por laboratorio y hora, por laboratorio y persona, por persona afectada y por tipo; `EXPLAIN
    ANALYZE` con datos de volumen cuando exista la consulta.
+
+**De la ronda 2 (2026-12-12), sobre el requisito obligatorio de AUD-062.** Son condiciones para el plan de la ola 1b,
+no decisiones de David; si el plan no puede cumplir alguna, se le presenta a David.
+5. **Frecuencia del anclaje:** el plan fija cada cuánto se guarda la huella fuera, con un máximo. Las entradas
+   posteriores al último anclaje son una ventana sin cobertura: se declara como riesgo residual, o el anclaje se hace
+   al escribir las acciones críticas. La prueba cubre las dos cosas: borrar una entrada anclada falla, y queda escrito
+   qué pasa con una que aún no se anclaba.
+6. **Qué protege la huella externa:** el almacén es de solo agregar o con retención bloqueada. La firma se calcula
+   fuera de la base (por ejemplo, con una clave de KMS), nunca con una clave guardada en una tabla o en una función,
+   porque `labden_dueno` las alcanza con `SET ROLE labden_funciones`. La cuenta que ancla o firma no es la que aplica
+   migraciones ni la que puede leer el secreto de `labden_dueno`.
+7. **Quién verifica:** el plan dice quién corre la verificación, cada cuánto y qué alerta salta, con alguien que la
+   atienda. Se compara contra la huella externa, no contra la guardada en la base.
+8. **Lo que se prueba y lo que no:** la prueba contra Postgres real con la clave dueña (cambiar, borrar, recalcular)
+   va en el criterio de AUD-062. Que el almacén externo quede fuera del alcance de esa cuenta es configuración de IAM y
+   se comprueba aparte, en el plan de despliegue. Falsificar entradas **nuevas** antes del siguiente anclaje no queda
+   cubierto: la cadena las firmaría como legítimas, y AUD-062 no lo da por cerrado.
+9. **`registro_sesiones`:** el plan decide si entra en la cadena y, si la deja fuera, lo justifica, porque sin ella
+   una sesión falsificada no deja huella.
 
 ## 8. Registro de cambios
 - 0.1 (2026-12-10): versión inicial.
@@ -197,4 +217,5 @@ las demás propuestas.
   Cambia el texto de AUD-041 y AUD-062, y el alcance de la sección 1 (la lectura del registro de la cuenta entra en
   P9).
 - 0.4 (2026-12-12): David vuelve obligatorio, en D-AUD-10, que la cadena de AUD-062 guarde una huella fuera del
-  alcance de la cuenta dueña de la base, al aceptar ese riesgo en `docs/AMENAZAS.md`. Cambian AUD-062 y D-AUD-10.
+  alcance de la cuenta dueña de la base, al aceptar ese riesgo en `docs/AMENAZAS.md`. Cambian AUD-062, D-AUD-10 y el
+  alcance de la sección 1. `revisor-seguridad` (ronda 2) agrega las condiciones 5 a 9 de la sección 7c.
