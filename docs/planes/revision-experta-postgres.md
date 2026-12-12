@@ -5,8 +5,9 @@
 - **Pedido por:** David, 2026-12-11 (D-0008-11 y la sección «Pendiente» de ADR-0002). La revisión va **antes de abrir la
   ola 1a a usuarios** y empieza por la migración `0003`. No bloqueó fusionar P3a, porque no hay datos reales y un error
   se corrige con una migración nueva.
-- **Estado:** listo, salvo lo que decide David en la sección 10 (cómo se entrega). **No se ha enviado a nadie.**
-  Cuándo y a quién se envía lo decide David.
+- **Estado:** listo. **No se ha enviado a nadie:** el envío lo hace David, y cuándo y a quién lo decide él. El
+  2026-12-12 decidió que este documento no pasa por `auditor-de-plan` ni `auditor-fable`, porque no es un plan de
+  cambio. La sección 10 son recomendaciones para el envío.
 - **Qué se revisa:** las migraciones `0001` a `0003`, fusionadas en `dev` con el PR #23 (commit `baed4b9`).
 - **Tiempo estimado:** de 4 a 6 horas. La primera sesión cubre de `0001` a `0003`. Si sobra tiempo, o en una segunda
   sesión, sigue con P3b (permisos, invitaciones y sellos) y P3c (instalación), cuando estén fusionados.
@@ -123,12 +124,14 @@ los revisaron `revisor-seguridad` y `revisor-spec`. Nadie lo ha probado en Cloud
 fijado por digest. Tampoco hay pruebas de carga ni de concurrencia con muchas conexiones; la carrera del factor se probó
 con dos conexiones.
 
-**Riesgo señalado sobre la cuenta dueña:** `labden_dueno` puede saltarse cualquier regla de la base, porque es la
-dueña. `revisor-seguridad` lo encontró en la revisión de P3a. El 2026-12-11 David aceptó que pueda saltarse la regla de
-«solo agregar» de la bitácora; el alcance completo (falsificar sesiones, leer entre laboratorios) está por confirmar.
-La fila de `docs/AMENAZAS.md` va en otro PR y, mientras no se fusione, esa cita no existe en `dev`. Las defensas
-propuestas son guardar bien la clave, registrar cada uso y, en la ola 1b, la cadena de huellas de la bitácora (D-AUD-10).
-Queremos su opinión en la pregunta 6: el riesgo no está fuera de alcance.
+**Riesgo aceptado sobre la cuenta dueña:** `labden_dueno` puede saltarse cualquier regla de la base, porque es la
+dueña. `revisor-seguridad` lo encontró en la revisión de P3a. David lo aceptó con su alcance completo (2026-12-11 y
+2026-12-12): alterar la bitácora, falsificar sesiones y leer entre laboratorios. Lo considera irreducible mientras esa
+cuenta sea la dueña de las tablas. Está en `docs/AMENAZAS.md` («Hallazgos conocidos y aceptados»), en un PR aparte;
+mientras no se fusione, esa cita no existe en `dev`. Las defensas son guardar la clave solo en Secret Manager,
+registrar cada uso (`pgaudit`, pendiente al crear la instancia) y, en la ola 1b, la cadena de huellas de la bitácora.
+Desde el 2026-12-12 es requisito obligatorio que esa cadena guarde una huella fuera del alcance de `labden_dueno`
+(D-AUD-10, AUD-062). Aun así queremos su opinión en la pregunta 6.
 
 **Recomendaciones que se dejaron para pasos posteriores:**
 - P3b: unicidad con restricciones y no con `NOT EXISTS`, y `EXPLAIN` de tres tablas con política.
@@ -213,8 +216,8 @@ ejecuta.
    - ¿Hay un camino para que una cuenta de servicio (`labden_app`, `labden_auth` o `labden_respaldo`) gane
      privilegios, cree objetos, use tablas temporales o cambie la estructura?
    - ¿Los privilegios por defecto (`pg_default_acl`) amplían algo?
-   - **Riesgo señalado** (sección 4): quien tenga la clave de `labden_dueno` puede saltarse todo. ¿Ves un diseño
-     razonable que lo reduzca? Por ejemplo, separar la cuenta que migra de la dueña de la bitácora, o quitar el
+   - **Riesgo aceptado** (sección 4): quien tenga la clave de `labden_dueno` puede saltarse todo. Lo aceptamos como
+     irreducible; ¿ves, aun así, un diseño razonable que lo reduzca? Por ejemplo, separar la cuenta que migra de la dueña de la bitácora, o quitar el
      `SET TRUE` de T3 después de migrar.
 7. La bitácora y `registro_sesiones` solo aceptan registros nuevos, por disparadores; además, `labden_dueno` no tiene
    `UPDATE`, `DELETE` ni `TRUNCATE` sobre ellas (sobre `bitacora` conserva `UPDATE (id)`, por la llave foránea). ¿Hay algún camino fuera de
@@ -330,5 +333,12 @@ Ningún dato real, ninguna credencial y ninguna conexión a la nube. Si algo de 
 - **Un canal privado para el informe**, porque describirá fallas que se pueden explotar.
 - **Enlaces rotos en el export:** los ADR y los planes citan archivos de `docs/specs/minado/` y `.claude/`. Si se
   excluyen, esos enlaces no abren. No es una fuga, pero conviene avisarle a la persona experta.
+- **Comprobación del export (2026-12-12):** sobre el `git archive` del commit `ef31a2a` (esta rama sobre `dev`
+  `4728039`, sin `.claude/`, `.sesiones/` ni `docs/specs/minado/`; 168 archivos), gitleaks no encontró fugas.
+  Además se buscó a mano: no hay archivos `.env`, llaves ni certificados; no hay rutas de una máquina; las cadenas de
+  conexión son de ejemplo (claves como `x` o `secreto-xyz`, dominios `.test` o `127.0.0.1`), y el arnés genera su
+  clave al azar en cada corrida; los correos y teléfonos son de ejemplo (`@ejemplo.com`, `55 1234 5678`); no hay RFC,
+  CURP ni nombres de laboratorios o clientes reales. **Hay que repetirla sobre el commit que se envíe**, porque `dev`
+  habrá cambiado.
 - **Una versión limpia del paquete:** las secciones 0 y 4 nombran a David, a los agentes y al modelo. Es inofensivo,
   pero conviene decidirlo a propósito.
