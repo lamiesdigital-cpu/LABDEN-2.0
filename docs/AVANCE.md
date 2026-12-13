@@ -81,8 +81,8 @@ prueba que los cite. Corregir el manifiesto es un cambio de nivel alto (`scripts
 
 Notas:
 - **Citados no es probados (P3a #23, P3b #27, P3c #32, P4 #38):** las 43 citas de LAB, ACC y AUD vienen de las pruebas
-  contra base de `pruebas/con-base/`. Pasaron en local con el arnés aislado: 409 aprobadas y ninguna omitida en el
-  commit 278be40 de P4, cuyo árbol es idéntico al de `dev` eade54c (el squash de #38). El CI de cada PR corre solo el job barato, que no incluye las
+  contra base de `pruebas/con-base/`. Pasaron en local con el arnés aislado: 409 aprobadas y ninguna omitida, en una
+  corrida sobre el commit 278be40 de P4. El árbol de 278be40 es idéntico al de `dev` eade54c, el squash de #38. El CI de cada PR corre solo el job barato, que no incluye las
   pruebas con base (`AGENTS.md` §7). Con la regla de esta sección, ninguna cuenta como probada todavía. Pasarán a
   probadas cuando la corrida completa del CI salga en verde; esa corrida se lanza antes del pase de `dev` a `main`.
 - **Requisitos GEN:** la SPEC general sigue en «borrador» en su tabla de módulos, así que no entra en el total. Las
