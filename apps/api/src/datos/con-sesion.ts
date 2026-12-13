@@ -78,10 +78,12 @@ export async function conSesion<T>(
     await cliente.query("SELECT set_config('app.sesion', $1, true)", [token]);
     const resultado = await trabajo(ejecutor);
     cerrado = true;
-    // Una consulta que sigue en vuelo al terminar el trabajo (lanzada sin esperar) no se confirma: se deshace y la
-    // conexión se destruye (auditor-fable, recomendación 2).
-    const confirmar = enVuelo === 0 && debeConfirmar(resultado);
-    if (enVuelo > 0) destruir = true;
+    // Una consulta que sigue en vuelo al terminar el trabajo (lanzada sin esperar) no se confirma: se deshace, la
+    // conexión se destruye y, si se iba a confirmar, es un error, para que la respuesta no sea un éxito con nada guardado
+    // (auditor-fable, recomendación 2; revisor-seguridad, ronda 2 de P4).
+    const quedanEnVuelo = enVuelo > 0;
+    const confirmar = !quedanEnVuelo && debeConfirmar(resultado);
+    if (quedanEnVuelo) destruir = true;
     abierta = false;
     try {
       const cierre = await cliente.query(confirmar ? 'COMMIT' : 'ROLLBACK');
@@ -89,6 +91,7 @@ export async function conSesion<T>(
       // manejador atrapó un error de base y devolvió 200, nada quedó guardado y la respuesta no puede ser un éxito
       // (revisor-seguridad, ronda 1 de P4, menor 2).
       if (confirmar && cierre.command !== 'COMMIT') throw new ErrorTransaccionAbortada();
+      if (quedanEnVuelo && debeConfirmar(resultado)) throw new ErrorTransaccionAbortada();
     } catch (e) {
       destruir = true;
       throw e;
