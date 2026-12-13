@@ -30,7 +30,9 @@ Todo se prueba **en local**, con bases desechables y sin datos reales.
 
 ## 2. Reglas que gobiernan este plan
 - **Enjambre controlado** (David, 2026-12-10; PR #10): los cimientos los construye **una sola sesión, en secuencia**.
-  No hay carriles hasta que estén fusionados en `dev`.
+  No hay carriles hasta que estén fusionados en `dev`. **Excepción** (David, 2026-12-13): hasta 3 carriles de
+  documentos, que solo crean documentos nuevos en las rutas que se les asignan (`AGENTS.md` §1 y §9; reparto en §6).
+  El código de los cimientos sigue en secuencia y en una sola sesión.
 - **Ausencia no es permiso** (`AGENTS.md` §3):
   - **las SPEC de ACC, LAB y AUD no existen todavía** (SPEC §5, «por escribir»). Lo que dependa de ellas espera a
     que David las apruebe (paso P0);
@@ -478,8 +480,21 @@ La SPEC de ACC decide dónde viven los datos de trabajo (nombre por laboratorio 
 La revisión experta que ADR-0002 pide antes de la ola 1b incluye P5 y P6, no solo la base.
 
 ## 6. Paralelo
-No hay trabajo en paralelo dentro de los cimientos (enjambre controlado). P0 es documentación, no comparte archivos con
-P1 a P6 y no es un carril.
+No hay trabajo de código en paralelo dentro de los cimientos (enjambre controlado). P0 es documentación, no comparte
+archivos con P1 a P6 y no es un carril.
+
+**Carriles de documentos** (David, 2026-12-13; reglas en `AGENTS.md` §1 y §9). Cada carril solo crea archivos nuevos
+en sus rutas, y la sesión principal no las edita:
+
+| Carril | Rama | Rutas asignadas |
+|---|---|---|
+| B | `documenta/carril-b…` | `docs/specs/SPEC-CLIENTES.md`, `docs/specs/SPEC-CATALOGO.md`, `docs/specs/SPEC-ORDENES.md` |
+| C | `documenta/carril-c…` | `docs/specs/SPEC-NOTIFICACIONES.md`, `docs/specs/SPEC-ARCHIVOS.md`, `docs/specs/SPEC-MENSAJES.md`, `docs/specs/SPEC-PORTAL.md` |
+| D | `documenta/carril-d…` | `docs/pantallas/cimientos/`, `docs/planes/despliegue-staging.md` |
+
+La vía de conexión a Cloud SQL y las contraseñas de `db/roles.ts` frente a `pgaudit` (fila 6 de
+`docs/LISTA-ARRANQUE.md`) pasan al plan de despliegue del carril D (David, 2026-12-13); la sesión principal no las
+resuelve.
 
 ## 7. CI y `kit.config.json`
 
@@ -581,3 +596,4 @@ Las pruebas con base **no** corren en cada PR (`AGENTS.md` §7: los minutos se p
 - 2026-12-10: David aprueba el plan y responde D1 a D9 (sección 3a).
 - 2026-12-11: David acepta ADR-0008 (autenticación propia, sin Better Auth). Notas con fecha en P3, P5, P6 y las
   secciones 7.2 y 8; mandan sobre el texto de cada paso.
+- 2026-12-13: David permite hasta 3 carriles de documentos durante los cimientos (§2 y §6; `AGENTS.md` §1 y §9).

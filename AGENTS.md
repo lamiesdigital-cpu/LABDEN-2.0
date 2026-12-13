@@ -79,7 +79,24 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
 - **Sesiones en paralelo: enjambre controlado** (David, 2026-12-10).
   - **Cimientos en secuencia, en una sola sesión:** el esqueleto del repositorio, la base de datos con la separación
     entre laboratorios (ADR-0002), el servicio de inicio de sesión y los módulos ACC, LAB y AUD se construyen uno
-    tras otro, por la misma sesión principal. No hay trabajo en paralelo hasta que estén fusionados en `dev`.
+    tras otro, por la misma sesión principal. No hay trabajo en paralelo hasta que estén fusionados en `dev`, salvo
+    la excepción de los carriles de documentos.
+  - **Excepción: carriles de documentos durante los cimientos** (David, 2026-12-13). El código de los cimientos sigue
+    en secuencia y en una sola sesión, sin cambios. Además, se permiten hasta **3 carriles de documentos**, cada uno
+    en su worktree, su rama (`documenta/carril-<letra>`) y su PR, con el nivel de riesgo que salga de sus archivos:
+    - Un carril de documentos **solo crea archivos nuevos** dentro de las rutas que se le asignan (el reparto vive en
+      el plan de cimientos, §6). No toca código (`apps/`, `packages/`, `db/`, `pruebas/`, `scripts/`), migraciones,
+      configuración (`package.json`, `package-lock.json`, `kit.config.json`, lint, CI, `.githooks/`, `.claude/`,
+      `AGENTS.md`, `CLAUDE.md`) ni ningún documento que ya exista.
+    - Lo que necesite en un archivo compartido (la tabla §5 de la SPEC general, `docs/LISTA-ARRANQUE.md`,
+      `docs/AVANCE.md`, `docs/LESSONS.md`, `docs/PREGUNTAS-CLIENTE.md`, `docs/DECISIONES-DISCREPANCIAS-SPEC.md`,
+      `docs/CONTINUIDAD-IA.md`) lo lista en el cuerpo de su PR, en una sección «Para la sesión principal», y la
+      sesión principal lo aplica en su siguiente corte.
+    - Solo la sesión principal corre Docker y las pruebas con base. Un carril no borra worktrees ni ramas ajenas, y si
+      Git avisa de un candado (`.lock`), espera y reintenta sin borrarlo.
+    - Lectura del agente, por confirmar: como el pre-push corre las pruebas con base si lo que se sube no es solo `.md`
+      de `docs/` o de la raíz, un carril que necesite subir otro tipo de archivo (una imagen, por ejemplo) se detiene y
+      se lo pide a la sesión principal.
   - **Después, hasta 5 agentes en paralelo**, uno por módulo independiente (un **carril**), cada uno en su worktree,
     su rama y su PR, y **nunca dos sobre el mismo archivo** ni sobre la misma migración.
   - Antes de repartir, la sesión principal fusiona un paso de **contratos** (esquemas Zod y rutas de la API, cada
@@ -295,6 +312,11 @@ correcciones se juntan en un solo push (cada push vuelve a correr el CI). El PR 
   (plantilla en `docs/tareas/`), que es la única fuente de su estado. Se lee solo el corte más reciente, al final. Hay
   una sola tarea en curso a la vez, y otra sesión solo toma el relevo si el último corte dice «disponible». Los cortes
   de una sesión suelta siguen en `.sesiones/` (skill `guardar-sesion`).
+- **Excepción: carriles de documentos** (David, 2026-12-13; §1). Durante los cimientos, hasta 3 carriles de
+  documentos trabajan a la vez que la tarea en curso, sin tomarla. Cada carril lleva su corte en
+  `.sesiones/carril-<letra>.md`; `.sesiones/dev.md` y `docs/tareas/CIMIENTOS-ACTIVA.md` son de la sesión principal. En
+  cada corte de `docs/AVANCE.md`, la sesión principal busca los PR fusionados de las ramas `documenta/carril-*`, aplica
+  sus filas «Para la sesión principal» y actualiza las etapas «escrita» y «aprobada» de cada módulo.
 
 ## 10. Skills externas
 
