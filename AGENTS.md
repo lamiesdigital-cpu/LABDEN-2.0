@@ -212,7 +212,8 @@ evidencia pegada en el PR (si un punto no aplica, se dice por qué):
 revisa la misma sesión que escribió el cambio):
 - `revisor-spec` (obligatorio antes de fusionar en `dev`): el diff contra decisiones, SPEC y estas reglas.
 - `verificador` (obligatorio si el cambio toca pantallas o la API de un módulo): corre en aislamiento las pruebas del
-  módulo tocado y entrega la tabla. Máximo 12 suites o 15 minutos; si son más, decide David.
+  módulo tocado y entrega la tabla. Cada archivo de prueba cuenta como una suite. Si son más de 12, corre de una vez
+  la suite completa con base (`comandos.ciCompleto`); si no cabe en 15 minutos, decide David (David, 2026-12-12).
 - `revisor-seguridad` (obligatorio si el «Riesgo» del PR es alto, y antes de cada PR de `dev` a `main`).
 - Ninguno edita, corrige ni integra.
 
@@ -236,8 +237,9 @@ correcciones se juntan en un solo push (cada push vuelve a correr el CI). El PR 
 - Gancho Stop de Claude (`.claude/hooks/verificar-al-terminar.mjs`): al terminar cada turno corre lint, tipos, build y
   pruebas si el código cambió; avisa una sola vez por versión del código. Si avisó de un fallo que no se corrigió, la
   entrega lo declara como fallido o no ejecutado. No se desactiva sin el OK de David.
-- Gancho `.githooks/pre-push`: corre la verificación antes de subir. No se salta con `--no-verify` ni se desactiva sin el
-  OK de David. Si falla, se corrige la causa o se le informa.
+- Gancho `.githooks/pre-push`: corre la verificación antes de subir y, si lo que se sube toca código, también
+  `comandos.ciCompleto` (las pruebas con base); si ese comando falta, no deja subir código (David, 2026-12-12). No se
+  salta con `--no-verify` ni se desactiva sin el OK de David. Si falla, se corrige la causa o se le informa.
 
 ## 7. CI y minutos de GitHub (los minutos se pagan)
 

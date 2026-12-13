@@ -1,5 +1,9 @@
 #!/bin/sh
 # Corre la verificación de kit.config.json (comandos.verificar) antes de subir, y bloquea el push si falla (AGENTS.md §6).
+# Sin verde parcial (David, 2026-12-12): si lo que se sube toca código (rutasDeCodigo, menos rutasIgnoradas), corre
+# además comandos.ciCompleto (aquí, las pruebas con base de datos en el arnés aislado); si falla o no está configurado,
+# bloquea. Lo que se sube se compara contra lo que ya tiene el remoto o, en una rama nueva, contra origin/dev; si no se
+# puede saber qué cambió, corre ciCompleto.
 # Instalación, una vez por clon (vale para sus worktrees): git config core.hooksPath .githooks
 # No se salta con --no-verify sin el OK de David. Verifica el árbol de trabajo actual: sube desde un árbol limpio.
 raiz=$(git rev-parse --show-toplevel) || exit 1
@@ -15,9 +19,23 @@ if [ -z "$comando" ]; then
 fi
 cero=0000000000000000000000000000000000000000
 hay_codigo=0
-while read -r _ref_local sha_local _ref_remota _sha_remoto; do
+cambiados=""
+sin_saber=0
+while read -r _ref_local sha_local _ref_remota sha_remoto; do
   [ "$sha_local" = "$cero" ] && continue # borrar una rama remota no sube código
   hay_codigo=1
+  if [ "$sha_remoto" != "$cero" ] && git cat-file -e "$sha_remoto^{commit}" 2>/dev/null; then
+    desde=$sha_remoto
+  else
+    desde=$(git merge-base "$sha_local" origin/dev 2>/dev/null) || desde=""
+  fi
+  if [ -z "$desde" ]; then
+    sin_saber=1
+    continue
+  fi
+  lista=$(git diff --name-only --no-renames "$desde" "$sha_local") || { sin_saber=1; continue; }
+  cambiados="$cambiados
+$lista"
 done
 [ "$hay_codigo" = 1 ] || exit 0
 # D5 (David, 2026-12-10): la verificación corre con el Node de .nvmrc; otro Node puede dar un verde que no vale.
@@ -32,5 +50,29 @@ fi
 echo "[pre-push] Verificando: $comando" >&2
 if ! (cd "$directorio" && sh -c "$comando") </dev/null >&2; then
   echo "[pre-push] La verificación falló: no se sube. Corrija y vuelva a intentar." >&2
+  exit 1
+fi
+# ¿Toca código? Sale 0 si alguna ruta cambiada está en rutasDeCodigo y no en rutasIgnoradas.
+toca_codigo=1
+if [ "$sin_saber" = 1 ]; then
+  echo "[pre-push] No se pudo saber qué archivos cambian (sin origin/dev o sin el commit remoto): se corren las pruebas completas." >&2
+elif ! printf '%s\n' "$cambiados" | node -e '
+const c = require("./kit.config.json");
+const codigo = c.rutasDeCodigo || [], ignoradas = c.rutasIgnoradas || [];
+const dentro = (a, r) => a === r || a.startsWith(r.replace(/\/$/, "") + "/");
+const lineas = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
+process.exit(lineas.some((a) => codigo.some((r) => dentro(a, r)) && !ignoradas.some((r) => dentro(a, r))) ? 0 : 1);
+'; then
+  toca_codigo=0
+fi
+[ "$toca_codigo" = 1 ] || exit 0
+completo=$(node -e 'const c=require("./kit.config.json");process.stdout.write((c.comandos&&c.comandos.ciCompleto)||"")' 2>/dev/null)
+if [ -z "$completo" ]; then
+  echo "[pre-push] El push toca código y kit.config.json no define comandos.ciCompleto: no se sube con un verde parcial." >&2
+  exit 1
+fi
+echo "[pre-push] El push toca código: corriendo también $completo" >&2
+if ! (cd "$directorio" && sh -c "$completo") </dev/null >&2; then
+  echo "[pre-push] Las pruebas completas fallaron: no se sube. Corrija y vuelva a intentar." >&2
   exit 1
 fi

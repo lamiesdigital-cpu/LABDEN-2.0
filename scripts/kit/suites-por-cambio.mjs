@@ -63,5 +63,11 @@ if (comoJson) {
   if (tocaNucleo) process.stdout.write('Toca el núcleo: se agregan las suites de humo.\n');
   for (const m of motivos) process.stdout.write(`  ${m}\n`);
   process.stdout.write(resultado.suites.length ? `Suites:\n${resultado.suites.map((s) => `  ${s}`).join('\n')}\n` : 'Ninguna suite de navegador asociada.\n');
-  if (resultado.pasaElLimite) process.stdout.write(`Son más de ${limite} suites: no se corren; decide David.\n`);
+  if (resultado.pasaElLimite) {
+    process.stdout.write(
+      `Son más de ${limite} suites: se corre de una vez la suite completa con base (comandos.ciCompleto), si cabe en ` +
+        `${config.limitesVerificador?.minutos ?? 15} minutos; si no, decide David.\n`,
+    );
+  }
+  process.stdout.write('Las suites que agregues por búsqueda también cuentan para el límite (una por archivo).\n');
 }
