@@ -1,10 +1,11 @@
 #!/bin/sh
 # Corre la verificación de kit.config.json (comandos.verificar) antes de subir, y bloquea el push si falla (AGENTS.md §6).
-# Sin verde parcial (pedido de David, 2026-12-12; la forma es propuesta del agente, aprobada con su PR): si lo que se
-# sube toca código, corre además comandos.ciCompleto (aquí, las pruebas con base de datos en el arnés aislado) y bloquea
-# si falla o no está configurado.
-# - «Código» es lo que está en rutasDeCodigo (menos rutasIgnoradas) y, siempre, la configuración que decide qué se
-#   prueba y cómo (SIEMPRE_CODIGO, abajo), para que un push no pueda saltarse la base cambiando esa configuración.
+# Sin verde parcial (pedido de David, 2026-12-12; forma propuesta por el agente y aprobada por David el 2026-12-13):
+# corre además comandos.ciCompleto (aquí, las pruebas con base de datos en el arnés aislado) y bloquea si falla o no
+# está configurado.
+# - La base solo se salta si todo lo que se sube es claramente un documento, por lista blanca (David, 2026-12-13: el
+#   salto falla del lado seguro): un archivo `.md` dentro de docs/ o en la raíz. Cualquier otro archivo corre la base,
+#   esté o no en rutasDeCodigo; así un push no puede saltársela cambiando esa configuración ni con un archivo nuevo.
 # - Lo que se sube se compara contra lo que ya tiene el remoto o, en una rama nueva, contra origin/dev. Si no se puede
 #   saber qué cambió, o la decisión falla por cualquier motivo, se corre ciCompleto.
 # - Solo se sube lo que se verificó: cada ref con cambios debe ser HEAD, y el árbol no puede tener cambios sin confirmar
@@ -49,29 +50,22 @@ if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
   echo "[pre-push] Hay cambios sin confirmar o archivos nuevos sin seguir: lo verificado no sería lo que se sube. Confírmalos, ignóralos o guárdalos aparte." >&2
   exit 1
 fi
-# ¿Toca código? El script imprime «si» o «no»; cualquier otra salida (error, configuración ilegible) cuenta como «si».
+# ¿Hay algo que no sea documento? El script imprime «si» o «no»; cualquier otra salida o un error cuenta como «si».
 decision=no
 if [ "$sin_saber" = 1 ]; then
   echo "[pre-push] No se pudo saber qué archivos cambian (sin origin/dev o sin el commit remoto): se corren las pruebas completas." >&2
   decision=si
 else
   decision=$(node -e '
-const SIEMPRE_CODIGO = ["kit.config.json", ".githooks", "scripts/kit", ".claude/hooks", ".nvmrc", ".npmrc", "docker-compose.yml"];
-const c = require("./kit.config.json");
-const codigo = [...SIEMPRE_CODIGO, ...c.rutasDeCodigo];
-const ignoradas = c.rutasIgnoradas ?? [];
-if (!codigo.every((r) => typeof r === "string") || !ignoradas.every((r) => typeof r === "string")) throw new Error("rutas");
-const dentro = (a, r) => a === r || a.startsWith(r.replace(/\/$/, "") + "/");
+const esDocumento = (a) => /^[^/]+\.md$/.test(a) || /^docs\/.+\.md$/.test(a);
 const archivos = require("fs").readFileSync(process.argv[1], "utf8").split("\0").filter(Boolean);
-const siempre = (a) => SIEMPRE_CODIGO.some((r) => dentro(a, r));
-const toca = archivos.some((a) => siempre(a) || (codigo.some((r) => dentro(a, r)) && !ignoradas.some((r) => dentro(a, r))));
-process.stdout.write(toca ? "si" : "no");
+process.stdout.write(archivos.every(esDocumento) ? "no" : "si");
 ' "$lista" 2>/dev/null) || decision=si
   [ "$decision" = no ] || decision=si
 fi
 if [ -z "$comando" ]; then
   if [ "$decision" = si ]; then
-    echo "[pre-push] El push toca código y kit.config.json no define comandos.verificar: no se sube sin verificar." >&2
+    echo "[pre-push] El push no es solo de documentos y kit.config.json no define comandos.verificar: no se sube sin verificar." >&2
     exit 1
   fi
   echo "[pre-push] kit.config.json no define comandos.verificar: no se verificó nada." >&2
@@ -94,10 +88,10 @@ fi
 [ "$decision" = si ] || exit 0
 completo=$(node -e 'const c=require("./kit.config.json");process.stdout.write((c.comandos&&c.comandos.ciCompleto)||"")' 2>/dev/null)
 if [ -z "$completo" ]; then
-  echo "[pre-push] El push toca código y kit.config.json no define comandos.ciCompleto: no se sube con un verde parcial." >&2
+  echo "[pre-push] El push no es solo de documentos y kit.config.json no define comandos.ciCompleto: no se sube con un verde parcial." >&2
   exit 1
 fi
-echo "[pre-push] El push toca código: corriendo también $completo" >&2
+echo "[pre-push] El push no es solo de documentos: corriendo también $completo" >&2
 if ! (cd "$directorio" && sh -c "$completo") </dev/null >&2; then
   echo "[pre-push] Las pruebas completas fallaron: no se sube. Corrija y vuelva a intentar." >&2
   exit 1

@@ -1,7 +1,8 @@
-// El gancho .githooks/pre-push no da un verde parcial (David, 2026-12-12): si lo que se sube toca código
-// (`rutasDeCodigo` de kit.config.json), además de `comandos.verificar` corre `comandos.ciCompleto`, que en este
-// proyecto son las pruebas con base de datos, y si falla o no está configurado, el push se bloquea. Un push que solo
-// cambia documentos no necesita la base.
+// El gancho .githooks/pre-push no da un verde parcial (David, 2026-12-12): además de `comandos.verificar` corre
+// `comandos.ciCompleto`, que en este proyecto son las pruebas con base de datos, y si falla o no está configurado, el
+// push se bloquea. Solo se salta la base si todo lo que se sube es claramente un documento, por lista blanca (David,
+// 2026-12-13: el salto falla del lado seguro): un `.md` dentro de `docs/` o en la raíz. Cualquier otro archivo la corre,
+// diga lo que diga `rutasDeCodigo`.
 // Cada caso arma un repositorio temporal con una copia del gancho y comandos falsos que dejan una marca al correr.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -140,9 +141,47 @@ describe('gancho pre-push: sin verde parcial (David, 2026-12-12)', () => {
     expect(res.corrioCi).toBe(true);
   });
 
-  it('si no puede decidir si toca código (rutasDeCodigo mal escrita), corre las pruebas con base', () => {
-    const r = armarRepositorio({ rutasDeCodigo: 5 });
-    const res = r.empujar(r.confirmar('docs/a.md', 'dos\n'));
+  it('la decisión no depende de rutasDeCodigo: con la lista vacía, un archivo de código corre las pruebas con base', () => {
+    const r = armarRepositorio({ rutasDeCodigo: [] });
+    const res = r.empujar(r.confirmar('apps/a.ts', 'export const a = 2;\n'));
+    expect(res.codigo, res.salida).toBe(0);
+    expect(res.corrioCi).toBe(true);
+  });
+
+  it.each([
+    'infra/main.tf',
+    'vitest.setup.ts',
+    'scripts/otro.mjs',
+    '.claude/agents/otro.md',
+    'docs/plantillas/consulta.sql',
+    'docs/reglas/tipos.json',
+    'docs/MAYUSCULAS.MD',
+    'docs/sin-extension',
+    'docs/año.ts',
+  ])('lista blanca: %j no es claramente un documento y corre las pruebas con base', (archivo) => {
+    const r = armarRepositorio();
+    mkdirSync(join(r.dir, archivo, '..'), { recursive: true });
+    const res = r.empujar(r.confirmar(archivo, 'x\n'));
+    expect(res.codigo, res.salida).toBe(0);
+    expect(res.corrioCi).toBe(true);
+  });
+
+  it.each(['README.md', 'docs/sesión ñ.md', 'docs/sub/carpeta/b.md'])(
+    'lista blanca: %j es un documento y, solo, no corre las pruebas con base',
+    (archivo) => {
+      const r = armarRepositorio();
+      mkdirSync(join(r.dir, archivo, '..'), { recursive: true });
+      const res = r.empujar(r.confirmar(archivo, 'x\n'));
+      expect(res.codigo, res.salida).toBe(0);
+      expect(res.corrioVerificar).toBe(true);
+      expect(res.corrioCi).toBe(false);
+    },
+  );
+
+  it('documentos más un archivo de código con acento en el mismo push: corre las pruebas con base', () => {
+    const r = armarRepositorio();
+    r.confirmar('docs/a.md', 'dos\n');
+    const res = r.empujar(r.confirmar('apps/año.ts', 'export const b = 1;\n'));
     expect(res.codigo, res.salida).toBe(0);
     expect(res.corrioCi).toBe(true);
   });
@@ -158,7 +197,7 @@ describe('gancho pre-push: sin verde parcial (David, 2026-12-12)', () => {
   );
 
   it.each(['kit.config.json', '.githooks/otro', '.nvmrc'])(
-    'cambiar %s cuenta como código aunque no esté en rutasDeCodigo',
+    'cambiar %s corre las pruebas con base aunque no esté en rutasDeCodigo',
     (archivo) => {
       const r = armarRepositorio();
       const texto = archivo === 'kit.config.json' ? null : archivo === '.nvmrc' ? 'v24\n' : '#!/bin/sh\n';
