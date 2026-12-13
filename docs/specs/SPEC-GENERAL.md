@@ -299,6 +299,7 @@ una fila ahí cuando David dice que una pregunta va al cliente.
 | Decide David | Facturación electrónica (CFDI) | Sección 5 (FAC) |
 | SPEC de LAB | Estados del laboratorio; plazos de gracia, purga y conservación | GEN-005, GEN-160 |
 | SPEC de MIG | Qué datos se migran, qué se transforma, qué se descarta y cómo se comprueba | Sección 6 |
+| Hueco de SPEC (David, 2026-12-12) | Cómo lee el operador un módulo en modo acompañamiento: con qué permiso o por qué vía. Hoy `tiene_permiso` exige modo normal, así que toda ruta con permiso responde «prohibido» en acompañamiento (plan de P4, prueba 5, provisional). La bitácora ya está resuelta (D-P3-3) | GEN-110, GEN-011 |
 
 Resueltas el 2026-12-10: P-SPEC-01 (GEN-006), P-SPEC-02 (GEN-007 y GEN-024 a GEN-029), P-SPEC-03 (GEN-008),
 P-SPEC-04 (GEN-013), P-SPEC-05 (GEN-034), P-SPEC-06 (GEN-035), P-SPEC-07 (GEN-037, GEN-038), P-SPEC-08 (GEN-111),
