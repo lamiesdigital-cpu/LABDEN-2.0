@@ -61,3 +61,16 @@
 - **Siguiente:** el ADR nuevo de autenticación propia, con `auditor-de-plan` y `auditor-fable`; David lo aprueba antes
   de construir.
 - **Relevo:** en curso por la sesión principal.
+
+### P3 terminado · 2026-12-12
+- **Rama y commit:** P3 fusionado en dev en tres PR: P3a (#23, migraciones 0001 a 0003), P3b (#27, 0004 a 0008) y P3c
+  (#32, 0009 y 0010; dev ab0f04b). Entre P2 y P3 se fusionaron además ADR-0008 (#20), las SPEC de D-ACC-23 a D-ACC-29
+  (#29, #31) y AVANCE (#30). Este registro no tenía cortes desde P2: la fuente de cada paso fueron sus PR.
+- **Verificación de P3c:** `npm run pruebas:base` 373 aprobadas, 0 omitidas, dos corridas (afff6bf); `npm run
+  verificar` 99 aprobadas; CI barato de #32 en verde. Revisores: `revisor-spec` y `revisor-seguridad` 2 rondas cada
+  uno, `auditor-fable` sobre el código APROBADO CON CONDICIONES (cumplidas en el plan de P3).
+- **Abierto:** PR #33 (lecturas de D-ACC-28 confirmadas), #34 (AMENAZAS: registro de la cuenta y enlace de la cuenta
+  dueña) y el de este corte; ninguno cambia código.
+- **Siguiente:** P4, capa de datos de la API. Toca autenticación, permisos y una migración (A2), así que necesita su
+  plan escrito y las dos auditorías (`auditor-de-plan` y `auditor-fable`) antes de programar.
+- **Relevo:** en curso por la sesión principal.
