@@ -1038,3 +1038,7 @@ principal; Q16 a Q25, recomendaciones adoptadas.
     `log_parameter_max_length = -1` o comprobando los parámetros de la llamada; con las variables del operador
     puestas, `instalar` termina con error después de migrar si el operador ya activó su cuenta (Q9); la revisión
     experta antes de la ola 1b (D-0008-11) cubre emisión **y** canje.
+- 2026-12-12 (después de fusionar P3c, #32). **David ratifica** los tres ajustes del agente que la condición 1 de
+  `auditor-fable` le presentó: la instalación anota la emisión del enlace en el registro de la cuenta; el registro de
+  la cuenta no devuelve nada en acompañamiento; la instalación no convierte en operador una cuenta que ya existe.
+  Dejan de ser propuestas.

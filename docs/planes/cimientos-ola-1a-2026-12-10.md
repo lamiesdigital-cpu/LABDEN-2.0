@@ -236,6 +236,9 @@ Modelo sugerido (`AGENTS.md` §2.10):
 - **Riesgo:** alto (migraciones, RLS, roles). Revisores: `revisor-spec` y `revisor-seguridad`.
 
 ### P4 — Capa de datos de la API
+- **Nota (2026-12-12):** el detalle de P4 está en `docs/planes/cimientos-p4-datos-api.md`, que manda sobre lo que diga
+  abajo. Fija el nombre de la función de A2 (`sesion_retirada`, migración 0011) y que la sesión se resuelve con
+  `modo_actual()`, sin dar a la aplicación permiso sobre `sesion_vigente()`.
 - **Qué:**
   - **Envoltorio único de transacción:** toma el token de la cookie, ejecuta `set_config('app.sesion', $1, true)` como
     parámetro enlazado y llama a `tocar_sesion`.

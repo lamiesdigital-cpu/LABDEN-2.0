@@ -1,7 +1,8 @@
 # Plan: P4, capa de datos de la API
 
-- **Estado:** borrador para `auditor-de-plan` y `auditor-fable` (`AGENTS.md` §2). Después lo revisa David antes de
-  construir (David, 2026-12-12).
+- **Estado:** ronda 1 de auditorías hecha: `auditor-de-plan` y `auditor-fable` dieron APROBADO CON CONDICIONES; las
+  condiciones están aplicadas (sección 17). Falta que David lo revise antes de construir (David, 2026-12-12) y que
+  responda la sección 13.
 - **Fecha:** 2026-12-12. **Hecho con:** skill `plan-por-pasos`.
 - **Base:** `origin/dev` en `d5646a8`, con P3 terminado (#23, #27, #32) y las migraciones 0001 a 0010 fusionadas.
 - **Nivel de riesgo:** alto. Toca autenticación (la sesión de cada petición), permisos (GEN-014, GEN-016), aislamiento
@@ -49,10 +50,27 @@ reutiliza un identificador retirado. Es la base de P7, P8 y P9: ninguna ruta de 
 
 Ninguna es decisión de David. Las que él debe ver van en la sección 13.
 
-- **T1. Una transacción por petición, solo para rutas con permiso.** La guardia del registro de P1 sabe qué permiso
-  declara la ruta. Para una ruta pública no abre nada. Para una con permiso, abre la transacción, resuelve la sesión,
-  comprueba el permiso, pasa el cliente al manejador y confirma al terminar; si algo falla, la deshace. Así la sesión,
-  el permiso y los datos se leen en la misma transacción, y el orden de GEN-016 sale solo: sin sesión, 401; sin
+- **T1. Dos transacciones por petición, solo para rutas con permiso.** La guardia del registro de P1 sabe qué permiso
+  declara la ruta. Para una ruta pública no abre nada. Para una con permiso:
+  1. **Transacción corta de sesión:** fija el token, comprueba que hay sesión con `labden.modo_actual() IS NOT NULL`
+     (devuelve `'normal'` también en una sesión sin laboratorio y nulo sin sesión válida, `0003`), llama a
+     `tocar_sesion()` y confirma enseguida. Así el bloqueo de la fila de `sesiones` que toma `tocar_sesion` dura solo
+     esa transacción, y ni otra petición de la misma persona ni el servicio de inicio de sesión (con `lock_timeout` de
+     5 s, `db/roles.ts`) esperan a que termine una petición lenta (Fable, condición 3). Si no hay sesión, ahí mismo
+     pregunta por `sesion_retirada()` (sección 4) y responde 401.
+  2. **Transacción de la petición:** vuelve a fijar el token, comprueba el permiso (T5), pasa el ejecutor al manejador
+     y, al volver, **confirma solo si `c.error` está vacío y el status es menor que 400**; en cualquier otro caso la
+     deshace. Hono atrapa el error del manejador, lo guarda en `c.error` y no lo relanza al intermedio
+     (`hono/dist/compose.js`), así que un `try/catch` alrededor de `siguiente()` no basta (las dos auditorías,
+     condición 2). Si el `COMMIT` falla, la respuesta es un error, nunca el 200 del manejador. La conexión se libera
+     siempre en un `finally`, también cuando la guardia lanza 401 o 403 antes de `siguiente()`.
+  - **`labden_app` no recibe permiso sobre `sesion_vigente()` ni `sesion_actual()`** (ADR-0002, D-P3-2; prueba POC 41
+    de `separacion-basica.prueba.ts`): la guardia usa solo funciones que ya ejecuta. Una sesión válida sin laboratorio
+    elegido pasa el paso 1 y recibe 403 en el 2, porque `tiene_permiso` no encuentra permisos (las dos auditorías,
+    condición 1).
+  - **Rutas no declaradas:** siguen respondiendo 403 antes de mirar la sesión, como en P1; no revela nada.
+
+  Resultado: el permiso y los datos se leen en la misma transacción, y el orden de GEN-016 sale solo: sin sesión, 401; sin
   permiso, 403; recurso ajeno o inexistente, 404 (lo decide la seguridad por filas: el repositorio no encuentra la fila).
 - **T2. El envoltorio vive en `apps/api/src/datos/` y es la única pieza que llama a `set_config`.** Expone
   `conSesion(token, trabajo)`; el resto de la API recibe un ejecutor de consultas ya atado a esa transacción. Los
@@ -60,8 +78,8 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 13.
 - **T3. El token se lee solo de la cookie `__Host-labden-sesion`** (ADR-0008, tabla de primitivas). Antes de ir a la
   base se comprueba su forma (base64url de 43 caracteres, 256 bits); si no cuadra, 401 sin consulta. Nunca se acepta
   de una cabecera, del cuerpo ni de la URL.
-- **T4. `tocar_sesion()` se llama una vez por petición**, después de resolver la sesión y antes del permiso, dentro de
-  la misma transacción (ADR-0002, «el último uso lo mueve la aplicación»).
+- **T4. `tocar_sesion()` se llama una vez por petición**, en la transacción corta del paso 1 de T1 (ADR-0002, «el
+  último uso lo mueve la aplicación»), no en la de la petición.
 - **T5. Verificador de permisos:** `SELECT labden.tiene_permiso($1)` dentro de la transacción de la petición. La
   función ya exige modo normal y el estado del factor (P3b). Sin caché: GEN-014 pide consultar en cada petición.
 - **T6. Sin sesión válida, la respuesta es siempre la misma:** 401 `SIN_SESION` con un mensaje constante («Inicia
@@ -71,8 +89,15 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 13.
 - **T8. Grupo de conexiones de `labden_app`:** `LABDEN_BD_APP_URL`, validada al arrancar (GEN-150). Fuera de local,
   TLS con verificación del certificado (`rejectUnauthorized: true` y la CA del servidor por variable); en local, el
   mismo criterio de `motivoNoLocal` de P3c. La API se niega a arrancar si la URL trae otra cuenta que no sea
-  `labden_app`. Los tiempos máximos de transacción e inactividad ya están en la cuenta (`db/roles.ts`, C6); la API
+  `labden_app` y, ya conectada, si `current_user` no es `labden_app` o si esa cuenta tiene `rolsuper` o
+  `rolbypassrls` (un intermediario de conexiones podría entrar con otra; Fable, recomendación 4). Los tiempos máximos de transacción e inactividad ya están en la cuenta (`db/roles.ts`, C6); la API
   los comprueba al arrancar leyendo `current_setting` y se niega si faltan.
+  - **`log_parameter_max_length` del servidor** (`auditor-de-plan`, condición 3): la protección del token en los
+    registros (C1) solo vale si el servidor no registra los valores de los parámetros, y el valor de fábrica de
+    PostgreSQL (-1) los registra completos. La API lee al arrancar `log_parameter_max_length` y
+    `log_parameter_max_length_on_error` y se niega si no son 0. Si `labden_app` no puede leerlos en Cloud SQL, queda
+    como pendiente declarado del plan de despliegue, no como hecho. Va su fila en `docs/LISTA-ARRANQUE.md`: si falta,
+    la API no arranca.
 - **T9. Puerto de aviso de reutilización:** una interfaz `AvisoDeReutilizacion` con un método que recibe el token.
   P4 trae solo la implementación falsa (registra la llamada, para las pruebas) y una que **falla cerrada** si no está
   configurada: responde 401 y registra un error. P5 trae la real, contra su ruta interna.
@@ -80,7 +105,7 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 13.
   de módulos, `crearAplicacionApi` acepta, solo desde las pruebas, módulos de rutas adicionales. En producción no se
   monta ninguno. Las rutas de prueba usan el envoltorio, el verificador y un repositorio reales, sobre tablas que ya
   existen: `laboratorios` (la seguridad por filas deja ver solo la fila del laboratorio de la sesión) y
-  `persona_laboratorio` (solo las relaciones de ese laboratorio), con un permiso que ya existe en el catálogo
+  `persona_laboratorio` (la política deja ver solo la fila propia de la persona en ese laboratorio, `0003`), con un permiso que ya existe en el catálogo
   (`gestionar_equipo`).
 
 ## 4. La migración 0011: identificador retirado (GEN-042, A2)
@@ -103,10 +128,15 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 13.
 - La gracia de 30 segundos se repite en el texto de la función y en `sesion_resolver` (0003). P4 no la mueve a una
   constante compartida, porque eso pide reemplazar una función ya fusionada: queda anotado en la sección 11.
 
-**Flujo en la API:** si `sesion_vigente()` no devuelve fila, la guardia llama a `sesion_retirada()` en la misma
-transacción. Si es `true`, llama al puerto de aviso (T9) **después** de deshacer la transacción, y responde 401 igual
-que en T6. Si el aviso falla, responde igual y registra el error: la persona no recibe otra respuesta, y el cierre de
+- La función lleva un comentario que cita la gracia de `sesion_resolver` en 0003, y la prueba 24 ancla las dos.
+
+**Flujo en la API:** si en la transacción corta de T1 `modo_actual()` es nulo, la guardia llama a `sesion_retirada()`
+en esa misma transacción. Si es `true`, llama al puerto de aviso (T9) **después** de cerrar la transacción, y responde
+401 igual que en T6. Si el aviso falla, responde igual y registra el error: la persona no recibe otra respuesta, y el cierre de
 sesiones lo reintenta el siguiente uso del mismo token.
+
+**Alcance:** el aviso solo sale en rutas con permiso; un token retirado usado contra una ruta pública (`/salud`) no
+avisa, porque esa ruta no lee la cookie (`auditor-de-plan`, recomendación).
 
 ## 5. Regla de lint (estilo, regla 3)
 
@@ -129,9 +159,9 @@ contra Postgres real y la API levantada en el mismo proceso, conectada como `lab
 | 4 | Quitar un permiso vale desde la siguiente petición, sin cerrar la sesión | GEN-014 | con base |
 | 5 | En acompañamiento, una ruta con permiso recibe 403, porque `tiene_permiso` exige modo normal. Que la base rechace la escritura en acompañamiento ya lo prueban P3a y P3b; `labden_app` no tiene hoy escritura directa en ninguna tabla | GEN-110, ADR-0002 | con base |
 | 6 | El token no aparece en `pg_stat_activity` visto desde otra conexión de `labden_app` mientras corre una consulta lenta | ADR-0002 C1 | con base, con `pg` |
-| 7 | Con `log_statement = all` y `log_parameter_max_length = 0`, el token no aparece en el registro del servidor; **control:** con `log_parameter_max_length = -1` sí aparece (la prueba puede fallar) | ADR-0002 C1 | con base, con `pg` |
+| 7 | Con `log_statement = all`, `log_parameter_max_length = 0` y `log_parameter_max_length_on_error = 0`, el token no aparece en el registro del servidor; **control:** con `log_parameter_max_length = -1` sí aparece (la prueba puede fallar) | ADR-0002 C1 | con base, con `pg` |
 | 8 | Una transacción que se pasa del tiempo máximo se corta, la petición responde sin detalles y la conexión vuelve sana al grupo | ADR-0002 C6 | con base (con el tiempo bajado solo en esa conexión) |
-| 9 | La API se niega a arrancar sin `LABDEN_BD_APP_URL`, con otra cuenta, sin TLS fuera de local o sin los tiempos máximos en la cuenta | GEN-132, GEN-150, T8 | sin base y con base |
+| 9 | La API se niega a arrancar sin `LABDEN_BD_APP_URL`, con otra cuenta en la URL o en `current_user`, con una cuenta con `rolsuper` o `rolbypassrls`, sin TLS fuera de local, sin los tiempos máximos en la cuenta o con `log_parameter_max_length` distinto de 0 | GEN-132, GEN-150, T8 | sin base y con base |
 | 10 | Base caída: 503 sin detalles y el manejador no corre | GEN-045, T7 | con base (grupo apuntando a un puerto cerrado) |
 | 11 | `sesion_retirada()`: `true` solo fuera de la gracia; `false` sin token, inventado, vigente, dentro de la gracia, vencido y borrado; no devuelve nada más; `labden_auth` y PUBLIC no la ejecutan | GEN-042, A2 | con base, en SQL |
 | 12 | Un token retirado fuera de la gracia llama al puerto de aviso una vez, con ese token, después de deshacer la transacción, y responde 401 igual que en la prueba 1; uno dentro de la gracia sigue funcionando y no avisa | GEN-042 | con base, con el puerto falso |
@@ -140,12 +170,20 @@ contra Postgres real y la API levantada en el mismo proceso, conectada como `lab
 | 15 | `tocar_sesion` mueve el último uso en cada petición con permiso y no en una ruta pública | ADR-0002 | con base |
 | 16 | Una ruta pública (`/salud`) no abre transacción ni consulta la base | T1 | sin base |
 | 17 | La regla de lint rechaza `pg` fuera de los repositorios y `set_config` fuera del envoltorio | estilo regla 3 | sin base |
-| 18 | La matriz de permisos y la evidencia de BD suman `sesion_retirada` (ejecutable solo por `labden_app`) | Q10 | con base |
+| 18 | La matriz de permisos y la evidencia de BD cambian **solo** en `sesion_retirada` (ejecutable solo por `labden_app`); `labden_app` no gana ningún otro permiso, y `sesion_vigente()` y `sesion_actual()` siguen sin ejecutarse por ella | Q10, ADR-0002 D-P3-2 | con base |
+| 19 | Sin sesión, 401; con una sesión válida sin laboratorio elegido, 403 (no 401 ni 503) | GEN-016, T1 | con base |
+| 20 | Una ruta de prueba que escribe con `registrar_evento` y después lanza un error no deja la fila en la bitácora; con un 4xx devuelto sin lanzar, tampoco | T1 | con base |
+| 21 | Si el `COMMIT` falla, la respuesta es un error y no el 200 del manejador | T1 | con base |
+| 22 | Treinta respuestas 401, 403 y 404 seguidas no agotan el grupo de conexiones (todas vuelven); una conexión devuelta al grupo no conserva `app.sesion` | T1, ADR-0002 | con base |
+| 23 | Dos peticiones simultáneas de la misma sesión, una lenta: la rápida no espera a la lenta; y el servicio de inicio de sesión puede borrar la fila de esa sesión mientras la lenta sigue | T1, T4 | con base |
+| 24 | La gracia de 30 segundos es la misma en `sesion_resolver` y en `sesion_retirada`: en el segundo 29 la sesión sirve y no está «retirada»; en el 31 no sirve y sí lo está | GEN-042 | con base, en SQL |
 
 **Mutaciones** que deben hacer fallar al menos una prueba: escribir el token en el texto de la consulta; fijar
 `app.sesion` sin `true`; quitar la comprobación de forma del token; llamar al manejador antes del permiso; cachear el
 permiso entre peticiones; devolver otro cuerpo para el token retirado; avisar antes de deshacer la transacción;
-quitar `tocar_sesion`; aceptar el token desde una cabecera.
+quitar `tocar_sesion`; aceptar el token desde una cabecera; confirmar aunque el manejador falle (sin mirar
+`c.error`); no liberar la conexión cuando la guardia lanza; llamar a `tocar_sesion` en la transacción de la petición
+(la prueba 23 falla).
 
 ## 7. Evidencia de BD
 
@@ -165,7 +203,7 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 
 ## 9. Criterios de aceptación
 
-- Las 18 pruebas en verde; `pruebas:base` dos veces seguidas sin omitidas; `verificar` en verde.
+- Las 24 pruebas en verde; `pruebas:base` dos veces seguidas sin omitidas; `verificar` en verde.
 - Cada mutación de la sección 6 hace fallar al menos una prueba.
 - Ninguna ruta de producción nueva; las de prueba no se montan fuera de las pruebas.
 - `pg` solo se importa en `apps/api/src/datos/` y en los repositorios, y `set_config` solo en el envoltorio.
@@ -181,6 +219,11 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
   la conexión. Los tiempos de inactividad la cortan; el tamaño del grupo es propuesta y se mide (sección 12).
 - **Aviso de reutilización perdido:** si el servicio de inicio de sesión no responde, las sesiones de la persona no se
   cierran en ese momento. El siguiente uso del token vuelve a avisar. P5 decide si guarda el aviso para reintentarlo.
+- **`log_parameter_max_length` en Cloud SQL:** si la API no puede leerlo, la protección del token en los registros
+  depende de configurar bien la instancia; queda en `docs/LISTA-ARRANQUE.md` y en el plan de despliegue (T8).
+- **La plantilla de aislamiento queda a medias:** prueba también 404 al cambiar y al borrar, y `labden_app` no escribe
+  hoy en ninguna tabla. P4 ejercita la lectura y la lista; la parte de escritura queda marcada en la plantilla como
+  pendiente de P7 a P9, y no se declara completa.
 - **Rutas de prueba en el código de la API:** la puerta para montarlas existe en `crearAplicacionApi`. Se cierra
   porque el arranque (`arranque.ts`) nunca la usa, con una prueba que lo comprueba.
 
@@ -193,7 +236,8 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 - **Ratificación de David (2026-12-12) de los ajustes de P3c**, para el registro del plan de P3
   (`docs/planes/cimientos-p3-base.md`, sección 20): la instalación anota la emisión del enlace en el registro de la
   cuenta; el registro de la cuenta no devuelve nada en acompañamiento; la instalación no convierte en operador una
-  cuenta que ya existe. Se anota en ese plan en este mismo PR.
+  cuenta que ya existe. Ya consta en el corte de `docs/tareas/CIMIENTOS-ACTIVA.md` (#35); se anota en ese plan en
+  este mismo PR.
 
 ## 12. Números que son propuesta
 
@@ -206,8 +250,14 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
   válida (T6), sin decir que se detectó un robo. La persona legítima se entera por el cierre de sus sesiones y por el
   registro de su cuenta (ACC-081, en P5). Alternativa: un 401 con otro código. La propuesta no da pistas a quien robó
   el token.
+  Nota de Fable: el tiempo de la respuesta sí da una pista, porque el token retirado espera la llamada al servicio
+  de inicio de sesión. Quien lo usa ya tiene el token, así que el daño es mínimo.
 - **D-P4-2. Si el aviso al servicio de inicio de sesión falla.** Propuesta: responder igual, registrar el error y
   esperar al siguiente uso del token (sección 10). Alternativa: que P5 guarde avisos pendientes y los reintente.
+- **D-P4-3. `pg` como dependencia de producción de la API** (las dos auditorías). Hoy está solo en las
+  `devDependencies` de la raíz (8.23.1, para las pruebas y `db/`). P4 la usa por primera vez en un servicio en marcha,
+  así que cambia `package.json` y `package-lock.json` y pide tu OK (`AGENTS.md` §2.3), aunque sea la misma versión.
+  Sin ella no hay capa de datos.
 
 ## 14. Nivel de riesgo y revisión
 
@@ -218,6 +268,9 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 
 `verificador`: toca la API, así que corre las pruebas de la API en aislamiento antes de fusionar.
 
+Fable pide además que `revisor-seguridad` vuelva a mirar sobre el código las condiciones 2 y 3 (confirmar o deshacer, y
+el bloqueo de la sesión), y que el envoltorio entre en la revisión experta prevista antes de la ola 1b (ADR-0002).
+
 ## 15. Archivos
 
 - `db/migraciones/0011_identificador_retirado.sql`
@@ -227,6 +280,8 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 - `packages/servidor/src/permisos.ts` (la guardia acepta el paso de sesión antes del permiso) y `errores.ts`
   (`SIN_SESION`, `SERVICIO_NO_DISPONIBLE`, `NO_ENCONTRADO` como error de negocio)
 - `eslint.config.js`
+- `docs/LISTA-ARRANQUE.md` (fila de `log_parameter_max_length`) y `docs/AMENAZAS.md` (GEN-042: el puerto de aviso y lo
+  que pasa si falla; Fable, recomendación 7)
 - `pruebas/con-base/api/`, `pruebas/sin-base/`, `pruebas/plantillas/aislamiento-api.prueba.ts` (adaptada),
   `pruebas/con-base/apoyo/` (levantar la API), `pruebas/con-base/apoyo/matriz-esperada.json`
 - `docs/planes/cimientos-ola-1a-2026-12-10.md` (ajuste de P4) y `docs/planes/cimientos-p3-base.md` (ratificación)
@@ -234,3 +289,22 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 ## 16. Registro de cambios de este plan
 
 - 2026-12-12: versión inicial, para `auditor-de-plan` y `auditor-fable`.
+- 2026-12-12 (ronda 1): aplicadas las condiciones de las dos auditorías (sección 17).
+
+## 17. Condiciones de las auditorías (ronda 1)
+
+`auditor-de-plan`: APROBADO CON CONDICIONES. `auditor-fable`: APROBADO CON CONDICIONES, «Modelo: Fable 5.2
+(claude-fable-5-2)».
+
+| # | Condición | Quién | Dónde queda |
+|---|---|---|---|
+| R1 | La guardia no usa `sesion_vigente()`, que `labden_app` no ejecuta; usa `modo_actual() IS NOT NULL`, sin permisos nuevos | las dos (1) | T1, pruebas 18 y 19 |
+| R2 | Confirmar solo si `c.error` está vacío y el status es menor que 400; liberar en `finally`; error si falla el `COMMIT` | las dos (2) | T1, pruebas 20 a 22, mutaciones |
+| R3 | `tocar_sesion` en una transacción corta, para no bloquear la fila de la sesión durante la petición | Fable (3) | T1, T4, prueba 23, mutaciones |
+| R4 | `log_parameter_max_length = 0` en el servidor: la API lo comprueba al arrancar y va a `LISTA-ARRANQUE.md` | `auditor-de-plan` (3) | T8, prueba 9, riesgos, archivos |
+| R5 | OK de David para `pg` como dependencia de producción | las dos (4 y recomendación 6) | D-P4-3 |
+
+Recomendaciones aplicadas: comprobar `current_user`, `rolsuper` y `rolbypassrls` al arrancar;
+`log_parameter_max_length_on_error = 0` en la prueba 7; descripción exacta de la política de `persona_laboratorio`;
+alcance de la plantilla y de GEN-042 en rutas públicas; la gracia anclada por una prueba (24); la pista de tiempo en
+D-P4-1; la fila de AMENAZAS; la revisión experta antes de la ola 1b.
