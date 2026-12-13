@@ -100,7 +100,7 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 13.
     la API no arranca.
 - **T9. Puerto de aviso de reutilización:** una interfaz `AvisoDeReutilizacion` con un método que recibe el token.
   La guardia no lo espera: lo entrega a un despachador fuera de línea que registra cada fallo (sin el token), con un
-  tope de avisos en vuelo para que una ráfaga de tokens retirados no acumule memoria (los que pasen del tope se
+  tope de avisos en vuelo (diseño del agente, no decisión de David) para que una ráfaga de tokens retirados no acumule memoria (los que pasen del tope se
   registran como perdidos). P4 trae la implementación falsa (registra la llamada, para las pruebas) y una que, si no
   está configurada, registra el error. P5 trae la real, contra su ruta interna, y su cola de reintentos (D-P4-2).
 - **T10. Rutas de prueba solo en las pruebas.** Para probar 401, 403 y 404 de punta a punta antes de que existan rutas
@@ -135,7 +135,7 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 13.
 **Flujo en la API:** si en la transacción corta de T1 `modo_actual()` es nulo, la guardia llama a `sesion_retirada()`
 en esa misma transacción. Si es `true`, **encola** el aviso (T9) después de cerrar la transacción y de devolver la
 conexión, y responde 401 igual que en T6 **sin esperar al aviso** (D-P4-1): el tiempo de la respuesta no depende de
-la detección. El aviso sale fuera de línea, en el mismo proceso: si falla, se registra el error sin el token, y la
+la detección. El aviso sale fuera de línea (D-P4-1), en el mismo proceso (diseño del agente): si falla, se registra el error sin el token, y la
 respuesta ya fue la misma (D-P4-2). En P4 no hay cola durable: un aviso en vuelo se pierde si el proceso se reinicia.
 La cola de reintentos durable es de P5 (D-P4-2).
 
@@ -169,7 +169,7 @@ contra Postgres real y la API levantada en el mismo proceso, conectada como `lab
 | 10 | Base caída: 503 sin detalles y el manejador no corre | GEN-045, T7 | con base (grupo apuntando a un puerto cerrado) |
 | 11 | `sesion_retirada()`: `true` solo fuera de la gracia; `false` sin token, inventado, vigente, dentro de la gracia, vencido y borrado; no devuelve nada más; `labden_auth` y PUBLIC no la ejecutan | GEN-042, A2 | con base, en SQL |
 | 12 | Un token retirado fuera de la gracia llama al puerto de aviso una vez, con ese token, después de cerrar la transacción, y responde 401 igual que en la prueba 1; con un puerto falso que tarda 2 segundos, la respuesta llega antes de que termine (D-P4-1); uno dentro de la gracia sigue funcionando y no avisa | GEN-042, D-P4-1 | con base, con el puerto falso |
-| 13 | Si el puerto de aviso falla, no está configurado o pasa del tope de avisos en vuelo, la respuesta sigue siendo 401 y el error se registra sin el token (D-P4-2) | GEN-042, GEN-045 | sin base |
+| 13 | Si el puerto de aviso falla, no está configurado o pasa del tope de avisos en vuelo (diseño del agente, T9), la respuesta sigue siendo 401 (D-P4-2) y el error se registra sin el token | GEN-042, GEN-045 | sin base |
 | 14 | El token no aparece en el registro de la API ni en ningún error, en ninguna de las pruebas anteriores | estilo regla 9, `AGENTS.md` §4 | con base |
 | 15 | `tocar_sesion` mueve el último uso en cada petición con permiso y no en una ruta pública | ADR-0002 | con base |
 | 16 | Una ruta pública (`/salud`) no abre transacción ni consulta la base | T1 | sin base |
@@ -237,7 +237,7 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 
 - El plan general dice «pregunta a una función si ese token corresponde a una sesión retirada»: aquí se fija su nombre
   (`sesion_retirada`), que no recibe argumentos y que avisa después de cerrar la transacción.
-- Dos puntos chocan con el texto de ADR-0008 y se le presentan a David en D-P4-4 (`revisor-spec`, ronda 1).
+- Dos puntos chocan con el texto de ADR-0008 y David los decidió en D-P4-4 (`revisor-spec`, ronda 1).
 - La gracia de 30 segundos queda escrita en dos funciones (0003 y 0011). Si cambia, cambian las dos en la misma
   migración.
 - **Ratificación de David (2026-12-12) de los ajustes de P3c**, para el registro del plan de P3
