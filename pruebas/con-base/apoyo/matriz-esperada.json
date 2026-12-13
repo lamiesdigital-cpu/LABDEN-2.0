@@ -4,6 +4,7 @@
     "concesiones_alta",
     "credenciales",
     "enlaces",
+    "eventos_cuenta",
     "factores_totp",
     "intentos",
     "llaves_acceso",
@@ -46,6 +47,16 @@
         "columnas": {}
       }
     },
+    "labden.bitacora_cuentas": {
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
     "labden.codigos_respaldo": {
       "labden_respaldo": {
         "tabla": ["SELECT"],
@@ -75,6 +86,12 @@
           "UPDATE": ["hash", "origen", "actualizada_en"]
         }
       },
+      "labden_funciones": {
+        "tabla": [],
+        "columnas": {
+          "SELECT": ["persona_id"]
+        }
+      },
       "labden_respaldo": {
         "tabla": ["SELECT"],
         "columnas": {}
@@ -91,6 +108,7 @@
       "labden_funciones": {
         "tabla": ["SELECT"],
         "columnas": {
+          "INSERT": ["correo", "nombre"],
           "UPDATE": ["factor_reiniciado_en", "protegido_suspendido_en"]
         }
       },
@@ -106,6 +124,24 @@
           "INSERT": ["hash", "tipo", "cuenta_id", "cadena_id", "vence"],
           "UPDATE": ["cadena_id", "usado_en"]
         }
+      },
+      "labden_funciones": {
+        "tabla": [],
+        "columnas": {
+          "INSERT": ["hash", "tipo", "cuenta_id", "vence"],
+          "SELECT": ["tipo", "cuenta_id", "usado_en"],
+          "UPDATE": ["usado_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
+    "labden.eventos_cuenta": {
+      "labden_funciones": {
+        "tabla": ["SELECT"],
+        "columnas": {}
       },
       "labden_respaldo": {
         "tabla": ["SELECT"],
@@ -446,6 +482,18 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.escribir_registro_cuenta(p_persona uuid, p_evento text)": {
+      "dueno": "labden_funciones",
+      "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.instalar_primer_operador(p_correo text, p_nombre text, p_enlace_hash bytea)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_dueno"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.instanciar_roles_de_partida(p_laboratorio uuid)": {
       "dueno": "labden_funciones",
       "ejecutan": [],
@@ -479,6 +527,12 @@
     "labden.llaves_acceso_validar()": {
       "dueno": "labden_funciones",
       "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.mi_registro_de_cuenta(p_limite integer, p_antes_en timestamp with time zone, p_antes_id uuid)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app"],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
@@ -533,6 +587,12 @@
     "labden.protegido_vigente(p_laboratorio uuid, p_relacion uuid)": {
       "dueno": "labden_funciones",
       "ejecutan": [],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.registrar_evento_cuenta(p_persona uuid, p_evento text)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_auth"],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
