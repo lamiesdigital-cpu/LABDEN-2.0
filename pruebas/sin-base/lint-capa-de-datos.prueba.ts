@@ -41,6 +41,23 @@ describe('prueba 17: regla de lint de la capa de datos', () => {
     );
   });
 
+  it('ADR-0002 C1 rechaza otras formas de fijar la sesión o cambiar de cuenta, y pg dinámico', async () => {
+    const casos = [
+      'export const q = "SELECT SET_CONFIG(\'app.sesion\', $1, true)";\n',
+      'export const q = "SET app.sesion = \'x\'";\n',
+      'export const q = "SET LOCAL ROLE labden_dueno";\n',
+      'export const q = "set session authorization postgres";\n',
+      "export const m = await import('pg');\n",
+      "export const m = require('pg-pool');\n",
+    ];
+    for (const codigo of casos) {
+      expect(await reglas(codigo, 'apps/api/src/sesion/x.ts'), codigo).toContain('no-restricted-syntax');
+    }
+    expect(await reglas('export const q = "SELECT nombre FROM labden.laboratorios";\n', 'apps/api/src/x.ts')).toEqual(
+      [],
+    );
+  });
+
   it('rechaza las respuestas en flujo', async () => {
     expect(
       await reglas("import { stream } from 'hono/streaming';\nexport { stream };\n", 'apps/api/src/x.ts'),

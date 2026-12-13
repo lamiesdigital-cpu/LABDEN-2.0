@@ -14,6 +14,10 @@
 | Divulgación | Datos de otro cliente | <!-- RLS + filtro por cliente del token --> | |
 | Denegación de servicio | API | <!-- límites por IP, tamaño de cuerpo, statement_timeout --> | |
 | Elevación de privilegios | Roles | <!-- permisos en servidor, rol de BD sin BYPASSRLS --> | |
+| Divulgación | Token de sesión entre la API y la base (P4) | El token viaja solo como parámetro de `set_config('app.sesion', $1, true)`, en un único envoltorio (`apps/api/src/datos/con-sesion.ts`), y vive solo en su transacción; la API no arranca si el servidor registra los valores de los parámetros o si `pgaudit.log_parameter` está encendido; el lint prohíbe fijar la sesión o cambiar de cuenta fuera del envoltorio | Plan de P4, pruebas 6, 7, 9, 14, 17 y 22 |
+| Divulgación | Sesión inválida (P4) | 401 con el mismo cuerpo sea cual sea la causa (sin cookie, forma inválida, inventado, vencido, inactivo o retirado); un recurso de otro laboratorio responde 404 igual que uno que no existe | Plan de P4, pruebas 1, 2, 3 y 12 |
+| Manipulación | Escrituras de una petición (P4) | La transacción de la petición se confirma solo si el manejador no falló, respondió y su status es menor que 400; un COMMIT que el servidor convierte en ROLLBACK, o una consulta todavía en vuelo, es un error | Plan de P4, pruebas 20 a 22 |
+| Denegación de servicio | Conexiones de la API (P4) | Tiempos máximos de transacción, inactividad y espera de bloqueo en la cuenta `labden_app`, comprobados al arrancar; una conexión cortada por el servidor se destruye y no tumba el proceso. **Falta** un límite de peticiones por dirección delante de las rutas con permiso (`docs/LISTA-ARRANQUE.md`, fila 5) | Plan de P4, pruebas 8, 9, 21 y 22 |
 
 ## Hallazgos conocidos y aceptados
 | Fecha | Hallazgo | Por qué se acepta | Quién lo aceptó |

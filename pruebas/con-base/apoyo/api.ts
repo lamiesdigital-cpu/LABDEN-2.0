@@ -131,6 +131,13 @@ export function levantarApi(base: BaseDePrueba, o: OpcionesApi = {}): ApiDePrueb
     ruta.get('/prueba/bitacora-y-falla', PERMISO_DE_PRUEBA, async (c) => {
       await ejecutorDe(c).consultar("SELECT labden.registrar_evento('prueba_consulta', NULL, NULL, '{}'::jsonb)");
       if (c.req.query('modo') === 'ok') return c.json({ ok: true });
+      if (c.req.query('modo') === 'atrapa') {
+        // Atrapa un error de base y responde 200: la transacción quedó abortada (revisor-seguridad, menor 2).
+        await ejecutorDe(c)
+          .consultar('SELECT 1 / 0')
+          .catch(() => undefined);
+        return c.json({ ok: true });
+      }
       // Sin respuesta: Hono fabrica un 200 por omisión y luego responde 500 (auditor-fable, recomendación 1).
       if (c.req.query('modo') === 'nada') return undefined;
       if (c.req.query('modo') === '4xx') return c.json({ error: { codigo: 'CONFLICTO', mensaje: 'x' } }, 409);

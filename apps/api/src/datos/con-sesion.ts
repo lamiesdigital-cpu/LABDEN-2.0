@@ -27,6 +27,13 @@ export interface GrupoDeConexiones {
 
 export const MENSAJE_EJECUTOR_CERRADO = 'el ejecutor se usó fuera de su transacción';
 
+export class ErrorTransaccionAbortada extends Error {
+  override readonly name = 'ErrorTransaccionAbortada';
+  constructor() {
+    super('la transacción estaba abortada: no se confirmó nada');
+  }
+}
+
 export class ErrorEjecutorCerrado extends Error {
   override readonly name = 'ErrorEjecutorCerrado';
   constructor() {
@@ -77,7 +84,11 @@ export async function conSesion<T>(
     if (enVuelo > 0) destruir = true;
     abierta = false;
     try {
-      await cliente.query(confirmar ? 'COMMIT' : 'ROLLBACK');
+      const cierre = await cliente.query(confirmar ? 'COMMIT' : 'ROLLBACK');
+      // PostgreSQL responde a un COMMIT de una transacción abortada con la etiqueta ROLLBACK y sin error: si el
+      // manejador atrapó un error de base y devolvió 200, nada quedó guardado y la respuesta no puede ser un éxito
+      // (revisor-seguridad, ronda 1 de P4, menor 2).
+      if (confirmar && cierre.command !== 'COMMIT') throw new ErrorTransaccionAbortada();
     } catch (e) {
       destruir = true;
       throw e;

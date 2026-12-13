@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { conSesion, ErrorEjecutorCerrado, type GrupoDeConexiones } from './con-sesion.ts';
 
-function grupoFalso(falla: { commit?: boolean; rollback?: boolean } = {}) {
+function grupoFalso(falla: { commit?: boolean; rollback?: boolean; abortada?: boolean } = {}) {
   const consultas: { texto: string; valores: unknown }[] = [];
   const liberaciones: unknown[] = [];
   const cliente = {
@@ -12,7 +12,7 @@ function grupoFalso(falla: { commit?: boolean; rollback?: boolean } = {}) {
       consultas.push({ texto, valores });
       if (texto === 'COMMIT' && falla.commit) return Promise.reject(new Error('commit'));
       if (texto === 'ROLLBACK' && falla.rollback) return Promise.reject(new Error('rollback'));
-      return Promise.resolve({ rows: [] });
+      return Promise.resolve({ rows: [], command: texto === 'COMMIT' && falla.abortada ? 'ROLLBACK' : texto });
     },
     on: () => undefined,
     removeListener: () => undefined,
@@ -66,6 +66,12 @@ describe('envoltorio conSesion (T1, T2)', () => {
   it('prueba 22: si falla el COMMIT, el error sigue y la conexión se destruye', async () => {
     const f = grupoFalso({ commit: true });
     await expect(conSesion(f.grupo, 't', () => Promise.resolve())).rejects.toThrow('commit');
+    expect(f.liberaciones).toEqual([true]);
+  });
+
+  it('T1 un COMMIT que el servidor convierte en ROLLBACK (transacción abortada) es un error', async () => {
+    const f = grupoFalso({ abortada: true });
+    await expect(conSesion(f.grupo, 't', () => Promise.resolve())).rejects.toThrow(/abortada/);
     expect(f.liberaciones).toEqual([true]);
   });
 

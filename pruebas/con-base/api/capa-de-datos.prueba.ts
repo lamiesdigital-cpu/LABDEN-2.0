@@ -243,6 +243,7 @@ describe('pruebas 8, 10, 20 a 22: la transacción y la conexión (ADR-0002 C6, G
     expect((await api.pedir('/prueba/bitacora-y-falla?modo=4xx', { token: tAna })).status).toBe(409);
     expect(await cuantas()).toBe(antes);
     expect((await api.pedir('/prueba/bitacora-y-falla?modo=nada', { token: tAna })).status).toBe(500);
+    expect((await api.pedir('/prueba/bitacora-y-falla?modo=atrapa', { token: tAna })).status).toBe(500);
     expect(await cuantas()).toBe(antes);
     expect((await api.pedir('/prueba/sin-esperar-dentro', { token: tAna })).status).toBe(200);
     await new Promise((ok) => setTimeout(ok, 300));
