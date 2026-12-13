@@ -71,7 +71,10 @@ export async function conSesion<T>(
     await cliente.query("SELECT set_config('app.sesion', $1, true)", [token]);
     const resultado = await trabajo(ejecutor);
     cerrado = true;
-    const confirmar = debeConfirmar(resultado);
+    // Una consulta que sigue en vuelo al terminar el trabajo (lanzada sin esperar) no se confirma: se deshace y la
+    // conexión se destruye (auditor-fable, recomendación 2).
+    const confirmar = enVuelo === 0 && debeConfirmar(resultado);
+    if (enVuelo > 0) destruir = true;
     abierta = false;
     try {
       await cliente.query(confirmar ? 'COMMIT' : 'ROLLBACK');

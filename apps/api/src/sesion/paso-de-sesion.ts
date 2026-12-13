@@ -85,7 +85,8 @@ export function crearPasoDeSesion(o: OpcionesPasoDeSesion): PasoProtegido {
           marca.manejadorCorrio = true;
           await siguiente();
         },
-        () => c.error === undefined && c.res.status < 400,
+        // `finalized`: un manejador que no devuelve respuesta deja un 200 fabricado por Hono (auditor-fable, rec. 1).
+        () => c.finalized && c.error === undefined && c.res.status < 400,
       );
     } catch (e) {
       if (marca.manejadorCorrio) throw e;

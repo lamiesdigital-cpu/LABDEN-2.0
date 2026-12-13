@@ -9,6 +9,7 @@ import {
   errorNoEncontrado,
   NOMBRE_CABECERA_AF,
   NOMBRE_COOKIE_AF,
+  crearRegistro,
   type DeclararRuta,
 } from '@labden/servidor';
 import { cargarConfiguracionApi, crearAplicacionApi } from '../../../apps/api/src/aplicacion.ts';
@@ -67,7 +68,6 @@ export function levantarApi(base: BaseDePrueba, o: OpcionesApi = {}): ApiDePrueb
     LABDEN_ENTORNO: 'local',
     LABDEN_BD_APP_URL: url,
   });
-  const grupo = crearGrupo({ url, local: true });
   const aviso: AvisoFalso = {
     llamadas: [],
     demoraMs: 0,
@@ -82,6 +82,10 @@ export function levantarApi(base: BaseDePrueba, o: OpcionesApi = {}): ApiDePrueb
   const guardar = (t: string) => {
     lineas.push(t);
   };
+  const grupo = crearGrupo(
+    { url, local: true },
+    crearRegistro('API', { info: guardar, warn: guardar, error: guardar }),
+  );
   const corridas: Record<string, number> = {};
   const erroresTardios: unknown[] = [];
   const contar = (nombre: string) => {
@@ -127,12 +131,21 @@ export function levantarApi(base: BaseDePrueba, o: OpcionesApi = {}): ApiDePrueb
     ruta.get('/prueba/bitacora-y-falla', PERMISO_DE_PRUEBA, async (c) => {
       await ejecutorDe(c).consultar("SELECT labden.registrar_evento('prueba_consulta', NULL, NULL, '{}'::jsonb)");
       if (c.req.query('modo') === 'ok') return c.json({ ok: true });
+      // Sin respuesta: Hono fabrica un 200 por omisión y luego responde 500 (auditor-fable, recomendación 1).
+      if (c.req.query('modo') === 'nada') return undefined;
       if (c.req.query('modo') === '4xx') return c.json({ error: { codigo: 'CONFLICTO', mensaje: 'x' } }, 409);
       throw new Error('falla después de escribir');
     });
     ruta.get('/prueba/commit-falla', PERMISO_DE_PRUEBA, async (c) => {
       const [fila] = await ejecutorDe(c).consultar<{ pid: number }>('SELECT pg_backend_pid() AS pid');
       await o.enElManejador?.(fila?.pid ?? 0);
+      return c.json({ ok: true });
+    });
+    ruta.get('/prueba/sin-esperar-dentro', PERMISO_DE_PRUEBA, (c) => {
+      // Una escritura lanzada sin esperar antes de responder: no se confirma (auditor-fable, recomendación 2).
+      ejecutorDe(c)
+        .consultar("SELECT pg_sleep(0.2), labden.registrar_evento('prueba_consulta', NULL, NULL, '{}'::jsonb)")
+        .catch((e: unknown) => erroresTardios.push(e));
       return c.json({ ok: true });
     });
     ruta.get('/prueba/sin-esperar', PERMISO_DE_PRUEBA, (c) => {

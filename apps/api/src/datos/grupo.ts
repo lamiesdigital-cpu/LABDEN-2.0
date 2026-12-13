@@ -13,6 +13,7 @@
 // Los mensajes nunca repiten la URL ni la clave.
 import pg from 'pg';
 import { ErrorDeConfiguracion, motivoNoLocal } from '@labden/config';
+import type { Registro } from '@labden/servidor';
 
 export const CUENTA_APP = 'labden_app';
 /** Propuesta del plan de P4 (sección 12): se ajustan al medir. */
@@ -37,6 +38,14 @@ export function motivoUrlInvalida(url: string): string | null {
   const prohibido = PARAMETROS_PROHIBIDOS.find((p) => u.searchParams.has(p));
   if (prohibido) return `no puede traer ${prohibido} en la consulta: el TLS y los ajustes los decide la API`;
   if ([...u.searchParams.keys()].length > 0) return 'no admite parámetros en la consulta';
+  try {
+    decodeURIComponent(u.username);
+    decodeURIComponent(u.password);
+    decodeURIComponent(u.pathname);
+  } catch {
+    // `URIError` no repite la URL, pero el arranque debe morir con el mensaje de configuración (auditor-fable, rec. 4).
+    return 'tiene un escape % mal formado';
+  }
   if (decodeURIComponent(u.username) !== CUENTA_APP) return `la cuenta debe ser ${CUENTA_APP}`;
   if (!u.password) return 'falta la clave de la cuenta';
   if (u.pathname.length <= 1) return 'falta el nombre de la base';
@@ -71,8 +80,20 @@ export function opcionesDelGrupo(destino: DestinoDeBase): pg.PoolConfig {
   };
 }
 
-export function crearGrupo(destino: DestinoDeBase): pg.Pool {
-  return new pg.Pool(opcionesDelGrupo(destino));
+/**
+ * El grupo, con su oyente de errores: si el servidor corta una conexión libre (reinicio, failover, tiempo máximo),
+ * `pg-pool` la reemite en el grupo y, sin oyente, la excepción tumbaría el proceso (GEN-045; revisor-spec, ronda 1 de
+ * P4). Se registra solo el nombre y el código: el objeto del error trae el cliente, con la clave de la cuenta.
+ */
+export function crearGrupo(destino: DestinoDeBase, registro: Registro): pg.Pool {
+  const grupo = new pg.Pool(opcionesDelGrupo(destino));
+  grupo.on('error', (e: Error & { code?: unknown }) => {
+    registro.error('una conexión libre del grupo falló', {
+      tipo: e.name,
+      codigo: typeof e.code === 'string' ? e.code : undefined,
+    });
+  });
+  return grupo;
 }
 
 interface EstadoDeLaConexion extends Record<string, unknown> {

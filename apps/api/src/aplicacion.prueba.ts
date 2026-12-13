@@ -103,6 +103,12 @@ describe('prueba 9 (sin base): la API se niega a arrancar con una URL de base qu
     },
   );
 
+  it('GEN-150 una clave con un escape % mal formado da un error de configuración', () => {
+    expect(() => cargarConfiguracionApi(conUrl('postgres://labden_app:ab%zz@127.0.0.1:5432/labden'))).toThrow(
+      ErrorDeConfiguracion,
+    );
+  });
+
   it('GEN-150 el mensaje no repite la clave', () => {
     try {
       cargarConfiguracionApi(conUrl(local('?sslmode=disable')));

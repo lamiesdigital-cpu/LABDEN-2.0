@@ -1,6 +1,7 @@
 // La API se niega a arrancar con una conexión insegura (plan de P4, T8; prueba 9 con base; GEN-132, GEN-150, ADR-0002 C1).
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { crearRegistro } from '@labden/servidor';
 import { comprobarConexion, crearGrupo } from '../../../apps/api/src/datos/grupo.ts';
 import { crearBase, type BaseDePrueba } from '../apoyo/base.ts';
 import { urlDeAdmin, urlDeCuenta } from '../apoyo/entorno.ts';
@@ -19,7 +20,9 @@ async function comprobar(grupo: pg.Pool): Promise<string | null> {
     await grupo.end();
   }
 }
-const grupoApp = () => crearGrupo({ url: urlDeCuenta(base.entorno, 'labden_app', base.nombre), local: true });
+const sinSalida = crearRegistro('API', { info: () => undefined, warn: () => undefined, error: () => undefined });
+const grupoApp = () =>
+  crearGrupo({ url: urlDeCuenta(base.entorno, 'labden_app', base.nombre), local: true }, sinSalida);
 
 beforeAll(async () => {
   base = await crearBase();
@@ -69,6 +72,32 @@ describe('prueba 9 (con base): comprobación de la conexión al arrancar (T8)', 
       expect(await comprobar(grupoApp())).toMatch(/pgaudit/);
     } finally {
       await base.admin.query(`ALTER DATABASE ${base.nombre} RESET pgaudit.log_parameter`);
+    }
+  });
+});
+
+describe('GEN-045 una conexión libre del grupo que el servidor corta no tumba la API', () => {
+  it('GEN-045 el grupo registra el error sin detalles y sigue sirviendo', async () => {
+    const lineas: string[] = [];
+    const guardar = (t: string) => {
+      lineas.push(t);
+    };
+    const grupo = crearGrupo(
+      { url: urlDeCuenta(base.entorno, 'labden_app', base.nombre), local: true },
+      crearRegistro('API', { info: guardar, warn: guardar, error: guardar }),
+    );
+    try {
+      const c = await grupo.connect();
+      const pid = (await c.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid;
+      c.release();
+      await base.admin.query('SELECT pg_terminate_backend($1)', [pid]);
+      await new Promise((ok) => setTimeout(ok, 300));
+      expect(lineas.join('\n')).toMatch(/conexión libre del grupo falló/);
+      expect(lineas.join('\n')).not.toMatch(/terminat/i);
+      const r = await grupo.query<{ uno: number }>('SELECT 1 AS uno');
+      expect(r.rows[0]?.uno).toBe(1);
+    } finally {
+      await grupo.end();
     }
   });
 });

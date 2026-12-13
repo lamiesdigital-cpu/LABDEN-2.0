@@ -242,6 +242,11 @@ describe('pruebas 8, 10, 20 a 22: la transacción y la conexión (ADR-0002 C6, G
     expect((await api.pedir('/prueba/bitacora-y-falla', { token: tAna })).status).toBe(500);
     expect((await api.pedir('/prueba/bitacora-y-falla?modo=4xx', { token: tAna })).status).toBe(409);
     expect(await cuantas()).toBe(antes);
+    expect((await api.pedir('/prueba/bitacora-y-falla?modo=nada', { token: tAna })).status).toBe(500);
+    expect(await cuantas()).toBe(antes);
+    expect((await api.pedir('/prueba/sin-esperar-dentro', { token: tAna })).status).toBe(200);
+    await new Promise((ok) => setTimeout(ok, 300));
+    expect(await cuantas()).toBe(antes);
     // Control: la misma escritura con un 200 sí queda (la prueba puede fallar).
     expect((await api.pedir('/prueba/bitacora-y-falla?modo=ok', { token: tAna })).status).toBe(200);
     expect(await cuantas()).toBe(antes + 1);
@@ -282,8 +287,8 @@ describe('pruebas 8, 10, 20 a 22: la transacción y la conexión (ADR-0002 C6, G
   it('T1 prueba 22: una consulta lanzada sin esperar no corre después de cerrar la transacción', async () => {
     expect((await api.pedir('/prueba/sin-esperar', { token: tAna })).status).toBe(200);
     await new Promise((ok) => setTimeout(ok, 150));
-    expect(api.erroresTardios).toHaveLength(1);
-    expect((api.erroresTardios[0] as Error).name).toBe('ErrorEjecutorCerrado');
+    expect(api.erroresTardios.at(-1)).toBeInstanceOf(Error);
+    expect((api.erroresTardios.at(-1) as Error).name).toBe('ErrorEjecutorCerrado');
   });
 });
 
