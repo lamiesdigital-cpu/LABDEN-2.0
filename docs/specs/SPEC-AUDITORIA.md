@@ -193,6 +193,9 @@ no decisiones de David; si el plan no puede cumplir alguna, se le presenta a Dav
    va en el criterio de AUD-062. Que el almacén externo quede fuera del alcance de esa cuenta es configuración de IAM y
    se comprueba aparte, en el plan de despliegue. Falsificar entradas **nuevas** antes del siguiente anclaje no queda
    cubierto: la cadena las firmaría como legítimas, y AUD-062 no lo da por cerrado.
+   Tampoco cubre una entrada que nunca se escribió: si `labden_dueno` emite un enlace directo en `enlaces`, sin la
+   función que lo anota, el registro de la cuenta no tiene entrada que anclar; el plan dice si la verificación
+   contrasta `enlaces` contra el registro de la cuenta (`docs/AMENAZAS.md`).
 9. **`registro_sesiones`:** el plan decide si entra en la cadena y, si la deja fuera, lo justifica, porque sin ella
    una sesión falsificada no deja huella.
 
