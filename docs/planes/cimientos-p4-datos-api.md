@@ -57,8 +57,9 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 13.
      `tocar_sesion()` y confirma enseguida. Así el bloqueo de la fila de `sesiones` que toma `tocar_sesion` dura solo
      esa transacción, y ni otra petición de la misma persona ni el servicio de inicio de sesión (con `lock_timeout` de
      5 s, `db/roles.ts`) esperan a que termine una petición lenta (Fable, condición 3). Si no hay sesión, ahí mismo
-     pregunta por `sesion_retirada()` (sección 4) y responde 401.
-  2. **Transacción de la petición:** vuelve a fijar el token, comprueba el permiso (T5), pasa el ejecutor al manejador
+     pregunta por `sesion_retirada()` (sección 4), cierra la transacción (no escribió nada) y responde 401.
+  2. **Transacción de la petición:** vuelve a fijar el token, vuelve a comprobar `modo_actual() IS NOT NULL` (si la
+     sesión venció o se retiró entre los dos pasos, responde 401 y no 403, como pide GEN-016), comprueba el permiso (T5), pasa el ejecutor al manejador
      y, al volver, **confirma solo si `c.error` está vacío y el status es menor que 400**; en cualquier otro caso la
      deshace. Hono atrapa el error del manejador, lo guarda en `c.error` y no lo relanza al intermedio
      (`hono/dist/compose.js`), así que un `try/catch` alrededor de `siguiente()` no basta (las dos auditorías,
@@ -131,8 +132,8 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 13.
 - La función lleva un comentario que cita la gracia de `sesion_resolver` en 0003, y la prueba 24 ancla las dos.
 
 **Flujo en la API:** si en la transacción corta de T1 `modo_actual()` es nulo, la guardia llama a `sesion_retirada()`
-en esa misma transacción. Si es `true`, llama al puerto de aviso (T9) **después** de cerrar la transacción, y responde
-401 igual que en T6. Si el aviso falla, responde igual y registra el error: la persona no recibe otra respuesta, y el cierre de
+en esa misma transacción. Si es `true`, llama al puerto de aviso (T9) **después** de cerrar la transacción y de
+devolver la conexión, y responde 401 igual que en T6. Si el aviso falla, responde igual y registra el error: la persona no recibe otra respuesta, y el cierre de
 sesiones lo reintenta el siguiente uso del mismo token.
 
 **Alcance:** el aviso solo sale en rutas con permiso; un token retirado usado contra una ruta pública (`/salud`) no
@@ -141,7 +142,7 @@ avisa, porque esa ruta no lee la cookie (`auditor-de-plan`, recomendación).
 ## 5. Regla de lint (estilo, regla 3)
 
 En `eslint.config.js`: `no-restricted-imports` de `pg` en todo `apps/` y `packages/`, salvo `apps/api/src/datos/**`
-(el envoltorio y el grupo) y `apps/api/src/**/*.repositorio.ts`; y un `no-restricted-syntax` que prohíbe llamar a
+(el envoltorio y el grupo); los repositorios reciben el ejecutor de T2 y tampoco importan `pg`; y un `no-restricted-syntax` que prohíbe llamar a
 `set_config` fuera del envoltorio. `db/`, `scripts/` y `pruebas/` quedan fuera de la regla, porque son herramientas
 de administración y de prueba. Prueba: un archivo de muestra dentro de las pruebas de lint que importa `pg` desde
 una ruta hace fallar la regla.
@@ -157,14 +158,14 @@ contra Postgres real y la API levantada en el mismo proceso, conectada como `lab
 | 2 | Con el token de A, el recurso de B responde 404, igual que un id que no existe; no aparece en la lista de A | GEN-004, GEN-104 | con base, plantilla adaptada |
 | 3 | Sesión válida sin el permiso de la ruta: 403, sin revelar si el recurso existe (mismo cuerpo para un id de A y uno de B) | GEN-016 | con base |
 | 4 | Quitar un permiso vale desde la siguiente petición, sin cerrar la sesión | GEN-014 | con base |
-| 5 | En acompañamiento, una ruta con permiso recibe 403, porque `tiene_permiso` exige modo normal. Que la base rechace la escritura en acompañamiento ya lo prueban P3a y P3b; `labden_app` no tiene hoy escritura directa en ninguna tabla | GEN-110, ADR-0002 | con base |
+| 5 | **Provisional** hasta que se decida cómo lee el operador un módulo en acompañamiento (la SPEC no lo dice; D-P3-3 solo resolvió la bitácora): en acompañamiento, una ruta con permiso recibe 403, porque `tiene_permiso` exige modo normal. Que la base rechace la escritura en acompañamiento ya lo prueban P3a y P3b; `labden_app` no tiene hoy escritura directa en ninguna tabla | GEN-110, ADR-0002 | con base |
 | 6 | El token no aparece en `pg_stat_activity` visto desde otra conexión de `labden_app` mientras corre una consulta lenta | ADR-0002 C1 | con base, con `pg` |
 | 7 | Con `log_statement = all`, `log_parameter_max_length = 0` y `log_parameter_max_length_on_error = 0`, el token no aparece en el registro del servidor; **control:** con `log_parameter_max_length = -1` sí aparece (la prueba puede fallar) | ADR-0002 C1 | con base, con `pg` |
 | 8 | Una transacción que se pasa del tiempo máximo se corta, la petición responde sin detalles y la conexión vuelve sana al grupo | ADR-0002 C6 | con base (con el tiempo bajado solo en esa conexión) |
 | 9 | La API se niega a arrancar sin `LABDEN_BD_APP_URL`, con otra cuenta en la URL o en `current_user`, con una cuenta con `rolsuper` o `rolbypassrls`, sin TLS fuera de local, sin los tiempos máximos en la cuenta o con `log_parameter_max_length` distinto de 0 | GEN-132, GEN-150, T8 | sin base y con base |
 | 10 | Base caída: 503 sin detalles y el manejador no corre | GEN-045, T7 | con base (grupo apuntando a un puerto cerrado) |
 | 11 | `sesion_retirada()`: `true` solo fuera de la gracia; `false` sin token, inventado, vigente, dentro de la gracia, vencido y borrado; no devuelve nada más; `labden_auth` y PUBLIC no la ejecutan | GEN-042, A2 | con base, en SQL |
-| 12 | Un token retirado fuera de la gracia llama al puerto de aviso una vez, con ese token, después de deshacer la transacción, y responde 401 igual que en la prueba 1; uno dentro de la gracia sigue funcionando y no avisa | GEN-042 | con base, con el puerto falso |
+| 12 | Un token retirado fuera de la gracia llama al puerto de aviso una vez, con ese token, después de cerrar la transacción, y responde 401 igual que en la prueba 1; uno dentro de la gracia sigue funcionando y no avisa | GEN-042 | con base, con el puerto falso |
 | 13 | Si el puerto de aviso falla o no está configurado, la respuesta sigue siendo 401 y el error se registra sin el token | GEN-042, GEN-045 | sin base |
 | 14 | El token no aparece en el registro de la API ni en ningún error, en ninguna de las pruebas anteriores | estilo regla 9, `AGENTS.md` §4 | con base |
 | 15 | `tocar_sesion` mueve el último uso en cada petición con permiso y no en una ruta pública | ADR-0002 | con base |
@@ -180,7 +181,7 @@ contra Postgres real y la API levantada en el mismo proceso, conectada como `lab
 
 **Mutaciones** que deben hacer fallar al menos una prueba: escribir el token en el texto de la consulta; fijar
 `app.sesion` sin `true`; quitar la comprobación de forma del token; llamar al manejador antes del permiso; cachear el
-permiso entre peticiones; devolver otro cuerpo para el token retirado; avisar antes de deshacer la transacción;
+permiso entre peticiones; devolver otro cuerpo para el token retirado; avisar antes de cerrar la transacción;
 quitar `tocar_sesion`; aceptar el token desde una cabecera; confirmar aunque el manejador falle (sin mirar
 `c.error`); no liberar la conexión cuando la guardia lanza; llamar a `tocar_sesion` en la transacción de la petición
 (la prueba 23 falla).
@@ -193,10 +194,10 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 
 ## 8. Orden de trabajo
 
-1. Pruebas de la migración 0011 (prueba 11) → verlas fallar → la migración → matriz y evidencia.
+1. Pruebas de la migración 0011 (11, 18 y 24) → verlas fallar → la migración → matriz y evidencia.
 2. Pruebas sin base del envoltorio, la configuración y el puerto (9, 13, 16) → verlas fallar → `apps/api/src/datos/`,
    `apps/api/src/sesion/`, `apps/api/src/permisos/`.
-3. Pruebas con base de la API (1 a 8, 10, 12, 14, 15) y la plantilla adaptada → verlas fallar → la guardia con sesión,
+3. Pruebas con base de la API (1 a 8, 10, 12, 14, 15 y 19 a 23) y la plantilla adaptada → verlas fallar → la guardia con sesión,
    el verificador real y las rutas de prueba.
 4. Regla de lint y su prueba (17).
 5. Mutaciones, `verificar`, `pruebas:base` dos veces, evidencia de BD, revisores.
@@ -230,7 +231,8 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 ## 11. Ajustes al plan general y deudas anotadas
 
 - El plan general dice «pregunta a una función si ese token corresponde a una sesión retirada»: aquí se fija su nombre
-  (`sesion_retirada`), que no recibe argumentos y que avisa después de deshacer la transacción.
+  (`sesion_retirada`), que no recibe argumentos y que avisa después de cerrar la transacción.
+- Dos puntos chocan con el texto de ADR-0008 y se le presentan a David en D-P4-4 (`revisor-spec`, ronda 1).
 - La gracia de 30 segundos queda escrita en dos funciones (0003 y 0011). Si cambia, cambian las dos en la misma
   migración.
 - **Ratificación de David (2026-12-12) de los ajustes de P3c**, para el registro del plan de P3
@@ -258,6 +260,18 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
   `devDependencies` de la raíz (8.23.1, para las pruebas y `db/`). P4 la usa por primera vez en un servicio en marcha,
   así que cambia `package.json` y `package-lock.json` y pide tu OK (`AGENTS.md` §2.3), aunque sea la misma versión.
   Sin ella no hay capa de datos.
+- **D-P4-4. Dos ajustes al texto de ADR-0008** (`revisor-spec`, ronda 1). El plan los necesita, y un ADR aceptado no
+  se contradice en silencio (`AGENTS.md` §3):
+  - **(a)** ADR-0008 2.2 dice que `sesion_vigente()` es la única función que traduce el token en una sesión.
+    `sesion_retirada()` lee `sesiones` por el hash del token por su cuenta, porque el resolutor rechaza justo las filas
+    retiradas. No traduce el token en una sesión ni da acceso: solo responde sí o no.
+  - **(b)** ADR-0008 sección 6, fila «sobre la propia sesión», dice que esas rutas exigen una sesión vigente, y la
+    detección de GEN-042 está en esa fila. Un token reutilizado es, por definición, uno retirado. Si la ruta de P5 se
+    construye al pie de la letra, rechaza el aviso y GEN-042 nunca se dispara.
+  - **Propuesta:** anotar los dos como nota posterior en ADR-0008 (como las notas de ADR-0002), en el PR de P4:
+    `sesion_retirada()` es la única lectura del token fuera del resolutor, y la ruta de GEN-042 acepta un token
+    retirado fuera de la gracia, comprueba su hash y no da acceso a nada. Alternativa: un ADR nuevo que sustituya esas
+    dos partes.
 
 ## 14. Nivel de riesgo y revisión
 
@@ -275,11 +289,12 @@ el bloqueo de la sesión), y que el envoltorio entre en la revisión experta pre
 
 - `db/migraciones/0011_identificador_retirado.sql`
 - `apps/api/src/datos/` (grupo y envoltorio), `apps/api/src/sesion/` (cookie, guardia y aviso), `apps/api/src/permisos/`
-  (verificador), `apps/api/src/aplicacion.ts`, `apps/api/src/arranque.ts`, `apps/api/package.json` (`pg`, que ya está
-  en el repositorio, como dependencia de la API: no es dependencia nueva)
+  (verificador), `apps/api/src/aplicacion.ts`, `apps/api/src/arranque.ts`, `apps/api/package.json`, `package.json` y `package-lock.json` (`pg` 8.23.1, la versión que ya está en el
+  repositorio, como dependencia de producción de la API: no es versión nueva, pero pide el OK de David, D-P4-3)
 - `packages/servidor/src/permisos.ts` (la guardia acepta el paso de sesión antes del permiso) y `errores.ts`
   (`SIN_SESION`, `SERVICIO_NO_DISPONIBLE`, `NO_ENCONTRADO` como error de negocio)
 - `eslint.config.js`
+- `docs/adr/0008-autenticacion-propia.md` (nota posterior, si David acepta D-P4-4)
 - `docs/LISTA-ARRANQUE.md` (fila de `log_parameter_max_length`) y `docs/AMENAZAS.md` (GEN-042: el puerto de aviso y lo
   que pasa si falla; Fable, recomendación 7)
 - `pruebas/con-base/api/`, `pruebas/sin-base/`, `pruebas/plantillas/aislamiento-api.prueba.ts` (adaptada),
