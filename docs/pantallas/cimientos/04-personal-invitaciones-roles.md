@@ -296,7 +296,8 @@ ejemplo, que son inventados.
 
 **Datos de ejemplo.** Laboratorio «Laboratorio Dental Aurora». Personas: Ana Ejemplo (Administrador; administra los
 accesos; `ana@ejemplo.test`), Bruno Muestra (Gerente; `bruno@ejemplo.test`), Carla Demo (Recepción;
-`carla@ejemplo.test`; suspendida), Dora Prueba (Producción; `dora@ejemplo.test`). Dentista del portal: Elías Ficticio.
+`carla@ejemplo.test`; suspendida), Dora Prueba (Producción; `dora@ejemplo.test`), Fabián Modelo (Gerente; también administra
+los accesos, pero con ese permiso en pausa; `fabian@ejemplo.test`). Dentista del portal: Elías Ficticio.
 Roles: Administrador, Gerente, Producción, Ver finanzas, Recepción, Recepción y aprobación, Contabilidad. Permisos:
 «Configurar el laboratorio», «Gestionar el equipo», «Gestionar clientes del portal», «Consultar la bitácora».
 
@@ -313,7 +314,9 @@ de invitar, invitaciones y roles.**
 2. **Ficha de una persona** (Bruno). Datos de trabajo editables: «Nombre en el laboratorio» (ayuda: «Es el nombre con
    el que tu laboratorio conoce a esta persona. No cambia su cuenta.») y «Contacto de trabajo». Sus roles como
    casillas. Menú de acciones: «Dar el permiso de administrar los accesos», «Suspender», «Dar de baja», «Mandarle el
-   enlace para cambiar su contraseña», «Cerrar sus sesiones». En la ficha de Carla (suspendida): «Reactivar». Dibuja además una ficha con la etiqueta «Permiso de administrar los accesos en pausa» y la acción «Reactivar su permiso de administrar los accesos» (éxito: «Dora Prueba puede volver a administrar los accesos.»).
+   enlace para cambiar su contraseña», «Cerrar sus sesiones». En la ficha de Carla (suspendida): «Reactivar». En la
+   ficha de Fabián: la etiqueta «Permiso de administrar los accesos en pausa» y la acción «Reactivar su permiso de
+   administrar los accesos» (éxito: «Fabián Modelo puede volver a administrar los accesos.»).
 3. **Ventana «Confirma que eres tú»**, que aparece antes de cada acción de Ana sobre otra persona: una frase con la
    acción y el nombre («Vas a suspender a **Bruno Muestra** en **Laboratorio Dental Aurora**.»), botón «Usar mi llave
    de acceso», campo «Código de 6 dígitos», botones «Confirmar» y «Cancelar», pie «Esta confirmación vale solo para
