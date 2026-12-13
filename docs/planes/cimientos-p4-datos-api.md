@@ -177,8 +177,8 @@ contra Postgres real y la API levantada en el mismo proceso, conectada como `lab
 | 21 | Si el `COMMIT` falla, la respuesta es un error y no el 200 del manejador | T1 | con base |
 | 22 | Treinta respuestas 401, 403 y 404 seguidas no agotan el grupo de conexiones (todas vuelven); una conexión devuelta al grupo no conserva `app.sesion` | T1, ADR-0002 | con base |
 | 23 | Dos peticiones simultáneas de la misma sesión, una lenta: la rápida no espera a la lenta; y el servicio de inicio de sesión puede borrar la fila de esa sesión mientras la lenta sigue | T1, T4 | con base |
-| 25 | Si la sesión se borra entre la transacción corta y la de la petición (con un gancho de prueba entre los dos pasos), la respuesta es 401 y no 403 | GEN-016, T1 | con base |
 | 24 | La gracia de 30 segundos es la misma en `sesion_resolver` y en `sesion_retirada`: en el segundo 29 la sesión sirve y no está «retirada»; en el 31 no sirve y sí lo está | GEN-042 | con base, en SQL |
+| 25 | Si la sesión se borra entre la transacción corta y la de la petición (con un gancho de prueba entre los dos pasos), la respuesta es 401 y no 403 | GEN-016, T1 | con base |
 
 **Mutaciones** que deben hacer fallar al menos una prueba: escribir el token en el texto de la consulta; fijar
 `app.sesion` sin `true`; quitar la comprobación de forma del token; llamar al manejador antes del permiso; cachear el
