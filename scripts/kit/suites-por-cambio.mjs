@@ -22,10 +22,11 @@ if (!config) {
 const git = (...a) => execFileSync('git', a, { cwd: raiz, encoding: 'utf8' });
 let cambiados;
 try {
-  const deRama = git('diff', '--name-only', `${base}...HEAD`);
-  const sinConfirmar = git('diff', '--name-only', 'HEAD');
-  const nuevos = git('ls-files', '-o', '--exclude-standard');
-  cambiados = [...new Set(`${deRama}\n${sinConfirmar}\n${nuevos}`.split('\n').filter(Boolean))];
+  // Separados por NUL (-z): un nombre con acento, tabulador, comilla o salto de línea no llega citado ni partido.
+  const deRama = git('diff', '-z', '--name-only', '--no-renames', `${base}...HEAD`);
+  const sinConfirmar = git('diff', '-z', '--name-only', '--no-renames', 'HEAD');
+  const nuevos = git('ls-files', '-z', '-o', '--exclude-standard');
+  cambiados = [...new Set(`${deRama}\0${sinConfirmar}\0${nuevos}`.split('\0').filter(Boolean))];
 } catch (error) {
   process.stderr.write(`No se pudo comparar contra ${base}: ${error.message.split('\n')[0]}\n`);
   process.exit(1);
