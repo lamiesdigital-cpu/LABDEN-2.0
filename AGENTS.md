@@ -99,8 +99,8 @@ solo añade lo propio de Claude. Viene del kit de agentes de David (`docs/KIT-OR
       aprueba, y las etapas «escrita» y «aprobada» de `docs/AVANCE.md` las marca la sesión principal.
     - Solo la sesión principal corre Docker y las pruebas con base. Un carril no borra worktrees ni ramas ajenas, y si
       Git avisa de un candado (`.lock`), espera y reintenta sin borrarlo.
-    - Lectura del agente, por confirmar: si el pre-push corre las pruebas con base cuando lo que se sube no es solo
-      `.md` de `docs/` o de la raíz (lo propone el PR #40), un carril que necesite subir otro tipo de archivo (una
+    - Lectura del agente, por confirmar: como el pre-push corre las pruebas con base cuando lo que se sube no es solo
+      `.md` de `docs/` o de la raíz (§6, #40), un carril que necesite subir otro tipo de archivo (una
       imagen, por ejemplo) se detiene y se lo pide a la sesión principal.
   - **Después, hasta 5 agentes en paralelo**, uno por módulo independiente (un **carril**), cada uno en su worktree,
     su rama y su PR, y **nunca dos sobre el mismo archivo** ni sobre la misma migración.
