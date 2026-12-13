@@ -177,6 +177,7 @@ contra Postgres real y la API levantada en el mismo proceso, conectada como `lab
 | 21 | Si el `COMMIT` falla, la respuesta es un error y no el 200 del manejador | T1 | con base |
 | 22 | Treinta respuestas 401, 403 y 404 seguidas no agotan el grupo de conexiones (todas vuelven); una conexión devuelta al grupo no conserva `app.sesion` | T1, ADR-0002 | con base |
 | 23 | Dos peticiones simultáneas de la misma sesión, una lenta: la rápida no espera a la lenta; y el servicio de inicio de sesión puede borrar la fila de esa sesión mientras la lenta sigue | T1, T4 | con base |
+| 25 | Si la sesión se borra entre la transacción corta y la de la petición (con un gancho de prueba entre los dos pasos), la respuesta es 401 y no 403 | GEN-016, T1 | con base |
 | 24 | La gracia de 30 segundos es la misma en `sesion_resolver` y en `sesion_retirada`: en el segundo 29 la sesión sirve y no está «retirada»; en el 31 no sirve y sí lo está | GEN-042 | con base, en SQL |
 
 **Mutaciones** que deben hacer fallar al menos una prueba: escribir el token en el texto de la consulta; fijar
@@ -184,7 +185,7 @@ contra Postgres real y la API levantada en el mismo proceso, conectada como `lab
 permiso entre peticiones; devolver otro cuerpo para el token retirado; avisar antes de cerrar la transacción;
 quitar `tocar_sesion`; aceptar el token desde una cabecera; confirmar aunque el manejador falle (sin mirar
 `c.error`); no liberar la conexión cuando la guardia lanza; llamar a `tocar_sesion` en la transacción de la petición
-(la prueba 23 falla).
+(la prueba 23 falla); quitar la segunda comprobación de `modo_actual()` (la prueba 25 falla).
 
 ## 7. Evidencia de BD
 
@@ -197,14 +198,14 @@ nada para PUBLIC) y a la 17 (la suma de 0011).
 1. Pruebas de la migración 0011 (11, 18 y 24) → verlas fallar → la migración → matriz y evidencia.
 2. Pruebas sin base del envoltorio, la configuración y el puerto (9, 13, 16) → verlas fallar → `apps/api/src/datos/`,
    `apps/api/src/sesion/`, `apps/api/src/permisos/`.
-3. Pruebas con base de la API (1 a 8, 10, 12, 14, 15 y 19 a 23) y la plantilla adaptada → verlas fallar → la guardia con sesión,
+3. Pruebas con base de la API (1 a 8, 10, 12, 14, 15 19 a 23 y 25) y la plantilla adaptada → verlas fallar → la guardia con sesión,
    el verificador real y las rutas de prueba.
 4. Regla de lint y su prueba (17).
 5. Mutaciones, `verificar`, `pruebas:base` dos veces, evidencia de BD, revisores.
 
 ## 9. Criterios de aceptación
 
-- Las 24 pruebas en verde; `pruebas:base` dos veces seguidas sin omitidas; `verificar` en verde.
+- Las 25 pruebas en verde; `pruebas:base` dos veces seguidas sin omitidas; `verificar` en verde.
 - Cada mutación de la sección 6 hace fallar al menos una prueba.
 - Ninguna ruta de producción nueva; las de prueba no se montan fuera de las pruebas.
 - `pg` solo se importa en `apps/api/src/datos/` y en los repositorios, y `set_config` solo en el envoltorio.
