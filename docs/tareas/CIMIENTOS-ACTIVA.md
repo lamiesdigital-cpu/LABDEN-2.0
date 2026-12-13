@@ -82,3 +82,28 @@
 - **Siguiente:** P4, capa de datos de la API. Toca autenticación, permisos y una migración (A2), así que necesita su
   plan escrito y las dos auditorías (`auditor-de-plan` y `auditor-fable`) antes de programar.
 - **Relevo:** en curso por la sesión principal.
+
+### P4 terminado · 2026-12-13
+- **Rama y commit:** plan de P4 en #36 (823c50e); código en #38 (dev eade54c), sobre `dev` con #37 (AMENAZAS:
+  pgaudit de escrituras como requisito al crear la instancia) ya fusionado.
+- **Migraciones:** 0001 a 0011 fusionadas; siguiente número libre: 0012.
+- **Verificación de P4:** `npm run pruebas:base` 409 aprobadas, 0 omitidas (278be40, mismo árbol que eade54c);
+  `npm run verificar` 141 aprobadas; CI barato de #38 en verde, leído completo; 18 de 18 mutaciones atrapadas.
+  Revisores: `revisor-spec` y `revisor-seguridad` 2 rondas cada uno, `verificador` 1, `auditor-fable` sobre el código
+  APROBADO CON CONDICIONES (cumplida).
+- **Decisiones de David (2026-12-12):** acepta el desvío de prueba primero solo para P4 (`docs/CONTINUIDAD-IA.md`);
+  el límite por dirección de la fila 5 de `docs/LISTA-ARRANQUE.md`, antes de la conexión y en más de una capa, antes
+  de P7; la vía de conexión a Cloud SQL queda pendiente antes de staging (fila 6).
+- **Decisiones de David (2026-12-13):** confirma las tres lecturas de la fila 5 (dos capas, API y borde; la dirección
+  solo de la cabecera del proxy de confianza; el límite es condición de entrada del plan de P7). La excepción de
+  `pgaudit` (contraseñas de `db/roles.ts`) queda parqueada junto con la fila 6, con la autenticación por IAM de Cloud
+  SQL para las cuentas de servicio como dirección probable.
+- **Decisiones abiertas:** la vía de conexión a Cloud SQL y, con ella, cómo quitar las contraseñas de `db/roles.ts`
+  del SQL frente a `pgaudit`; antes de crear staging, las dos decididas y su cambio fusionado y probado (fila 6;
+  `docs/AMENAZAS.md`, defensa 3).
+- **Pendientes declarados:** medir con `EXPLAIN` y con una ráfaga el costo por petición (plan de P4, §12); TLS
+  contra Cloud SQL real; Semgrep antes del pase de `dev` a `main`; en P5, un tiempo máximo por aviso de reutilización
+  (`auditor-fable`, recomendación 3) y la cola de reintentos de D-P4-2.
+- **Siguiente:** P5, servicio de inicio de sesión. Toca autenticación: plan escrito y las dos auditorías antes de
+  programar, con prueba primero.
+- **Relevo:** en curso por la sesión principal.
