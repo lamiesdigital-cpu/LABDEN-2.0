@@ -18,6 +18,10 @@ negocio.
 - **Plan de GitHub (David, 2026-12-10).** Seguir en Free; pasar a Pro antes del primer pase de código real del ERP a
   `main` o antes de migrar clientes, lo que ocurra primero, para proteger `main`. No sustituye ninguna decisión
   anterior. No hay más detalle escrito: David la dictó en la sesión del 2026-12-10.
+- **Prueba primero, sin desvíos (David, 2026-12-12).** En P4 (#38) las pruebas de la API se escribieron junto con el
+  código; David aceptó ese desvío solo para P4, por la evidencia de las 18 mutaciones que las pruebas atrapan. De P5 en
+  adelante la prueba se escribe y se ve fallar antes del código (skill `tdd`, `AGENTS.md` §2.4); las mutaciones son
+  respaldo, no reemplazo. No sustituye ninguna decisión anterior: confirma la regla del kit.
 
 ## Antecedentes
 | Fuente | Cómo usarla |
