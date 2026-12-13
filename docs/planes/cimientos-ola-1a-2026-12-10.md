@@ -236,6 +236,9 @@ Modelo sugerido (`AGENTS.md` §2.10):
 - **Riesgo:** alto (migraciones, RLS, roles). Revisores: `revisor-spec` y `revisor-seguridad`.
 
 ### P4 — Capa de datos de la API
+- **Nota (2026-12-12):** el detalle de P4 está en `docs/planes/cimientos-p4-datos-api.md`, que manda sobre lo que diga
+  abajo. Fija el nombre de la función de A2 (`sesion_retirada`, migración 0011) y que la sesión se resuelve con
+  `modo_actual()`, sin dar a la aplicación permiso sobre `sesion_vigente()`.
 - **Qué:**
   - **Envoltorio único de transacción:** toma el token de la cookie, ejecuta `set_config('app.sesion', $1, true)` como
     parámetro enlazado y llama a `tocar_sesion`.
@@ -294,6 +297,9 @@ Modelo sugerido (`AGENTS.md` §2.10):
   Esas acciones llegan en P6, con reconfirmación y comprobante. **El cambio de contraseña ajena no se construye
   mientras David no decida D9.**
 - **Ruta interna para GEN-042:** la única de P5. Recibe el token reutilizado (ver P4) y no da acceso a nada más.
+  **Cola de reintentos (David, 2026-12-12, D-P4-2 del plan de P4):** el aviso de reutilización que no se pudo
+  atender se guarda pendiente y se reintenta; no se confía en el siguiente uso del token, para no perder la alerta si
+  el token se usa una sola vez. La ruta acepta un token retirado solo para detectar y avisar (D-P4-4).
 
 - **Prueba primero:** las obligatorias de ADR-0003 y ADR-0005, más:
   - no revelar cuentas, ni en la forma de la respuesta ni en el tiempo;
