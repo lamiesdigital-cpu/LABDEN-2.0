@@ -74,7 +74,11 @@
   uno, `auditor-fable` sobre el código APROBADO CON CONDICIONES (cumplidas en el plan de P3).
 - **Abierto:** PR #33 (lecturas de D-ACC-28 confirmadas), #34 (AMENAZAS: registro de la cuenta y enlace de la cuenta
   dueña) y el de este corte; ninguno cambia código.
-- **Decisiones abiertas:** ratificar los tres ajustes del agente en P3c (#32) y qué pasa justo en el día 90 de D-ACC-28 (#33).
+- **Decisiones de David (2026-12-12):** ratifica los tres ajustes del agente en P3c (#32): la instalación anota la
+  emisión del enlace en el registro de la cuenta; el registro de la cuenta no devuelve nada en acompañamiento; la
+  instalación no convierte en operador una cuenta que ya existe. El día 90 de D-ACC-28 todavía cuenta como «hace
+  poco»; la excepción se abre a partir del día 91 (anotado en #33).
+- **Decisiones abiertas:** ninguna.
 - **Siguiente:** P4, capa de datos de la API. Toca autenticación, permisos y una migración (A2), así que necesita su
   plan escrito y las dos auditorías (`auditor-de-plan` y `auditor-fable`) antes de programar.
 - **Relevo:** en curso por la sesión principal.
