@@ -5,7 +5,13 @@ import { Hono } from 'hono';
 import { antifalsificacion } from './antifalsificacion.ts';
 import { cabecerasDeSeguridad } from './cabeceras.ts';
 import { crearManejadorErrores, manejarNoEncontrado } from './errores.ts';
-import { crearRegistroDePermisos, PUBLICA, verificadorQueNiega, type VerificadorPermiso } from './permisos.ts';
+import {
+  crearRegistroDePermisos,
+  PUBLICA,
+  verificadorQueNiega,
+  type PasoProtegido,
+  type VerificadorPermiso,
+} from './permisos.ts';
 import { crearRegistro, type SalidaRegistro } from './registro.ts';
 
 export interface OpcionesAplicacion {
@@ -15,6 +21,8 @@ export interface OpcionesAplicacion {
   origenPermitido: string;
   secretoAntifalsificacion: string;
   verificarPermiso?: VerificadorPermiso;
+  /** Sesión y permisos de las rutas con permiso, en la base (plan de P4, T1). Si se da, manda sobre `verificarPermiso`. */
+  pasoProtegido?: PasoProtegido;
   /** Dónde escribe el registro (por omisión, la consola). La etiqueta y el borrado de datos personales se aplican siempre. */
   salidaRegistro?: SalidaRegistro;
 }
@@ -22,7 +30,11 @@ export interface OpcionesAplicacion {
 export function crearAplicacion(opciones: OpcionesAplicacion) {
   const registro = crearRegistro(opciones.modulo, opciones.salidaRegistro);
   const app = new Hono();
-  const { ruta, guardia, intermedio } = crearRegistroDePermisos(app, opciones.verificarPermiso ?? verificadorQueNiega);
+  const { ruta, guardia, intermedio } = crearRegistroDePermisos(
+    app,
+    opciones.verificarPermiso ?? verificadorQueNiega,
+    opciones.pasoProtegido,
+  );
   app.use(intermedio(cabecerasDeSeguridad));
   app.use(intermedio(antifalsificacion(opciones.origenPermitido, opciones.secretoAntifalsificacion)));
   app.use(guardia);

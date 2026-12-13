@@ -26,6 +26,17 @@ export const MENSAJE_PROHIBIDO = 'No tienes permiso para esta acción.';
 
 export const errorProhibido = () => new ErrorNegocio('PROHIBIDO', MENSAJE_PROHIBIDO, 403);
 
+// Plan de P4, T6 y T7: sin sesión válida el mensaje es siempre el mismo (no dice si el token era inventado, vencido o
+// retirado), y si la base no responde se niega el acceso sin detalles (GEN-045).
+export const MENSAJE_SIN_SESION = 'Inicia sesión para continuar.';
+export const MENSAJE_SERVICIO_NO_DISPONIBLE = 'El servicio no está disponible. Intenta de nuevo en unos minutos.';
+
+export const errorSinSesion = () => new ErrorNegocio('SIN_SESION', MENSAJE_SIN_SESION, 401);
+export const errorServicioNoDisponible = () =>
+  new ErrorNegocio('SERVICIO_NO_DISPONIBLE', MENSAJE_SERVICIO_NO_DISPONIBLE, 503);
+/** Un recurso ajeno responde igual que uno que no existe (AGENTS.md §4): el repositorio no encuentra la fila. */
+export const errorNoEncontrado = () => new ErrorNegocio('NO_ENCONTRADO', MENSAJE_NO_ENCONTRADO, 404);
+
 function respuesta(c: Context, codigo: string, mensaje: string, status: ContentfulStatusCode) {
   return c.json({ error: { codigo, mensaje } }, status);
 }
