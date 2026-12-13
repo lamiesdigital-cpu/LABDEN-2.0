@@ -527,7 +527,7 @@ La función 5 de ADR-0008 sección 12 (permisos de GEN-038 y protegido contra el
 | Función                                                             | Ejecuta             | Qué hace                                                                                                                                                                                                                                                                                                                                                                                             | Prueba propia                                                                                     |
 | ------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `registrar_evento_cuenta(p_persona uuid, p_evento text)`            | `labden_auth`       | inserta en `bitacora_cuentas`. **No recibe laboratorio** y acepta solo la lista de `eventos_cuenta`. El cambio de contraseña y su registro van en la misma transacción (GEN-122): lo garantiza P5 con esta llamada dentro de la suya                                                                                                                                                                 | un evento fuera de la lista falla; no hay forma de elegir laboratorio; `labden_app` no la ejecuta |
-| `mi_registro_de_cuenta(p_limite int, p_antes timestamptz)`          | `labden_app`        | las entradas de la persona **de la sesión** (puede no tener laboratorio), por cursor; sin IP ni dispositivo (AUD-040, AUD-041)                                                                                                                                                                                                                                                                       | Ana ve el suyo; no hay argumento para pedir el de otra; ningún laboratorio lo ve                  |
+| `mi_registro_de_cuenta(p_limite, p_antes_en, p_antes_id)`           | `labden_app`        | las entradas de la persona **de la sesión** (puede no tener laboratorio), por cursor; sin IP ni dispositivo (AUD-040, AUD-041)                                                                                                                                                                                                                                                                       | Ana ve el suyo; no hay argumento para pedir el de otra; ningún laboratorio lo ve                  |
 | `instalar_primer_operador(p_correo, p_nombre, p_enlace_hash bytea)` | solo `labden_dueno` | crea la cuenta (sin credencial) y el operador, y un enlace `recuperacion` de 15 minutos (GEN-036) con ese hash; si ya existe el operador **con ese correo** y aún sin credencial, invalida el enlace anterior y emite uno nuevo; si el operador **ya tiene credencial, rechaza y no escribe nada en `enlaces`** (Q9); si hay otro operador, se rechaza (más operadores van por ADM, con OK de David) | idempotente; segunda corrida con otro correo falla; nunca guarda el token                         |
 
 ## 8. Pruebas
@@ -1021,3 +1021,20 @@ principal; Q16 a Q25, recomendaciones adoptadas.
   - Semillas: `db/semillas/sembrar.ts` (`npm run bd:semillas`), con la conexión de administración de la base local y
     en una transacción; se niegan si la base ya tiene laboratorios. `docker-compose.yml` levanta la base local con la
     imagen fijada del arnés y el puerto solo en `127.0.0.1`.
+- 2026-12-12 (revisión de código de P3c con `auditor-fable`, ronda 1: APROBADO CON CONDICIONES).
+  - **Condición 1:** el PR de P3c presenta a David como propuestas por ratificar, no como decisiones suyas, tres ajustes
+    del agente: (a) la instalación escribe `recuperacion_pedida` en el registro de la cuenta del operador; (b)
+    `mi_registro_de_cuenta` no devuelve nada en acompañamiento (AUD-040 no habla del modo); (c) se rechaza una cuenta
+    existente con ese correo que no es operador.
+  - **Condición 2, contrato que P3c fija para P5** (el canje del enlace):
+    - el hash guardado en `enlaces` es `sha256` del token **en texto base64url** (UTF-8), no de los 32 bytes crudos
+      (`db/primer-operador.ts`); si P5 calcula otro hash, el enlace del primer operador nunca sirve y la instalación
+      queda sin salida;
+    - la emisión no mira `cuentas.activa`: GEN-036 («solo funciona para cuentas activas») se impone en el canje;
+    - la hora del cursor de `mi_registro_de_cuenta` viaja como texto (P5 y P9), con su prueba de dos entradas en el
+      mismo milisegundo.
+  - Recomendaciones que no bloquean, anotadas para quien siga: la guarda de local no distingue un túnel a una base
+    real en `127.0.0.1` (queda en AMENAZAS); la prueba del registro del servidor sería más fuerte con
+    `log_parameter_max_length = -1` o comprobando los parámetros de la llamada; con las variables del operador
+    puestas, `instalar` termina con error después de migrar si el operador ya activó su cuenta (Q9); la revisión
+    experta antes de la ola 1b (D-0008-11) cubre emisión **y** canje.
