@@ -4,6 +4,8 @@
 // Secret Manager entregados como variables, nunca escritos en archivos.
 import { z } from 'zod';
 
+export * from './base-de-datos.ts';
+
 export class ErrorDeConfiguracion extends Error {
   override readonly name = 'ErrorDeConfiguracion';
 }

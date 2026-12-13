@@ -855,3 +855,15 @@ David aprueba dos columnas que la sección 11 no listaba (`docs/planes/cimientos
 P3 crea todas las tablas de la sección 11, también las que usan P5 y P6; la llave foránea de `retos_webauthn` hacia
 `sesiones` va en la migración que crea `sesiones`. Las cuentas de procesos automáticos son roles de la base, nunca filas
 de `cuentas` (GEN-023).
+
+## Nota posterior (2026-12-12): plan de P4, decisión D-P4-4
+Enmienda fechada; el texto de arriba no se reescribe. David decidió los dos puntos al revisar el plan de P4
+(`docs/planes/cimientos-p4-datos-api.md`, sección 13):
+
+- **(a) Sección 2.2 («un solo resolutor») y 2.6 («la aplicación nunca lee `sesiones`»):** `labden.sesion_retirada()`
+  (migración 0011) puede leer el token fuera del resolutor, porque solo responde sí o no: si el token de `app.sesion` es
+  el de una sesión retirada fuera de la gracia de 30 segundos. No devuelve la persona, el laboratorio ni ninguna hora, no
+  recibe argumentos y solo la ejecuta `labden_app`. La aplicación sigue sin permiso sobre la tabla.
+- **(b) Sección 6, tipo «sobre la propia sesión»:** la ruta de GEN-042 (detectar reutilización y cerrar todo) acepta un
+  token retirado **solo** para detectar y avisar, sin dar ningún acceso ni dato. Las demás rutas de ese tipo siguen
+  exigiendo una sesión vigente y no `pendiente`. La ruta y su prueba de punta a punta llegan en P5.

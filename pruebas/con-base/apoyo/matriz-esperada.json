@@ -644,6 +644,12 @@
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
+    "labden.sesion_retirada()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
     "labden.sesion_vigente_para_alta()": {
       "dueno": "labden_funciones",
       "ejecutan": ["labden_auth"],

@@ -52,6 +52,9 @@ export async function crearRoles(admin: Client, claves: ClavesDeCuentas): Promis
   // ADR-0002 C6 (propuestas que se miden): una transacción no se queda abierta para estirar una sesión.
   await admin.query("ALTER ROLE labden_app SET transaction_timeout = '30s'");
   await admin.query("ALTER ROLE labden_app SET idle_in_transaction_session_timeout = '10s'");
+  // Una espera de bloqueo no retiene una conexión del grupo de la API hasta el tope de 30 s (plan de P4, riesgos;
+  // revisor-seguridad, ronda 1 del plan, detalle 4). La API se niega a arrancar sin él (T8).
+  await admin.query("ALTER ROLE labden_app SET lock_timeout = '5s'");
   // `validar_sesion` bloquea la fila de la cuenta: una transacción olvidada de `labden_auth` no debe detener los inicios
   // de sesión de esa persona (revisor-seguridad, menor 4).
   await admin.query("ALTER ROLE labden_auth SET idle_in_transaction_session_timeout = '10s'");

@@ -143,12 +143,18 @@ describe('cuentas de base', () => {
     expect(Number(f)).toBe(1);
   });
 
-  it('ADR-0002 C6 labden_app lleva sus tiempos máximos de transacción', async () => {
+  // P4: más `lock_timeout`, para que una espera de bloqueo no retenga una conexión del grupo de la API (plan de P4,
+  // riesgos; revisor-seguridad, ronda 1 del plan, detalle 4).
+  it('ADR-0002 C6 labden_app lleva sus tiempos máximos de transacción y de espera de bloqueo', async () => {
     const r = await valor<string[]>(
       base.admin,
       "SELECT setconfig FROM pg_db_role_setting WHERE setrole = 'labden_app'::regrole AND setdatabase = 0",
     );
-    expect([...r].sort()).toEqual(['idle_in_transaction_session_timeout=10s', 'transaction_timeout=30s']);
+    expect([...r].sort()).toEqual([
+      'idle_in_transaction_session_timeout=10s',
+      'lock_timeout=5s',
+      'transaction_timeout=30s',
+    ]);
   });
 
   it('ADR-0008 2.1 labden_auth lleva tiempo máximo de transacción inactiva y de espera de bloqueo', async () => {

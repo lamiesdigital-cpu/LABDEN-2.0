@@ -5,6 +5,9 @@
 // Hono responde el primero que devuelve algo. Así, si dos rutas declaradas se solapan, hacen falta los permisos de las
 // dos; y un manejador puesto con app.all, app.on o app.use que no se registró aquí (ni como intermedio conocido) se
 // niega aunque responda por su cuenta.
+// Paso protegido (plan de P4, T1): si la aplicación lo da, la guardia le entrega los permisos que exige la petición y
+// él decide (abre la sesión, consulta cada permiso y llama a `siguiente`). Las rutas públicas nunca pasan por él, y una
+// ruta no declarada se niega antes de mirar la sesión.
 import type { Context, Handler, Hono, MiddlewareHandler } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import { errorProhibido } from './errores.ts';
@@ -15,10 +18,13 @@ export type VerificadorPermiso = (c: Context, permiso: string) => boolean | Prom
 
 export const verificadorQueNiega: VerificadorPermiso = () => false;
 
+/** Recibe los permisos (sin repetir) que exige la petición; lanza si se niega y, si concede, llama a `siguiente`. */
+export type PasoProtegido = (c: Context, permisos: readonly string[], siguiente: () => Promise<void>) => Promise<void>;
+
 type Metodo = 'get' | 'post' | 'put' | 'patch' | 'delete';
 export type DeclararRuta = Record<Metodo, (camino: string, permiso: PermisoDeRuta, manejador: Handler) => void>;
 
-export function crearRegistroDePermisos(app: Hono, verificar: VerificadorPermiso) {
+export function crearRegistroDePermisos(app: Hono, verificar: VerificadorPermiso, paso?: PasoProtegido) {
   const declaradas = new WeakMap<object, PermisoDeRuta>();
   const intermedios = new WeakSet<object>();
 
@@ -46,12 +52,22 @@ export function crearRegistroDePermisos(app: Hono, verificar: VerificadorPermiso
   };
 
   const guardia: MiddlewareHandler = intermedio(async (c, siguiente) => {
+    const permisos = new Set<string>();
     for (const { handler } of matchedRoutes(c)) {
       if (intermedios.has(handler)) continue;
       const permiso = declaradas.get(handler);
       if (permiso === undefined) throw errorProhibido();
-      if (permiso !== PUBLICA && !(await verificar(c, permiso))) throw errorProhibido();
+      if (permiso !== PUBLICA) permisos.add(permiso);
     }
+    if (permisos.size === 0) {
+      await siguiente();
+      return;
+    }
+    if (paso) {
+      await paso(c, [...permisos], siguiente);
+      return;
+    }
+    for (const permiso of permisos) if (!(await verificar(c, permiso))) throw errorProhibido();
     await siguiente();
   });
 
