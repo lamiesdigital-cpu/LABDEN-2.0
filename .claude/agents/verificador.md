@@ -27,13 +27,15 @@ La rama o el worktree, la lista de archivos cambiados y el módulo tocado.
 3. Elige las suites: `node scripts/kit/suites-por-cambio.mjs --base origin/dev` te da las que el mapa de
    `kit.config.json` asocia a los archivos cambiados. Complétalas buscando con Grep los componentes, rutas o textos que
    el cambio toca. Si cambió la API del módulo, localiza también sus pruebas de API.
-4. **Cuenta cada archivo de prueba como una suite** (David, 2026-12-12), venga del mapa, del núcleo o de tu búsqueda,
+4. **Cuenta cada archivo de prueba como una suite** (`AGENTS.md` §5), venga del mapa, del núcleo o de tu búsqueda,
    aunque varias corran en una sola llamada a vitest. Si pasan de `limitesVerificador.suites`, no elijas unas y dejes
    otras: corre de una vez la suite completa con base (`comandos.ciCompleto`, que ya va dentro del arnés y falla si
-   alguna prueba se omite) y arma la tabla por archivo con su JSON (`test-results/con-base.json`). Si lo que esperas
-   tardar pasa de `limitesVerificador.minutos`, no la corras: devuelve la lista y deja que David decida.
-5. Fuera del caso agrupado del paso 4, corre cada suite sola. Si usa base de datos o navegador, va dentro del `arnesAislado` de `kit.config.json`; si el
-   proyecto no tiene arnés, esas suites quedan como «no ejecutada: falta arnés aislado». Nunca contra la base de trabajo
+   alguna prueba se omite) y arma la tabla por archivo con su JSON (`test-results/con-base.json`); las suites sin base
+   van en una sola corrida de `comandos.pruebas`, y las de navegador, si las hay, se cuentan y se reportan aparte, sin
+   darlas por cubiertas. Si lo que esperas tardar pasa de `limitesVerificador.minutos`, no la corras: devuelve la
+   lista y deja que David decida.
+5. Fuera del caso agrupado del paso 4, corre cada suite sola. Si usa base de datos o navegador, va dentro del
+   `arnesAislado` de `kit.config.json`; si el proyecto no tiene arnés, esas suites quedan como «no ejecutada: falta arnés aislado». Nunca contra la base de trabajo
    ni contra producción. No toques procesos, contenedores ni volúmenes de otras sesiones.
 6. Al terminar, repite `git status --porcelain`: debe coincidir con el del paso 1, salvo resultados y temporales propios
    de las pruebas en rutas ignoradas. Si algo más cambió, dilo de forma destacada.

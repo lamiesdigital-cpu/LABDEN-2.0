@@ -17,6 +17,7 @@ const temporales: string[] = [];
 interface Opciones {
   ciCompleto?: string;
   verificar?: string;
+  rutasDeCodigo?: unknown;
 }
 
 function armarRepositorio(o: Opciones = {}) {
@@ -43,7 +44,7 @@ function armarRepositorio(o: Opciones = {}) {
         verificar: o.verificar ?? 'echo v >> marca-verificar',
         ciCompleto: o.ciCompleto ?? 'echo c >> marca-ci',
       },
-      rutasDeCodigo: ['apps', 'package.json'],
+      rutasDeCodigo: o.rutasDeCodigo ?? ['apps', 'package.json'],
       rutasIgnoradas: ['docs'],
     }),
   );
@@ -63,12 +64,12 @@ function armarRepositorio(o: Opciones = {}) {
     git('commit', '-q', '-m', `cambia ${archivo}`);
     return git('rev-parse', 'HEAD');
   };
-  const empujar = (sha: string, remoto = CERO) => {
+  const empujar = (sha: string, remoto = CERO, otrasRefs: string[] = []) => {
     const r = spawnSync('sh', ['.githooks/pre-push', 'origin', 'url'], {
       cwd: dir,
       encoding: 'utf8',
       env: entorno,
-      input: `refs/heads/tema ${sha} refs/heads/tema ${remoto}\n`,
+      input: [...otrasRefs, `refs/heads/tema ${sha} refs/heads/tema ${remoto}`].join('\n') + '\n',
     });
     return {
       codigo: r.status,
@@ -135,6 +136,84 @@ describe('gancho pre-push: sin verde parcial (David, 2026-12-12)', () => {
     const r = armarRepositorio();
     r.confirmar('apps/a.ts', 'export const a = 2;\n');
     const res = r.empujar(r.confirmar('docs/a.md', 'dos\n'));
+    expect(res.codigo, res.salida).toBe(0);
+    expect(res.corrioCi).toBe(true);
+  });
+
+  it('si no puede decidir si toca código (rutasDeCodigo mal escrita), corre las pruebas con base', () => {
+    const r = armarRepositorio({ rutasDeCodigo: 5 });
+    const res = r.empujar(r.confirmar('docs/a.md', 'dos\n'));
+    expect(res.codigo, res.salida).toBe(0);
+    expect(res.corrioCi).toBe(true);
+  });
+
+  it.each(['apps/sesión.ts', 'apps/con\nsalto.ts', 'apps/con\ttab.ts', 'apps/con"comilla.ts'])(
+    'un nombre de código con caracteres que Git cita (%j) también corre las pruebas con base',
+    (archivo) => {
+      const r = armarRepositorio();
+      const res = r.empujar(r.confirmar(archivo, 'export const b = 1;\n'));
+      expect(res.codigo, res.salida).toBe(0);
+      expect(res.corrioCi).toBe(true);
+    },
+  );
+
+  it.each(['kit.config.json', '.githooks/otro', '.nvmrc'])(
+    'cambiar %s cuenta como código aunque no esté en rutasDeCodigo',
+    (archivo) => {
+      const r = armarRepositorio();
+      const texto = archivo === 'kit.config.json' ? null : archivo === '.nvmrc' ? 'v24\n' : '#!/bin/sh\n';
+      if (texto === null) {
+        r.git('config', 'core.autocrlf', 'false');
+        const actual = JSON.parse(execFileSync('cat', ['kit.config.json'], { cwd: r.dir, encoding: 'utf8' })) as object;
+        const res = r.empujar(r.confirmar('kit.config.json', JSON.stringify({ ...actual, otro: 1 })));
+        expect(res.codigo, res.salida).toBe(0);
+        expect(res.corrioCi).toBe(true);
+        return;
+      }
+      const res = r.empujar(r.confirmar(archivo, texto));
+      expect(res.codigo, res.salida).toBe(0);
+      expect(res.corrioCi).toBe(true);
+    },
+  );
+
+  it('si verificar está vacío y el push toca código, bloquea', () => {
+    const r = armarRepositorio({ verificar: '' });
+    const res = r.empujar(r.confirmar('apps/a.ts', 'export const a = 2;\n'));
+    expect(res.codigo).not.toBe(0);
+  });
+
+  it('si lo que se sube no es HEAD, bloquea: lo que se verificó no sería lo que se sube', () => {
+    const r = armarRepositorio();
+    const anterior = r.confirmar('apps/a.ts', 'export const a = 2;\n');
+    r.confirmar('apps/a.ts', 'export const a = 3;\n');
+    const res = r.empujar(anterior);
+    expect(res.codigo).not.toBe(0);
+    expect(res.corrioVerificar).toBe(false);
+  });
+
+  it('si hay cambios sin confirmar en archivos seguidos, bloquea', () => {
+    const r = armarRepositorio();
+    const sha = r.confirmar('apps/a.ts', 'export const a = 2;\n');
+    writeFileSync(join(r.dir, 'apps/a.ts'), 'export const a = 99;\n');
+    const res = r.empujar(sha);
+    expect(res.codigo).not.toBe(0);
+    expect(res.corrioVerificar).toBe(false);
+  });
+
+  it('con varias refs en un mismo push, basta que una toque código', () => {
+    const r = armarRepositorio();
+    const sha = r.confirmar('apps/a.ts', 'export const a = 2;\n');
+    const res = r.empujar(sha, CERO, [`refs/heads/solo-docs ${r.base} refs/heads/solo-docs ${r.base}`]);
+    expect(res.codigo, res.salida).toBe(0);
+    expect(res.corrioCi).toBe(true);
+  });
+
+  it('un sha remoto que no existe en local se compara contra origin/dev', () => {
+    const r = armarRepositorio();
+    const res = r.empujar(
+      r.confirmar('apps/a.ts', 'export const a = 2;\n'),
+      '1234567890123456789012345678901234567890',
+    );
     expect(res.codigo, res.salida).toBe(0);
     expect(res.corrioCi).toBe(true);
   });

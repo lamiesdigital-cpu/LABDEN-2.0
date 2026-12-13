@@ -1,11 +1,16 @@
 #!/bin/sh
 # Corre la verificación de kit.config.json (comandos.verificar) antes de subir, y bloquea el push si falla (AGENTS.md §6).
-# Sin verde parcial (David, 2026-12-12): si lo que se sube toca código (rutasDeCodigo, menos rutasIgnoradas), corre
-# además comandos.ciCompleto (aquí, las pruebas con base de datos en el arnés aislado); si falla o no está configurado,
-# bloquea. Lo que se sube se compara contra lo que ya tiene el remoto o, en una rama nueva, contra origin/dev; si no se
-# puede saber qué cambió, corre ciCompleto.
+# Sin verde parcial (pedido de David, 2026-12-12; la forma es propuesta del agente, aprobada con su PR): si lo que se
+# sube toca código, corre además comandos.ciCompleto (aquí, las pruebas con base de datos en el arnés aislado) y bloquea
+# si falla o no está configurado.
+# - «Código» es lo que está en rutasDeCodigo (menos rutasIgnoradas) y, siempre, la configuración que decide qué se
+#   prueba y cómo (SIEMPRE_CODIGO, abajo), para que un push no pueda saltarse la base cambiando esa configuración.
+# - Lo que se sube se compara contra lo que ya tiene el remoto o, en una rama nueva, contra origin/dev. Si no se puede
+#   saber qué cambió, o la decisión falla por cualquier motivo, se corre ciCompleto.
+# - Solo se sube lo que se verificó: cada ref con cambios debe ser HEAD, y el árbol no puede tener cambios sin confirmar
+#   en archivos seguidos.
 # Instalación, una vez por clon (vale para sus worktrees): git config core.hooksPath .githooks
-# No se salta con --no-verify sin el OK de David. Verifica el árbol de trabajo actual: sube desde un árbol limpio.
+# No se salta con --no-verify sin el OK de David.
 raiz=$(git rev-parse --show-toplevel) || exit 1
 cd "$raiz" || exit 1
 # Git exporta al gancho variables como GIT_DIR o GIT_INDEX_FILE. Si llegan a las pruebas, un `git init` en un directorio
@@ -13,13 +18,13 @@ cd "$raiz" || exit 1
 unset $(git rev-parse --local-env-vars)
 comando=$(node -e 'const c=require("./kit.config.json");process.stdout.write((c.comandos&&c.comandos.verificar)||"")' 2>/dev/null)
 directorio=$(node -e 'const c=require("./kit.config.json");process.stdout.write(c.directorio||".")' 2>/dev/null)
-if [ -z "$comando" ]; then
-  echo "[pre-push] kit.config.json no define comandos.verificar: no se verificó nada." >&2
-  exit 0
-fi
 cero=0000000000000000000000000000000000000000
+cabeza=$(git rev-parse HEAD) || exit 1
+# Los nombres de archivo van separados por NUL (git diff -z): un nombre con acento, tabulador, comilla o salto de línea
+# no se cita ni se parte.
+lista=$(mktemp "${TMPDIR:-/tmp}/labden-pre-push.XXXXXX") || exit 1
+trap 'rm -f "$lista"' EXIT
 hay_codigo=0
-cambiados=""
 sin_saber=0
 while read -r _ref_local sha_local _ref_remota sha_remoto; do
   [ "$sha_local" = "$cero" ] && continue # borrar una rama remota no sube código
@@ -31,13 +36,47 @@ while read -r _ref_local sha_local _ref_remota sha_remoto; do
   fi
   if [ -z "$desde" ]; then
     sin_saber=1
-    continue
+  elif ! git diff -z --name-only --no-renames "$desde" "$sha_local" >>"$lista"; then
+    sin_saber=1
   fi
-  lista=$(git diff --name-only --no-renames "$desde" "$sha_local") || { sin_saber=1; continue; }
-  cambiados="$cambiados
-$lista"
+  if [ "$sha_local" != "$cabeza" ] && { [ -z "$desde" ] || ! git diff --quiet "$desde" "$sha_local"; }; then
+    echo "[pre-push] Se sube $sha_local, que no es HEAD: lo que se verifica es el árbol de trabajo. Cámbiate a esa rama y sube desde ahí." >&2
+    exit 1
+  fi
 done
 [ "$hay_codigo" = 1 ] || exit 0
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "[pre-push] Hay cambios sin confirmar en archivos seguidos: lo verificado no sería lo que se sube. Confírmalos o guárdalos aparte." >&2
+  exit 1
+fi
+# ¿Toca código? El script imprime «si» o «no»; cualquier otra salida (error, configuración ilegible) cuenta como «si».
+decision=no
+if [ "$sin_saber" = 1 ]; then
+  echo "[pre-push] No se pudo saber qué archivos cambian (sin origin/dev o sin el commit remoto): se corren las pruebas completas." >&2
+  decision=si
+else
+  decision=$(node -e '
+const SIEMPRE_CODIGO = ["kit.config.json", ".githooks", "scripts/kit", ".claude/hooks", ".nvmrc", ".npmrc", "docker-compose.yml"];
+const c = require("./kit.config.json");
+const codigo = [...SIEMPRE_CODIGO, ...c.rutasDeCodigo];
+const ignoradas = c.rutasIgnoradas ?? [];
+if (!codigo.every((r) => typeof r === "string") || !ignoradas.every((r) => typeof r === "string")) throw new Error("rutas");
+const dentro = (a, r) => a === r || a.startsWith(r.replace(/\/$/, "") + "/");
+const archivos = require("fs").readFileSync(process.argv[1], "utf8").split("\0").filter(Boolean);
+const siempre = (a) => SIEMPRE_CODIGO.some((r) => dentro(a, r));
+const toca = archivos.some((a) => siempre(a) || (codigo.some((r) => dentro(a, r)) && !ignoradas.some((r) => dentro(a, r))));
+process.stdout.write(toca ? "si" : "no");
+' "$lista" 2>/dev/null) || decision=si
+  [ "$decision" = no ] || decision=si
+fi
+if [ -z "$comando" ]; then
+  if [ "$decision" = si ]; then
+    echo "[pre-push] El push toca código y kit.config.json no define comandos.verificar: no se sube sin verificar." >&2
+    exit 1
+  fi
+  echo "[pre-push] kit.config.json no define comandos.verificar: no se verificó nada." >&2
+  exit 0
+fi
 # D5 (David, 2026-12-10): la verificación corre con el Node de .nvmrc; otro Node puede dar un verde que no vale.
 if [ ! -f scripts/kit/version-node.mjs ]; then
   echo "[pre-push] falta scripts/kit/version-node.mjs: no se puede comprobar la versión de Node; no se sube." >&2
@@ -52,20 +91,7 @@ if ! (cd "$directorio" && sh -c "$comando") </dev/null >&2; then
   echo "[pre-push] La verificación falló: no se sube. Corrija y vuelva a intentar." >&2
   exit 1
 fi
-# ¿Toca código? Sale 0 si alguna ruta cambiada está en rutasDeCodigo y no en rutasIgnoradas.
-toca_codigo=1
-if [ "$sin_saber" = 1 ]; then
-  echo "[pre-push] No se pudo saber qué archivos cambian (sin origin/dev o sin el commit remoto): se corren las pruebas completas." >&2
-elif ! printf '%s\n' "$cambiados" | node -e '
-const c = require("./kit.config.json");
-const codigo = c.rutasDeCodigo || [], ignoradas = c.rutasIgnoradas || [];
-const dentro = (a, r) => a === r || a.startsWith(r.replace(/\/$/, "") + "/");
-const lineas = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
-process.exit(lineas.some((a) => codigo.some((r) => dentro(a, r)) && !ignoradas.some((r) => dentro(a, r))) ? 0 : 1);
-'; then
-  toca_codigo=0
-fi
-[ "$toca_codigo" = 1 ] || exit 0
+[ "$decision" = si ] || exit 0
 completo=$(node -e 'const c=require("./kit.config.json");process.stdout.write((c.comandos&&c.comandos.ciCompleto)||"")' 2>/dev/null)
 if [ -z "$completo" ]; then
   echo "[pre-push] El push toca código y kit.config.json no define comandos.ciCompleto: no se sube con un verde parcial." >&2

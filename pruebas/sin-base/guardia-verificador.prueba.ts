@@ -23,6 +23,9 @@ describe('guardia del verificador: las suites con base solo en el arnés', () =>
     'npx vitest run --project con-base',
     'npx vitest run --project=con-base pruebas/con-base/api/capa-de-datos.prueba.ts',
     'npx vitest run pruebas/con-base/bitacora.prueba.ts',
+    'npx vitest run pruebas/con-base',
+    'npx vitest run con-base',
+    'npx vitest run --project  con-base',
   ])('bloquea «%s» fuera del arnés', (comando) => {
     const r = guardia(comando);
     expect(r.codigo).toBe(2);
@@ -33,6 +36,8 @@ describe('guardia del verificador: las suites con base solo en el arnés', () =>
     `${ARNES} npx vitest run --project con-base pruebas/con-base/bitacora.prueba.ts`,
     'npm run pruebas:base',
     'npx vitest run --project sin-base apps/api',
+    'ls pruebas/con-base',
+    'wc -l pruebas/con-base/api/capa-de-datos.prueba.ts',
   ])('deja pasar «%s»', (comando) => {
     expect(guardia(comando).codigo).toBe(0);
   });
