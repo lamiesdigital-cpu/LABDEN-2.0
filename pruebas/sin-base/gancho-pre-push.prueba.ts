@@ -200,6 +200,15 @@ describe('gancho pre-push: sin verde parcial (David, 2026-12-12)', () => {
     expect(res.corrioVerificar).toBe(false);
   });
 
+  it('si hay archivos nuevos sin seguir (y sin ignorar), bloquea: la verificación los vería y el push no', () => {
+    const r = armarRepositorio();
+    const sha = r.confirmar('apps/a.ts', 'export const a = 2;\n');
+    writeFileSync(join(r.dir, 'apps/nuevo.ts'), 'export const n = 1;\n');
+    const res = r.empujar(sha);
+    expect(res.codigo).not.toBe(0);
+    expect(res.corrioVerificar).toBe(false);
+  });
+
   it('con varias refs en un mismo push, basta que una toque código', () => {
     const r = armarRepositorio();
     const sha = r.confirmar('apps/a.ts', 'export const a = 2;\n');

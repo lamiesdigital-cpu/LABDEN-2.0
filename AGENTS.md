@@ -240,7 +240,7 @@ correcciones se juntan en un solo push (cada push vuelve a correr el CI). El PR 
   entrega lo declara como fallido o no ejecutado. No se desactiva sin el OK de David.
 - Gancho `.githooks/pre-push`: corre la verificación antes de subir y, si lo que se sube toca código, también
   `comandos.ciCompleto` (las pruebas con base); si ese comando falta, no deja subir código. Solo sube lo que verificó:
-  la rama actual, sin cambios sin confirmar. (David pidió el 2026-12-12 que el gancho no dé un verde parcial; esta forma
+  la rama actual, sin cambios sin confirmar ni archivos nuevos sin seguir. (David pidió el 2026-12-12 que el gancho no dé un verde parcial; esta forma
   la propuso el agente y David la aprueba con el PR.) No se salta con `--no-verify` ni se desactiva sin el OK de David.
   Si falla, se corrige la causa o se le informa.
 

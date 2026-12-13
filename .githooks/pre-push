@@ -8,7 +8,7 @@
 # - Lo que se sube se compara contra lo que ya tiene el remoto o, en una rama nueva, contra origin/dev. Si no se puede
 #   saber qué cambió, o la decisión falla por cualquier motivo, se corre ciCompleto.
 # - Solo se sube lo que se verificó: cada ref con cambios debe ser HEAD, y el árbol no puede tener cambios sin confirmar
-#   en archivos seguidos.
+#   ni archivos nuevos sin seguir (los ignorados por .gitignore no cuentan).
 # Instalación, una vez por clon (vale para sus worktrees): git config core.hooksPath .githooks
 # No se salta con --no-verify sin el OK de David.
 raiz=$(git rev-parse --show-toplevel) || exit 1
@@ -45,8 +45,8 @@ while read -r _ref_local sha_local _ref_remota sha_remoto; do
   fi
 done
 [ "$hay_codigo" = 1 ] || exit 0
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-  echo "[pre-push] Hay cambios sin confirmar en archivos seguidos: lo verificado no sería lo que se sube. Confírmalos o guárdalos aparte." >&2
+if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+  echo "[pre-push] Hay cambios sin confirmar o archivos nuevos sin seguir: lo verificado no sería lo que se sube. Confírmalos, ignóralos o guárdalos aparte." >&2
   exit 1
 fi
 # ¿Toca código? El script imprime «si» o «no»; cualquier otra salida (error, configuración ilegible) cuenta como «si».
