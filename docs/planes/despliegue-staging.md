@@ -287,7 +287,8 @@ Si es así, quien tenga la clave de `labden_dueno` puede hacer `SET ROLE labden_
 laboratorios (`AMENAZAS.md`, efecto c) sin que la alerta suene; y sin la clase `read`, la lectura tampoco queda.
 Ampliar las clases va más allá de lo que fijaste: es la **pregunta P-STG-9**. Propuesta del agente: dejar la instancia
 como dijiste y poner **solo a la cuenta `labden_dueno`** todas las clases (`ALTER ROLE labden_dueno SET pgaudit.log`),
-que es poco volumen porque esa cuenta solo corre migraciones. Hay que probar antes que eso no registre ningún secreto.
+que es poco volumen porque esa cuenta solo corre migraciones. Hay que probar antes que eso no registre ningún secreto, y que el administrador de Cloud SQL puede poner ese ajuste a
+una cuenta (es un ajuste reservado: NV).
 
 **Tres cosas que este plan agrega:**
 
@@ -300,9 +301,15 @@ que es poco volumen porque esa cuenta solo corre migraciones. Hay que probar ant
 3. **Alerta** cuando `labden_dueno` haga `ALTER`, `DISABLE TRIGGER` o `SET ROLE`. `AMENAZAS.md` pide «alguien que la
    atienda»: quién la recibe es pregunta para David.
 
+**Cómo se ejecuta SQL suelto contra una instancia sin IP pública.** `CREATE EXTENSION pgaudit`, las comprobaciones con
+`SHOW` y las pruebas de la alerta no las hace `db/instalar.ts`, y desde la máquina de David no se llega. La guía de S5
+tiene que fijar la vía antes de crear nada: una tarea dentro de la red que corra un archivo de comprobación versionado
+(propuesta del agente), o la consola de Cloud SQL si sirve con IP privada (NV). **Nunca** abriendo una IP pública para
+la ocasión.
+
 **Comprobaciones al crear la instancia** (paso S6; sin ellas no se da por creada):
-- cada ajuste de la tabla, leído con `SHOW`, y que no haya un `ALTER ROLE … SET` o `ALTER DATABASE … SET` que lo
-  anule (`pg_db_role_setting`);
+- cada ajuste de la tabla, leído con `SHOW`, y que no haya un `ALTER ROLE … SET` o `ALTER DATABASE … SET` que lo anule (`pg_db_role_setting`), salvo el de
+  `labden_dueno` si David acepta P-STG-9;
 - una corrida de la instalación y un inicio de sesión de prueba, y después **buscar en los registros** un token, una
   contraseña y un correo de ejemplo conocidos: no debe aparecer ninguno;
 - que una escritura hecha directo por `labden_dueno` sí aparece, que un `SET ROLE labden_funciones` suyo **también**
@@ -310,8 +317,9 @@ que es poco volumen porque esa cuenta solo corre migraciones. Hay que probar ant
 
 ### 4.4 Secret Manager (D8, GEN-150)
 
-**Lo ya decidido** (David, 2026-12-10): los secretos salen de Secret Manager, entregados como variables de entorno,
-nunca en archivos.
+**Lo ya decidido** (David, 2026-12-10, D8): las **contraseñas de las cuentas de base** salen de Secret Manager,
+entregadas como variables de entorno, nunca en archivos. Aplicar lo mismo a los demás secretos es propuesta del
+agente, en línea con GEN-150.
 
 **Datos:**
 - 0.06 USD al mes por versión activa y 0.03 por cada 10,000 lecturas. Gratis cada mes: 6 versiones y 10,000 lecturas
@@ -326,7 +334,7 @@ nunca en archivos.
 
 | Opción | Riesgo |
 |---|---|
-| **(a) Variable de entorno con versión fija** | Rotar exige publicar una revisión nueva. Es lo que decidió David (D8) y lo que recomienda Google ✔ [S3] |
+| **(a) Variable de entorno con versión fija** | Rotar exige publicar una revisión nueva. Variable y no archivo es lo que decidió David (D8); fijar la versión es propuesta del agente, y es lo que recomienda Google ✔ [S3] |
 | (b) Variable de entorno con «la última versión» | Un cambio del secreto entra sin revisión; dos instancias pueden tener valores distintos |
 | (c) Archivo montado | Lee siempre la última versión, pero **contradice D8** («nunca escritas en archivos») |
 
@@ -336,14 +344,19 @@ Mismo costo en las tres. **Recomendación: (a).**
 
 | Secreto | Quién lo lee |
 |---|---|
-| Contraseña de `labden_dueno` | Solo la tarea de migraciones |
-| Contraseña de `postgres` (instalación inicial) | Solo David |
+| Contraseña de `labden_dueno` | La tarea de migraciones y la tarea de instalación |
+| Contraseña de `postgres` (instalación inicial) | La tarea de instalación, **solo mientras corre**; fuera de eso, nadie más que David |
 | Secreto antifalsificación (`LABDEN_SECRETO_ANTIFALSIFICACION`) | Los servicios que lo usan hoy en el código |
 | Los secretos que defina P5 para el inicio de sesión, entre ellos el llavero que cifra los secretos de TOTP (ADR-0008 §1) | Solo `labden-auth` |
 | Llave del proveedor de correo | Solo `labden-auth` (y quien mande correos según la SPEC de NOT) |
-| Credencial de `labden_respaldo` | Solo la tarea de respaldo (ADR-0006) |
+| Credencial de `labden_respaldo` | La tarea de respaldo (ADR-0006) y la tarea de instalación, que la fija |
 
 Con IAM **desaparecen** los secretos de `labden_app` y `labden_auth`.
+
+**La tarea de instalación tiene su propia cuenta de servicio** (propuesta: `labden-instalar`), distinta de la de
+migraciones, porque necesita la contraseña de `postgres`. Su permiso sobre ese secreto **se da antes de cada corrida y
+se retira al terminar**, con el OK de David; así ninguna cuenta guarda acceso permanente a la contraseña que puede
+crear y cambiar todas las demás. La guía de S5 lo escribe como dos pasos con su comprobación.
 
 **Recomendación:** variables de entorno con **versión fija**; rotar es crear una versión nueva y publicar una
 revisión nueva del servicio. Permiso por secreto, nunca por proyecto. Registros de «acceso a datos» de Secret Manager
@@ -476,7 +489,7 @@ dirección ✔ [R6]. Hay dos formas:
 
 | Opción | Costo | Riesgo |
 |---|---|---|
-| **(1) Solo el tráfico privado sale por la red privada**, con DNS privado para `*.run.app` | 0 (por confirmar) | Más configuración de DNS. Lo que va a internet (la consulta de contraseñas filtradas, el proveedor de correo) sigue saliendo directo |
+| **(1) Solo el tráfico privado sale por la red privada**, con DNS privado para `*.run.app` | 0 (por confirmar) | Más configuración de DNS. Las direcciones de acceso privado a las API de Google no son rangos privados clásicos: podría hacer falta un punto de Private Service Connect, con costo (NV). Lo que va a internet (la consulta de contraseñas filtradas, el proveedor de correo) sigue saliendo directo |
 | (2) Todo el tráfico sale por la red privada | Cloud NAT, **precio no investigado** | Sin NAT, la consulta de contraseñas filtradas y el correo dejan de funcionar |
 
 **Recomendación: (1)**, por confirmar en S5. Si no se resuelve, las llamadas a `/interno/*` fallan y staging no sirve.
@@ -692,7 +705,7 @@ USD, sin impuestos. **Estimación**: los precios de Querétaro están sin confir
 ## 6. Diagrama de dependencias
 
 ```
-S0 Decisiones de David ──► S1 ADR de conexión y cuentas ──► S2 db/roles.ts ───────┐
+S0 Decisiones de David ──► S1 ADR de conexión y cuentas ──► S2 db/roles.ts ───────┐   (S5 también pide S1)
                                       └──────────► S3 Conexión por conector ──────┤
 S4 Contenedores ──────────────────────────────┬───────────────────────────────────┤
 S5 Guía de alta (comandos y comprobaciones) ──┴─► S8 Despliegue (skill my-deploy) ─┤
@@ -720,13 +733,13 @@ Modelo sugerido según `AGENTS.md` §2.10. «Plan auditado» quiere decir `audit
 | S0 | David decide D-STG-1 a D-STG-11 y entrega lo de la sección 4.10 | — | Las decisiones las anota la sesión principal | — |
 | S1 | ADR nuevo: vía de conexión, cuentas por IAM y contraseña de la dueña | S0 | `docs/adr/0009-…md`; filas 4 y 6 de `docs/LISTA-ARRANQUE.md`; `docs/AMENAZAS.md` | Alto, plan auditado |
 | S2 | `db/roles.ts`: la contraseña en claro nunca llega al servidor; cuentas para IAM | S1 | `db/roles.ts`, `db/instalar.ts`, `db/entorno.ts` (hoy exige las claves de `labden_app` y `labden_auth`), sus pruebas | Alto, plan auditado |
-| S3 | La API (y el inicio de sesión) se conectan por el conector fuera de local | S1 (y P5 para la parte de `apps/auth`) | `apps/api/src/datos/grupo.ts` (hoy exige contraseña y usuario `labden_app` en la URL), `apps/api/src/aplicacion.ts`, lo equivalente en `apps/auth` (`arranque.ts`), `package.json`, `package-lock.json` | Alto, plan auditado |
+| S3 | La API (y el inicio de sesión) se conectan por el conector fuera de local | S1 (y P5 para la parte de `apps/auth`) | `apps/api/src/datos/grupo.ts` (hoy exige contraseña y usuario `labden_app` en la URL), `apps/api/src/aplicacion.ts`, `apps/api/src/arranque.ts` (hoy pasa la CA al grupo), lo equivalente en `apps/auth` (`arranque.ts`), `package.json`, `package-lock.json` | Alto, plan auditado |
 | S4 | Un contenedor por servicio y uno para las tareas de base (**instalación**, migraciones y respaldo) | — | Archivos de contenedor nuevos en `apps/*` y `db/` | Alto (despliegue) |
 | S5 | Guía de alta de staging: cada comando, en orden, con su comprobación | S0, S1 | `docs/operacion/staging-alta.md` (nuevo) | Alto (infraestructura) |
 | S6 | **Crear staging** siguiendo la guía y publicar los servicios con la skill de S8 | S2, S3, S4, S5, **S8**, **S11** | Ninguno del repositorio; evidencia en el PR de S7 | Alto: OK de David **por acción** |
 | S7 | Mediciones y cierre de pendientes | S6 | `docs/operacion/staging-mediciones.md` (nuevo); ADR-0008 (nota posterior); lista de arranque; `AMENAZAS.md` | Alto |
 | S8 | Skill `my-deploy` llena y flujo de despliegue sin llaves. **Va antes de S6**: mientras la skill esté vacía, el agente no despliega (lo dice la propia plantilla) | S4, S5 | `.claude/skills/my-deploy/`, `.github/workflows/` | Alto |
-| S9 | Adaptador del proveedor de correo | P5, S6 | El puerto de correo de `apps/auth` | Alto (datos personales) |
+| S9 | Adaptador del proveedor de correo. Si S11 lo necesita, el adaptador se adelanta antes de S6 y aquí queda la comprobación de entrega | P5, S6 | El puerto de correo de `apps/auth` | Alto (datos personales) |
 | S10 | Respaldos, copia lógica y simulacro de ADR-0006 | S6 | Tarea de respaldo; `docs/adr/0006` (nota posterior) | Alto |
 | S11 | **Primer operador en un ambiente real. Va antes de S6.** Hoy `db/entorno.ts` lo rechaza fuera de local | S0 (respuesta a P-STG-5), S1 | `db/instalar.ts`, `db/entorno.ts`, sus pruebas; `docs/AMENAZAS.md` | Alto, plan auditado |
 
@@ -789,8 +802,8 @@ secretos) para el PR de S7.
 la defensa 3 de `AMENAZAS.md`. Lo que no cumpla se le reporta a David. Modelo: intermedio.
 
 **S8 — Despliegue.** La skill `my-deploy` es una plantilla vacía: aquí se llena con el destino real. El flujo
-construye las imágenes, las sube y publica una revisión, con identidad federada desde GitHub (sin llaves), limitado a
-este repositorio, lanzado a mano. Las migraciones son un paso aparte con su OK. Orden obligatorio de `AGENTS.md` §4:
+construye las imágenes, las sube y publica una revisión, con identidad federada desde GitHub (sin llaves), limitada a este repositorio, **a la rama `dev` y al archivo del
+flujo de despliegue** (sección 4.10), y lanzado a mano. Las migraciones son un paso aparte con su OK. Orden obligatorio de `AGENTS.md` §4:
 primero la aplicación compatible, después la migración. Modelo: el más fuerte.
 
 **S9 — Correo.** P5 deja un puerto de envío con una implementación local falsa (D7). Aquí se escribe la real para el
@@ -799,7 +812,10 @@ se manda a direcciones verificadas. Se configura SPF, DKIM y DMARC en el dominio
 
 **S11 — Primer operador.** El paso 3 de `db/instalar.ts` crea el primer operador y deja su enlace en un archivo local;
 `db/entorno.ts` lo rechaza fuera de local, y `docs/AMENAZAS.md` anota que la guarda no distingue un túnel. En staging
-hace falta otro camino (por ejemplo, mandar el enlace con el proveedor de correo, lo que lo ataría a S9). No está
+hace falta otro camino. **Ojo con el orden:** si David elige mandarlo por correo, S11 necesitaría el adaptador de
+correo (S9), que depende de S6, que depende de S11: no habría orden válido. En ese caso la parte de S9 que no
+necesita staging (el adaptador y su prueba contra el modo de pruebas del proveedor) se adelanta antes de S6, y en S9
+queda solo la comprobación de entrega real. No está
 diseñado: depende de la respuesta de David a P-STG-5 y lleva su propio plan auditado. Sin él, staging existe pero
 nadie puede entrar. Modelo: el más fuerte.
 
@@ -834,7 +850,7 @@ David. Modelo: intermedio.
 | Gasto mayor al esperado | Alertas de presupuesto (no cortan), máximo de instancias, base detenida cuando no se use |
 | El camino de conexión de la nube falla y local no lo detecta | Es de esperar la primera vez: por eso S6 va antes de producción |
 | Staging queda expuesto a internet con el inicio de sesión | Es público por diseño. Sin datos reales, con Cloud Armor, y cuentas solo de prueba |
-| El primer operador no tiene camino en un ambiente real | Pregunta abierta D-STG-11; S6 no termina sin resolverla |
+| El primer operador no tiene camino en un ambiente real | Pregunta P-STG-5 y paso S11, que va antes de S6 |
 
 **Cómo se deshace:** este documento, con `git revert`. Staging entero, borrando sus proyectos (la retención forzada
 de la bóveda en 0 días lo permite); producción no existe. S2 y S3 son código con su propio PR y su propia reversión.
@@ -877,7 +893,7 @@ Además de las decisiones D-STG-1 a D-STG-11 de la sección 3:
 | Auditoría | Ronda | Dictamen | Qué se hizo |
 |---|---|---|---|
 | `auditor-de-plan` | 1 (2026-12-13) | **RECHAZADO**, con 4 bloqueantes que se corrigen en el documento y 8 condiciones | Todo incorporado (sección 14). Lo que no se pudo resolver aquí quedó nombrado: la sospecha sobre `pg_stat_ssl` (4.2), la clase de `SET ROLE` (4.3, P-STG-9) y el primer operador (S11) |
-| `auditor-de-plan` | 2 | Pendiente | — |
+| `auditor-de-plan` | 2 (2026-12-13) | **APROBADO CON CONDICIONES**: nada bloqueante; 5 condiciones y 5 recomendaciones | Incorporadas: cuenta propia para la instalación y sus secretos (4.4); resumen de S8; cómo se rompe el ciclo S11 → S9 → S6; cómo se ejecuta SQL suelto (4.3); atribución de D8 corregida. Las condiciones se cumplen al implementar (`AGENTS.md` §2) |
 | `auditor-fable` | 1 (2026-12-13) | **NO EJECUTADO** | El subagente respondió que no podía confirmar que corría en Fable y no auditó. Por `AGENTS.md` §2 no se sustituyó por otro modelo: se detuvo y se le avisó a David |
 
 Este plan **no cuenta como auditado** hasta tener el dictamen de `auditor-fable`, con su línea «Modelo: …» copiada
@@ -1009,5 +1025,6 @@ aquí tal cual. El auditor recomendó además que una persona que conozca Cloud 
 | Fecha | Qué cambió | Por qué |
 |---|---|---|
 | 2026-12-13 | Primera versión | Encargo de David al carril D |
+| 2026-12-13 | Cuenta de servicio propia para la instalación; ciclo S11–S9–S6; SQL suelto en una instancia privada; atribución de D8; resumen de S8 | `auditor-de-plan`, ronda 2: APROBADO CON CONDICIONES |
 | 2026-12-13 | Condiciones 2 a 8 y recomendaciones de la misma ronda: cifras de costo cuadradas; S3 depende de P5 para `apps/auth` y S5 de S1; paso S11 (primer operador); archivos que faltaban en S2 y S3; red de `/interno` y Cloud NAT; opciones en los puntos 3, 4 y 9; sospecha sobre `pg_stat_ssl`; prefijos de ruta; llavero TOTP; políticas de organización | `auditor-de-plan`, ronda 1 |
 | 2026-12-13 | Se agrega cómo conectan la instalación, las migraciones y el respaldo; S8 pasa antes de S6; la prueba de S2 mira lo que ejecuta el servidor; aviso de `SET ROLE` y pregunta P-STG-9; la identidad de despliegue se limita a la rama y al flujo; dos lecturas del agente dejan de leerse como decisión de David | `auditor-de-plan`, ronda 1: RECHAZADO con 4 bloqueantes |
