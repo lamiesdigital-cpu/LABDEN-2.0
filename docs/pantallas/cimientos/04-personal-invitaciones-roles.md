@@ -99,7 +99,7 @@ No pide reconfirmación: no da acceso (GEN-009).
 |---|---|---|
 | M-4.20 | Falta el correo o está incompleto | «Escribe el correo.» / «Revisa el correo: parece incompleto.» |
 | M-4.21 | No eligió rol (si P-PAN-18 lo hace obligatorio) | «Elige al menos un rol.» |
-| M-4.22 | Respuesta única | «Listo. Si se puede invitar a ese correo, le llegará un enlace que vence en 72 horas. Puedes verlo en "Invitaciones".» |
+| M-4.22 | Respuesta única | «Listo. Si se puede invitar a ese correo, le llegará un enlace que vence en 72 horas. Las invitaciones enviadas aparecen en "Invitaciones".» |
 | M-4.23 | Intentó dar un rol con un permiso que no tiene | «No puedes dar un permiso que tú no tienes.» |
 
 ## 4.4 Invitaciones pendientes
@@ -140,8 +140,8 @@ nombre de la persona.
 | **Reactivar** | Vuelve a entrar | ACC-053 | M-4.44 «{Nombre} puede entrar de nuevo.» |
 | **Dar de baja** | No entra y **no se reactiva**. Lo que hizo se queda en el laboratorio con su nombre | ACC-053 a ACC-055 | M-4.45 «Diste de baja a {Nombre} en este laboratorio.» |
 | **Mandarle el enlace para cambiar su contraseña** | Solo manda el correo; no cierra sus sesiones. La respuesta es idéntica se mande o no | ACC-041 | M-4.46 «Listo. Si se pudo mandar, le llegará un enlace que vence en 15 minutos.» |
-| **Reiniciar su segundo factor** | **Solo si la persona lo pidió antes** en este laboratorio (guion 1.3) y la solicitud sigue abierta | ACC-032 a ACC-034 | M-4.47 «Segundo factor reiniciado. Le avisamos por correo y le mandamos un enlace para configurar uno nuevo.» |
-| **Cerrar sus sesiones** | Solo las de este laboratorio. Se le avisa por correo | ACC-057 | M-4.48 «Cerramos las sesiones de {Nombre} en este laboratorio. Le avisamos por correo.» |
+| **Reiniciar su segundo factor** | **Solo si la persona lo pidió antes** en este laboratorio (guion 1.3) y la solicitud sigue abierta | ACC-032 a ACC-034 | M-4.47 «Segundo factor reiniciado. Para configurar uno nuevo tendrá que abrir un enlace que le llega a su correo.» |
+| **Cerrar sus sesiones** | Solo las de este laboratorio. Se le avisa por correo | ACC-057 | M-4.48 «Cerramos las sesiones de {Nombre} en este laboratorio.» |
 | **Reactivar su permiso de administrar los accesos** | Cuando quedó en pausa por un reinicio de su segundo factor. No da ni quita el permiso: solo deja que lo use otra vez | ACC-034 (3) | M-4.49 «{Nombre} puede volver a administrar los accesos.» |
 
 ### Avisos antes de confirmar (redacción propuesta)
@@ -163,6 +163,7 @@ nombre de la persona.
 | M-4.63 | Sería la última persona con un permiso | «No se puede: {Nombre} es la última persona con el permiso "{permiso}". Dáselo antes a alguien más.» | ACC-049 |
 | M-4.64 | El correo de su cuenta es el de rescate | «No se puede dar este permiso a esta persona: su correo es el correo de rescate del laboratorio. Cambia antes el correo de rescate.» | ACC-047, LAB-013 b |
 | M-4.65 | Tope diario de enlaces del laboratorio (20 al día) | «Tu laboratorio ya mandó hoy todos los enlaces de contraseña que puede. Intenta mañana.» | ACC-041, D-ACC-17, D-ACC-20 |
+| M-4.66 | Reinicio del segundo factor de alguien que administra los accesos de este laboratorio (**P-PAN-33**) | Pendiente: no se dibuja hasta que David lo aclare | ACC-032 («no sirve para quien es titular del permiso protegido»), ACC-034; ADR-0008 2.8 lo trata distinto |
 | M-0.04 | Reinicio sin solicitud abierta; persona suspendida, dada de baja o de otro laboratorio | (mensaje común: se ve igual que algo que no existe) | ACC-032, D-ACC-19 |
 | M-0.11 | Sin reconfirmar | (ventana de reconfirmar) | GEN-039 |
 
@@ -277,7 +278,7 @@ laboratorio». No muestra nada de otros laboratorios (ACC-002). Solo lectura.
 
 ## Preguntas de este guion
 
-P-PAN-15 a P-PAN-23 (tabla del `README.md`).
+P-PAN-15 a P-PAN-23 y P-PAN-33 (tabla del `README.md`).
 
 ---
 
@@ -323,7 +324,7 @@ de invitar, invitaciones y roles.**
      personas. Dáselo solo a alguien de toda tu confianza.»
 5. **Mensajes de éxito** (aviso corto): «Roles actualizados. Valen desde su siguiente clic.» · «Bruno Muestra quedó en
    suspensión. Ya no puede entrar a este laboratorio.» · «Listo. Si se pudo mandar, le llegará un enlace que vence en
-   15 minutos.» · «Cerramos las sesiones de Bruno Muestra en este laboratorio. Le avisamos por correo.»
+   15 minutos.» · «Cerramos las sesiones de Bruno Muestra en este laboratorio.»
 6. **Mensajes de rechazo** (aviso de error): «No puedes dar un permiso que tú no tienes.» · «No puedes cambiar tus
    propios accesos. Pídeselo a otra persona que administre los accesos.» · «No se puede: el laboratorio se quedaría
    sin nadie que administre sus accesos.» · «No se puede: Bruno Muestra es la última persona con el permiso "Gestionar
@@ -332,7 +333,7 @@ de invitar, invitaciones y roles.**
 7. **Invitar a alguien.** Campo «Correo» y casillas de roles. Botón «Mandar invitación». Errores: «Escribe el correo.»
    · «Revisa el correo: parece incompleto.» · «Elige al menos un rol.» Después de enviar, siempre el mismo aviso, sin
    decir si ese correo ya tiene cuenta: «Listo. Si se puede invitar a ese correo, le llegará un enlace que vence en 72
-   horas. Puedes verlo en "Invitaciones".»
+   horas. Las invitaciones enviadas aparecen en "Invitaciones".»
 8. **Invitaciones.** Tabla: correo, tipo (personal o portal), roles, quién invitó, vence, y botones «Reenviar» y
    «Revocar». Vacío: «No hay invitaciones pendientes.» Confirmación: «¿Revocar la invitación a dora@ejemplo.test? El
    enlace dejará de servir.» Éxitos: «Invitación revocada.» · «Mandamos una invitación nueva. La anterior ya no sirve.»

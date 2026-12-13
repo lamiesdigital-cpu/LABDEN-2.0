@@ -68,7 +68,7 @@ una pregunta para David (`docs/proceso-pantallas.md`).
 | M-0.02 | La sesión se cerró por tiempo | «Tu sesión se cerró. Vuelve a entrar.» | GEN-037. La API responde lo mismo sea cual sea la causa (`docs/AMENAZAS.md`, P4): la pantalla no puede decir por qué |
 | M-0.03 | Sin el permiso (403) | «No tienes permiso para hacer esto.» | GEN-016: sin decir si el recurso existe |
 | M-0.04 | Ajeno o inexistente (404) | «No encontramos lo que buscas.» | GEN-004, GEN-016 |
-| M-0.05 | Error del servidor (500) | «Algo salió mal y no se hizo ningún cambio. Intenta de nuevo en un momento.» | Sin detalles (estilo, regla 13). «No se hizo ningún cambio»: GEN-122, AUD-011 y `docs/AMENAZAS.md` (P4: la petición solo se confirma si no falló) |
+| M-0.05 | Error del servidor (500) | «Algo salió mal. Intenta de nuevo en un momento.» | Sin detalles (estilo, regla 13). No promete «no se hizo ningún cambio»: en la API la petición solo se confirma si no falló (`docs/AMENAZAS.md`, P4), pero el servicio de inicio de sesión anota el intento antes de verificar (ADR-0008 §3) |
 | M-0.06 | El servicio está ocupado (503) | «Hay mucha gente entrando en este momento. Intenta de nuevo en unos segundos.» | ADR-0008 §1 (cola de cálculo llena) |
 | M-0.07 | La acción pide segundo factor y la sesión no lo ha pasado | «Para esto necesitas tu segundo factor.» con el botón «Configurar mi segundo factor» o «Pasar mi segundo factor», según el caso | ACC-030, GEN-038 |
 | M-0.08 | Falta la conexión o el servidor no contesta | «No pudimos conectar. Revisa tu conexión e intenta de nuevo.» | — |
@@ -146,6 +146,10 @@ Cada una está explicada en su guion. «Mientras tanto» dice qué hace el guion
 | P-PAN-29 | 6 | **Entradas del operador con filtros puestos:** AUD-036 dice que ningún filtro las oculta. ¿Se muestran siempre arriba, aparte, aunque el filtro pida otra cosa? | Sí: un bloque fijo «Accesos del operador de la plataforma» |
 | P-PAN-30 | 6 | **Registro de mi cuenta:** ¿lleva filtros o páginas? La SPEC solo dice qué muestra (AUD-040). | Por páginas, sin filtros |
 | P-PAN-31 | 6 | **Nombres de las acciones** de la bitácora en lenguaje llano: la SPEC fija la lista de acciones, no cómo se llaman en pantalla. | La tabla propuesta del guion 6 |
+| P-PAN-33 | 1 y 4 | **Reinicio del segundo factor de quien administra los accesos del mismo laboratorio.** ACC-032 dice que el reinicio «no sirve para quien es titular del permiso protegido» y ACC-034 que lo recupera «solo por el rescate… nunca con otro titular»; ADR-0008 2.8 (punto 4) sí lo aplica y deja el permiso suspendido hasta que otro titular lo levante. ¿Cuál manda? | La pantalla de pedirlo no promete nada; en el guion 4 esa acción no se dibuja |
+| P-PAN-34 | 3 | La contraseña no puede contener «el nombre del laboratorio en el que se registra» (ADR-0008 §8). **Al cambiarla o recuperarla, ¿qué nombre se revisa**, si la persona no se registra en ninguno y puede trabajar con varios? GEN-034 dice que la regla es una sola. | El mensaje nombra el laboratorio; la regla exacta queda pendiente |
+| P-PAN-35 | 1 | **Entrar con la contraseña correcta pero con demasiadas sesiones a medias** (5 pendientes, o 10 por hora; propuestas de ADR-0008 2.4): ¿qué mensaje ve? Si es distinto del de «no pudimos iniciar tu sesión», confirma que la contraseña era buena. | El mismo mensaje M-1.03 |
+| P-PAN-36 | 4 | **Acciones sobre usuarios del portal** (invitar, suspender, reactivar, dar de baja): GEN-039 limita la reconfirmación a las acciones del permiso protegido, pero el plan de cimientos (P6 y condición A12) y ADR-0008 §6 piden un comprobante con sello para las acciones sobre otra persona, incluido cerrar sus sesiones por una baja. ¿Reconfirman? | Sin reconfirmar; solo una pregunta de «¿seguro?» |
 | P-PAN-32 | 3 | Al cambiar la propia contraseña, **¿se rechaza una nueva igual a la actual?** La SPEC no lo pide; el guion lo propone. | Se rechaza, marcado como propuesta |
 
 ## Lo que estos guiones no cubren

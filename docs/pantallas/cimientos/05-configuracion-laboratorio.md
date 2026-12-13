@@ -65,7 +65,7 @@ a estos contactos, y cualquiera de ellos puede frenarlo (GEN-051).
 
 | Clave | Estado | Texto (redacción propuesta) |
 |---|---|---|
-| M-5.10 | Explicación fija | «Si quien administra los accesos pierde su cuenta, avisamos a estos contactos antes de devolverle el acceso. Deben ser de alguien distinto, o de un buzón y un teléfono del laboratorio.» |
+| M-5.10 | Explicación fija | «Si quien administra los accesos pierde su cuenta y no hay otra persona que los administre, avisamos a estos contactos antes de devolverle el acceso. Deben ser de alguien distinto, o de un buzón y un teléfono del laboratorio.» |
 | M-5.11 | Aviso fijo (lo pide LAB-013) | «No uses un alias del correo de quien administra los accesos. Algunos proveedores de correo tienen alias que el sistema no puede reconocer: revísalo tú.» |
 | M-5.12 | El correo coincide con el de alguien que administra los accesos | «Ese correo es el de una persona que administra los accesos. Usa uno distinto.» (junto al campo; 422) |
 | M-5.13 | Falta un campo | «Escribe el correo de rescate.» / «Escribe el teléfono de rescate.» |
@@ -174,8 +174,7 @@ y tiene el permiso «Configurar el laboratorio».
    laboratorio: vencimientos y reportes por día.» Botón «Guardar».
    - Errores: «Escribe el nombre del laboratorio.» · «Elige una zona horaria de la lista.»
    - Éxito: «Datos guardados.»
-2. **Contactos de rescate.** Texto fijo: «Si quien administra los accesos pierde su cuenta, avisamos a estos contactos
-   antes de devolverle el acceso. Deben ser de alguien distinto, o de un buzón y un teléfono del laboratorio.» Campos
+2. **Contactos de rescate.** Texto fijo: «Si quien administra los accesos pierde su cuenta y no hay otra persona que los administre, avisamos a estos contactos antes de devolverle el acceso. Deben ser de alguien distinto, o de un buzón y un teléfono del laboratorio.» Campos
    «Correo de rescate» y «Teléfono de rescate». Aviso fijo: «No uses un alias del correo de quien administra los
    accesos. Algunos proveedores de correo tienen alias que el sistema no puede reconocer: revísalo tú.» Botón
    «Guardar contactos».

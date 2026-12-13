@@ -44,7 +44,7 @@ Son **dos pantallas distintas**, con datos que no se mezclan:
 | Quién, si fue el operador | El texto fijo **«Operador de la plataforma»**, sin su nombre | AUD-033, D-AUD-7 |
 | Quién, si fue automático | El texto fijo **«Sistema»** (no se usa en los cimientos: llega cuando un módulo agregue un permiso) | AUD-001, D-ACC-27 |
 | Qué | El nombre de la acción, en lenguaje llano (tabla de abajo) | AUD-001 (lista cerrada) |
-| Sobre quién o sobre qué | La persona afectada (por su nombre en el laboratorio) o la cosa afectada. **Las invitaciones se muestran como «una invitación», sin el correo** hasta que la persona acepta | AUD-021 |
+| Sobre quién o sobre qué | La persona afectada (por su nombre en el laboratorio) o la cosa afectada. **Una invitación se muestra como «una invitación»: nunca con el correo ni con la cuenta.** La persona aparece, con su nombre en el laboratorio, solo desde que acepta | AUD-021 |
 | Modo | Una marca «Acompañamiento» cuando la entrada es de un acceso del operador | AUD-001, AUD-022 |
 | Detalle | Solo lo que no es dato personal. Un cambio de contactos de rescate dice «cambió», sin el valor anterior ni el nuevo. Un cambio de nombre, zona horaria o límite de sesión sí muestra los dos valores | AUD-005, LAB-016 |
 

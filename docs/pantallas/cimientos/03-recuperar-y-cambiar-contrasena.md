@@ -16,9 +16,11 @@
 El caso en que **quien administra los accesos le manda el enlace a otra persona** (ACC-041) está en el guion 4: quien
 lo recibe usa la pantalla 3.2 de aquí.
 
-La regla de la contraseña es la misma en todos lados (GEN-034): está escrita completa en el guion 2. Al recuperar o
-cambiar no aplica «el nombre del laboratorio en el que se registra», porque no se está registrando en ninguno
-(ADR-0008 §8).
+La regla de la contraseña es **una sola** para el alta, el cambio y la recuperación (GEN-034): está escrita completa
+en el guion 2. **Pregunta P-PAN-34:** la lista de palabras prohibidas incluye «el nombre del laboratorio en el que se
+registra» (ADR-0008 §8). Al recuperar o cambiar la contraseña la persona no se registra en ningún laboratorio y puede
+trabajar con varios: ¿qué nombre se revisa ahí? Mientras David no conteste, los mensajes de este guion nombran el
+laboratorio igual que el guion 2 y la regla exacta queda pendiente.
 
 ---
 
@@ -50,7 +52,7 @@ Botón «Mandarme el enlace». Enlace «Volver a entrar».
 |---|---|---|
 | M-3.01 | Falta el correo o está incompleto | «Escribe tu correo.» / «Revisa el correo: parece incompleto.» |
 | — | Cargando | «Enviando…» |
-| M-3.02 | Respuesta única | «Si ese correo tiene una cuenta activa, le mandamos un enlace para elegir una contraseña nueva. Vence en 15 minutos. Si no llega, revisa tu correo no deseado.» |
+| M-3.02 | Respuesta única | «Si ese correo tiene una cuenta activa, le llegará un enlace para elegir una contraseña nueva, que vence en 15 minutos. Si pediste uno hace unos minutos, usa ese. Si no llega, revisa tu correo no deseado.» |
 | M-0.06 | Servicio ocupado | (mensaje común) |
 
 No hay estado de error que distinga casos: todo lo demás cae en M-3.02 o en los mensajes comunes.
@@ -85,7 +87,7 @@ símbolos.» Botón «Guardar mi contraseña nueva».
 |---|---|---|
 | M-3.10 | El enlace no sirve (vencido, ya usado, o hay uno más nuevo) | «Este enlace ya no sirve. Los enlaces vencen a los 15 minutos y se usan una sola vez.» con el botón «Pedir otro enlace» |
 | M-2.11 a M-2.13 | Contraseña corta, larga, común o filtrada | (los del guion 2) |
-| M-3.11 | Contiene palabras del contexto | «No uses tu correo ni las palabras "labden", "laboratorio" o "dental".» |
+| M-3.11 | Contiene palabras del contexto | «No uses tu correo, el nombre de tu laboratorio ni las palabras "labden", "laboratorio" o "dental".» |
 | — | Cargando | «Guardando…» |
 | M-3.12 | Éxito | Va a «Entrar» con «Tu contraseña cambió. Cerramos todas tus sesiones: entra con la nueva.» |
 
@@ -131,7 +133,7 @@ enlace del correo.
 
 ## Preguntas de este guion
 
-P-PAN-02, P-PAN-13, P-PAN-14 y P-PAN-32 (tabla del `README.md`).
+P-PAN-02, P-PAN-13, P-PAN-14, P-PAN-32 y P-PAN-34 (tabla del `README.md`).
 
 ---
 
@@ -152,14 +154,13 @@ inventados.
    - Errores de campo: «Escribe tu correo.» · «Revisa el correo: parece incompleto.»
    - Cargando: «Enviando…».
    - Después de enviar, **siempre** el mismo aviso, sin decir si la cuenta existe: «Si ese correo tiene una cuenta
-     activa, le mandamos un enlace para elegir una contraseña nueva. Vence en 15 minutos. Si no llega, revisa tu correo
-     no deseado.»
+     activa, le llegará un enlace para elegir una contraseña nueva, que vence en 15 minutos. Si pediste uno hace unos minutos, usa ese. Si no llega, revisa tu correo no deseado.»
 2. **«Elige una contraseña nueva»** (se abre desde el enlace del correo). Campo «Contraseña nueva» con botón para ver
    lo escrito. Ayuda fija: «Usa al menos 15 caracteres. Puede ser una frase fácil de recordar para ti. No hace falta
    mezclar símbolos.» Contador discreto de caracteres. Botón «Guardar mi contraseña nueva».
    - Errores junto al campo: «Tu contraseña necesita al menos 15 caracteres. Te faltan 4.» · «Tu contraseña es
      demasiado larga. El máximo es 256 caracteres.» · «Esa contraseña es muy común o apareció en una filtración
-     conocida. Elige otra.» · «No uses tu correo ni las palabras "labden", "laboratorio" o "dental".»
+     conocida. Elige otra.» · «No uses tu correo, el nombre de tu laboratorio ni las palabras "labden", "laboratorio" o "dental".»
    - Variante de página completa cuando el enlace no sirve: «Este enlace ya no sirve. Los enlaces vencen a los 15
      minutos y se usan una sola vez.» con el botón «Pedir otro enlace».
    - Éxito: lleva a la pantalla de entrar con el aviso «Tu contraseña cambió. Cerramos todas tus sesiones: entra con

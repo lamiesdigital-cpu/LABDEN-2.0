@@ -46,6 +46,9 @@ Con sesión abierta, desde «Mi cuenta»: **mi segundo factor** (1.5) y **mis se
 - Después de 5 intentos fallidos seguidos, cada intento nuevo espera más, hasta 15 minutos; nunca hay bloqueo total
   (GEN-033 a). La pantalla no lo anuncia: usa el mismo mensaje.
 - Al entrar bien solo se regresa a una dirección de la propia aplicación (GEN-044).
+- **Pregunta P-PAN-35:** una persona con segundo factor que ya tiene demasiadas sesiones a medias (5 pendientes, o 10
+  por hora; propuestas de ADR-0008 2.4) es rechazada aunque su contraseña sea correcta. La SPEC no fija ese mensaje;
+  mientras tanto se usa el mismo M-1.03, para no confirmar que la contraseña era buena.
 
 ### Estados y mensajes (redacción propuesta)
 
@@ -95,7 +98,7 @@ entrar, tenga o no permisos que lo exijan, también en el portal (ACC-036, D-ACC
 | M-1.10 | Código equivocado, ya usado, o en espera | «Ese código no sirvió. Revisa que sea el más reciente; si ya lo intentaste varias veces, espera unos minutos.» |
 | M-1.11 | La llave de acceso no se pudo usar o se canceló | «No pudimos usar tu llave de acceso. Intenta de nuevo o usa otro método.» |
 | M-1.12 | El paso venció o se acabaron los intentos | Regresa a «Entrar» con «Hay que empezar de nuevo: escribe otra vez tu correo y tu contraseña.» (la respuesta del servidor es la misma en los dos casos, ADR-0008 2.3) |
-| M-1.13 | Usó un código de respaldo | Al entrar: «Usaste un código de respaldo. Ese código ya no sirve; te quedan los demás.» |
+| M-1.13 | Usó un código de respaldo | Al entrar: «Usaste un código de respaldo. Ese código ya no sirve.» |
 
 **Pregunta P-PAN-04:** ¿la pantalla puede decir cuánto falta de espera en este paso?
 
@@ -122,9 +125,16 @@ con contraseña). Sirve para pedirle a alguien que administra los accesos de uno
 - **Mientras tanto la persona no trabaja en ningún laboratorio** (ACC-036).
 - Después del reinicio, la persona entra con su contraseña y, para dar de alta el factor nuevo, primero abre un enlace
   que le llega al correo (ACC-033; pantalla 1.5).
-- Si la persona administra los accesos de algún laboratorio, ese permiso **queda suspendido** tras el reinicio hasta
-  que otra persona que administre los accesos de ese laboratorio lo levante (ACC-034). Si no hay otra, solo queda el
-  rescate, que llega en la ola 1b (ACC-090).
+- **Quien administra los accesos no recupera ese permiso por esta vía.** ACC-032 dice que el reinicio «no sirve para
+  quien es titular del permiso protegido», y ACC-034, que lo recupera «solo por el rescate» (ola 1b), «nunca con otro
+  titular».
+- Como un laboratorio no puede saber si la persona administra los accesos de **otro** (GEN-006), el reinicio pedido
+  en el laboratorio A se hace igual y responde lo mismo; el factor nuevo no le devuelve el permiso en B: ahí queda
+  **suspendido**, hasta que otra persona que administre los accesos de B levante la marca o, si no hay, hasta el
+  rescate de B (ACC-034).
+- **Pregunta P-PAN-33:** qué pasa cuando la persona administra los accesos del **mismo** laboratorio donde lo pide.
+  ACC-032 y ACC-034 dicen que el reinicio no le sirve; ADR-0008 2.8 (punto 4) sí lo aplica y deja el permiso
+  suspendido. Mientras David no lo aclare, la pantalla no promete nada sobre ese caso.
 
 ### Campos
 
@@ -139,9 +149,9 @@ con contraseña). Sirve para pedirle a alguien que administra los accesos de uno
 | Clave | Estado | Texto |
 |---|---|---|
 | M-1.20 | Explicación fija arriba | «Si perdiste tu segundo factor y tus códigos de respaldo, pide que te lo reinicien. Lo atiende una persona que administra los accesos del laboratorio que elijas. Mientras tanto no podrás trabajar en ningún laboratorio.» |
-| M-1.21 | Aviso fijo (propuesta, **P-PAN-06**) | «Si tú administras los accesos de algún laboratorio, ese permiso quedará en pausa después del reinicio, hasta que otra persona que también los administre lo reactive.» |
+| M-1.21 | Aviso fijo (propuesta, **P-PAN-06**) | «Si administras los accesos de algún laboratorio, este reinicio no te devuelve ese permiso.» |
 | M-1.22 | Vacío: sin laboratorios activos | «No tienes ningún laboratorio activo donde pedirlo.» |
-| M-1.23 | Éxito (se creó, o ya había una) | «Solicitud enviada. Te avisamos por correo. Vence en 72 horas si nadie la atiende.» |
+| M-1.23 | Éxito (se creó, o ya había una) | «Solicitud enviada. Si nadie la atiende, vence a las 72 horas de haberla pedido.» |
 | M-1.24 | Canceló | «Solicitud cancelada.» |
 | M-1.25 | Demasiadas veces | «Ya pediste esto varias veces. Espera unos minutos antes de volver a intentar.» |
 | M-0.04 | Eligió un laboratorio que no es suyo | (mensaje común; ADR-0008 2.3: «no encontrado») |
@@ -262,7 +272,8 @@ para el operador y para quien tenga un permiso de dinero sensible; **opcional** 
 | Botón «Cerrar» por fila | Pide reconfirmar |
 | Botón «Cerrar todas las sesiones» | Pide reconfirmar |
 
-**Reconfirmación:** cerrar otra sesión o todas (D-0008-1). Salir de la sesión actual, no.
+**Reconfirmación:** cerrar otra sesión o todas (D-0008-1). Salir de la sesión actual, no. Quien no tiene segundo
+factor (por ejemplo, un dentista del portal) confirma con **su contraseña** (ADR-0004; ventana común del `README.md`).
 
 ### Estados y mensajes (redacción propuesta)
 
@@ -287,7 +298,7 @@ para el operador y para quien tenga un permiso de dinero sensible; **opcional** 
 
 ## Preguntas de este guion
 
-P-PAN-01, P-PAN-03, P-PAN-04, P-PAN-05, P-PAN-06, P-PAN-07, P-PAN-08 y P-PAN-09 (tabla del `README.md`).
+P-PAN-01, P-PAN-03 a P-PAN-09, P-PAN-33 y P-PAN-35 (tabla del `README.md`).
 
 ---
 
@@ -322,10 +333,9 @@ ejemplo que doy aquí: son inventados.
    - Si el paso venció, vuelve a «Entrar» con: «Hay que empezar de nuevo: escribe otra vez tu correo y tu contraseña.»
 3. **Pedir el reinicio del segundo factor.** Texto fijo: «Si perdiste tu segundo factor y tus códigos de respaldo, pide
    que te lo reinicien. Lo atiende una persona que administra los accesos del laboratorio que elijas. Mientras tanto no
-   podrás trabajar en ningún laboratorio.» Aviso: «Si tú administras los accesos de algún laboratorio, ese permiso
-   quedará en pausa después del reinicio, hasta que otra persona que también los administre lo reactive.» Lista para
+   podrás trabajar en ningún laboratorio.» Aviso: «Si administras los accesos de algún laboratorio, este reinicio no te devuelve ese permiso.» Lista para
    elegir uno de los dos laboratorios de ejemplo. Botón «Pedir el reinicio».
-   - Éxito: «Solicitud enviada. Te avisamos por correo. Vence en 72 horas si nadie la atiende.» y aparece «Cancelar
+   - Éxito: «Solicitud enviada. Si nadie la atiende, vence a las 72 horas de haberla pedido.» y aparece «Cancelar
      solicitud».
    - Vacío: «No tienes ningún laboratorio activo donde pedirlo.»
    - Demasiadas veces: «Ya pediste esto varias veces. Espera unos minutos antes de volver a intentar.»
@@ -353,9 +363,11 @@ ejemplo que doy aquí: son inventados.
 6. **Mis sesiones** (dentro de «Mi cuenta»). Lista con tres sesiones de ejemplo: dispositivo aproximado («Chrome en
    Windows», «Safari en iPhone»), cuándo entró y laboratorio; una marcada «Esta sesión». Botón «Cerrar» en las otras y
    «Cerrar todas las sesiones». Vacío: «Solo tienes abierta esta sesión.»
-7. **Ventana «Confirma que eres tú»** (aparece al cerrar otra sesión): resumen de la acción, botón «Usar mi llave de
-   acceso», campo «Código de 6 dígitos», botones «Confirmar» y «Cancelar», y el pie «Esta confirmación vale solo para
-   esta acción.» Error: «No pudimos confirmar que eres tú. Intenta de nuevo.»
+7. **Ventana «Confirma que eres tú»** (aparece al cerrar otra sesión), en dos variantes. Las dos llevan el resumen de
+   la acción, los botones «Confirmar» y «Cancelar» y el pie «Esta confirmación vale solo para esta acción.» Error en las
+   dos: «No pudimos confirmar que eres tú. Intenta de nuevo.»
+   - Para quien tiene segundo factor: botón «Usar mi llave de acceso» y campo «Código de 6 dígitos».
+   - Para quien no lo tiene: un solo campo, «Tu contraseña».
 
 **En todas las pantallas con sesión:** un botón «Salir» siempre a la vista.
 

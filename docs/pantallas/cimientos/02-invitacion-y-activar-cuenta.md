@@ -114,12 +114,12 @@ que no existe todavía).
 
 ## Activar la cuenta sin invitación
 
-Dos casos activan una cuenta con el **enlace de recuperación** del guion 3, no con estas pantallas:
+Dos casos aparte:
 
-- el **primer operador** de la plataforma, que nace sin contraseña y la fija con un enlace de un solo uso (plan de
-  cimientos D8 y A11; ADR-0008 §9, 6.3.2);
-- más adelante, los **dueños de los laboratorios migrados** de Web-LABDEN, que reciben una invitación para activar su
-  cuenta (GEN-201); su detalle es de la SPEC de MIG, ola 1b.
+- El **primer operador** de la plataforma nace sin contraseña y la fija con un enlace de un solo uso (plan de
+  cimientos D8 y A11; ADR-0008 §9, 6.3.2). Usa la pantalla 3.2 del guion 3, **no** las de este guion.
+- Más adelante, los **dueños de los laboratorios migrados** de Web-LABDEN reciben una **invitación** para activar su
+  cuenta (GEN-201). Si usan estas mismas pantallas o unas propias lo dirá la SPEC de MIG (ola 1b); aquí no se dibuja.
 
 ## Acciones que piden reconfirmación en este guion
 
