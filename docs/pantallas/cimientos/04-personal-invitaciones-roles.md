@@ -29,7 +29,7 @@ puesto (D-ACC-9), ni con qué otros laboratorios trabaja (ACC-002).
 | Nadie da lo que no tiene | Al elegir roles o permisos solo se ofrecen los que la persona misma tiene; si lo intenta por otro lado, se rechaza | GEN-018, ACC-045 |
 | Nadie cambia lo suyo | En la propia fila no hay botones de roles, permiso ni estado; tampoco se puede editar un rol del que uno es miembro | GEN-019, ACC-046 |
 | Siempre queda alguien que administre los accesos | No se puede quitar el permiso, suspender ni dar de baja a la última persona que lo tiene | GEN-020, ACC-047 |
-| Ningún permiso se queda sin nadie | No se puede quitar un permiso a la última persona activa que lo tiene, ni quitándole el rol, ni borrando el rol, ni suspendiéndola o dándola de baja | ACC-049 |
+| Ningún permiso se queda sin nadie | No se puede quitar un permiso a la última persona activa que lo tiene, ni quitándole el rol, ni borrando el rol, ni suspendiéndola o dándola de baja. **Excepción:** quitar a propósito un permiso de la definición de un rol sí se puede | ACC-049 |
 | Si la bitácora no se puede escribir, no se hace | Se ve como el error general M-0.05 | GEN-122, ACC-048 |
 | Los cambios valen de inmediato | Un cambio de permisos vale desde el siguiente clic de la persona afectada | GEN-014, ACC-042 |
 
@@ -45,6 +45,7 @@ puesto (D-ACC-9), ni con qué otros laboratorios trabaja (ACC-002).
 | Roles | Todos | ACC-060 |
 | Estado: Activa, Suspendida o Dada de baja | Todos | ACC-053, ACC-060 |
 | Administra los accesos (marca) | Solo quien administra los accesos | GEN-020 (lectura del agente: hace falta para aplicar ACC-047) |
+| «En pausa» junto a esa marca, cuando el permiso quedó suspendido por un reinicio del segundo factor | Solo quien administra los accesos | ACC-034 (3) (lectura del agente: hace falta para saber a quién reactivar) |
 | Correo de la invitación | Solo quien administra los accesos. Es el correo al que se mandó la invitación, no «el correo de la cuenta» | ACC-061 |
 
 Arriba, para quien administra los accesos: botones «Invitar a alguien» (4.3), «Invitaciones» (4.4) y «Roles» (4.6), y
@@ -229,8 +230,10 @@ Producción, Ver finanzas y Contabilidad nacen sin permisos: los traerán los m�
 - Misma respuesta única que en 4.3. Invitar al portal a quien ya tiene **cualquier** relación con el laboratorio
   (también de personal) se rechaza con esa misma respuesta (ACC-070).
 - Suspender, reactivar y dar de baja a un usuario del portal cierra sus sesiones en este laboratorio (ACC-073).
-- La SPEC **no** pide reconfirmar estas acciones: no son del permiso protegido. El guion propone una pregunta simple
-  de «¿seguro?», sin pedir contraseña.
+- **Pregunta P-PAN-36:** ¿reconfirman estas acciones? GEN-039 limita la reconfirmación a las acciones del permiso
+  protegido, pero el plan de cimientos (P6 y condición A12) y ADR-0008 §6 piden un comprobante con sello para las
+  acciones sobre otra persona, incluido cerrar sus sesiones por una baja. Mientras tanto el guion dibuja solo una
+  pregunta de «¿seguro?», sin pedir contraseña.
 - Cada invitación queda en la bitácora (GEN-050).
 
 | Columna de la lista | Detalle |
@@ -274,11 +277,11 @@ laboratorio». No muestra nada de otros laboratorios (ACC-002). Solo lectura.
 | Cerrar las sesiones de otra persona | **Sí** | ACC-057 |
 | Reactivar el permiso en pausa de otra persona | **Sí** | ACC-034 (3) |
 | Crear, editar o borrar un rol | **Sí** | GEN-052, ACC-R02 |
-| Invitar, suspender, reactivar o dar de baja a un usuario del portal (4.7) | No (la SPEC no lo pide) | GEN-050, ACC-073 |
+| Invitar, suspender, reactivar o dar de baja a un usuario del portal (4.7) | **Pregunta P-PAN-36** | GEN-039, GEN-050, ACC-073; plan de cimientos P6 y A12 |
 
 ## Preguntas de este guion
 
-P-PAN-15 a P-PAN-23 y P-PAN-33 (tabla del `README.md`).
+P-PAN-15 a P-PAN-23, P-PAN-33 y P-PAN-36 (tabla del `README.md`).
 
 ---
 
@@ -310,7 +313,7 @@ de invitar, invitaciones y roles.**
 2. **Ficha de una persona** (Bruno). Datos de trabajo editables: «Nombre en el laboratorio» (ayuda: «Es el nombre con
    el que tu laboratorio conoce a esta persona. No cambia su cuenta.») y «Contacto de trabajo». Sus roles como
    casillas. Menú de acciones: «Dar el permiso de administrar los accesos», «Suspender», «Dar de baja», «Mandarle el
-   enlace para cambiar su contraseña», «Cerrar sus sesiones». En la ficha de Carla (suspendida): «Reactivar».
+   enlace para cambiar su contraseña», «Cerrar sus sesiones». En la ficha de Carla (suspendida): «Reactivar». Dibuja además una ficha con la etiqueta «Permiso de administrar los accesos en pausa» y la acción «Reactivar su permiso de administrar los accesos» (éxito: «Dora Prueba puede volver a administrar los accesos.»).
 3. **Ventana «Confirma que eres tú»**, que aparece antes de cada acción de Ana sobre otra persona: una frase con la
    acción y el nombre («Vas a suspender a **Bruno Muestra** en **Laboratorio Dental Aurora**.»), botón «Usar mi llave
    de acceso», campo «Código de 6 dígitos», botones «Confirmar» y «Cancelar», pie «Esta confirmación vale solo para

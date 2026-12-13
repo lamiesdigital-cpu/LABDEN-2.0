@@ -20,8 +20,9 @@ Son **dos pantallas distintas**, con datos que no se mezclan:
 ### Quién la ve
 
 - Quien tiene **«consultar la bitácora»**: de partida, el rol Administrador (AUD-R01, D-AUD-1).
-- **Siempre**, cada persona que administra los accesos, aunque no tenga ese rol; a ella se le pide además tener el
-  **segundo factor pasado en esa sesión** (D-AUD-1; D-P3-5).
+- **Siempre**, cada persona que administra los accesos, aunque no tenga ese rol (D-AUD-1). Si entra **solo por esa
+  vía** (no tiene el permiso por un rol), se le pide además el **segundo factor pasado en esa sesión** (D-P3-5). Quien
+  tiene el permiso por su rol consulta como siempre.
 - El resto del personal y los usuarios del portal: nada, ni el menú (AUD-R02, AUD-R04).
 - El operador de la plataforma: no, fuera del modo acompañamiento, que llega en la ola 1b (AUD-R05).
 
@@ -98,7 +99,7 @@ Botones «Aplicar» y «Quitar filtros».
 | M-6.03 | Fechas al revés | «La fecha "hasta" no puede ser anterior a la fecha "desde".» |
 | M-6.04 | No hay más páginas | «Ya no hay movimientos más antiguos.» |
 | M-6.05 | Pie fijo | «La bitácora no se puede cambiar ni borrar.» |
-| M-6.06 | Administra los accesos pero no ha pasado su segundo factor en esta sesión | «Para ver la bitácora necesitas tu segundo factor.» con el botón que corresponda (mensaje común M-0.07) |
+| M-6.06 | Administra los accesos, no tiene el permiso por un rol y no ha pasado su segundo factor en esta sesión | «Para ver la bitácora necesitas tu segundo factor.» con el botón que corresponda (mensaje común M-0.07) |
 | M-0.03 | Sin el permiso | (mensaje común) |
 | M-0.04 | Abrió una entrada de otro laboratorio o que no existe | (mensaje común; AUD-032) |
 
