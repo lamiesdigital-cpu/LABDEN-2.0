@@ -22,10 +22,11 @@ if (!config) {
 const git = (...a) => execFileSync('git', a, { cwd: raiz, encoding: 'utf8' });
 let cambiados;
 try {
-  const deRama = git('diff', '--name-only', `${base}...HEAD`);
-  const sinConfirmar = git('diff', '--name-only', 'HEAD');
-  const nuevos = git('ls-files', '-o', '--exclude-standard');
-  cambiados = [...new Set(`${deRama}\n${sinConfirmar}\n${nuevos}`.split('\n').filter(Boolean))];
+  // Separados por NUL (-z): un nombre con acento, tabulador, comilla o salto de línea no llega citado ni partido.
+  const deRama = git('diff', '-z', '--name-only', '--no-renames', `${base}...HEAD`);
+  const sinConfirmar = git('diff', '-z', '--name-only', '--no-renames', 'HEAD');
+  const nuevos = git('ls-files', '-z', '-o', '--exclude-standard');
+  cambiados = [...new Set(`${deRama}\0${sinConfirmar}\0${nuevos}`.split('\0').filter(Boolean))];
 } catch (error) {
   process.stderr.write(`No se pudo comparar contra ${base}: ${error.message.split('\n')[0]}\n`);
   process.exit(1);
@@ -63,5 +64,11 @@ if (comoJson) {
   if (tocaNucleo) process.stdout.write('Toca el núcleo: se agregan las suites de humo.\n');
   for (const m of motivos) process.stdout.write(`  ${m}\n`);
   process.stdout.write(resultado.suites.length ? `Suites:\n${resultado.suites.map((s) => `  ${s}`).join('\n')}\n` : 'Ninguna suite de navegador asociada.\n');
-  if (resultado.pasaElLimite) process.stdout.write(`Son más de ${limite} suites: no se corren; decide David.\n`);
+  if (resultado.pasaElLimite) {
+    process.stdout.write(
+      `Son más de ${limite} suites: se corre de una vez la suite completa con base (comandos.ciCompleto), si cabe en ` +
+        `${config.limitesVerificador?.minutos ?? 15} minutos; si no, decide David.\n`,
+    );
+  }
+  process.stdout.write('Las suites que agregues por búsqueda también cuentan para el límite (una por archivo).\n');
 }

@@ -96,20 +96,32 @@ test('sin .nvmrc ni kit.config.json avisa y deja pasar (proyectos del kit sin ve
 test('el gancho pre-push bloquea con otra versión y falla si falta el script', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pre-push-'));
   try {
-    const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });
+    // Sin las variables de Git del proceso que corre las pruebas: si llegan, los comandos operan sobre este repositorio.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', env });
     git('init', '-q');
+    git('config', 'user.email', 'prueba@ejemplo.invalid');
+    git('config', 'user.name', 'prueba');
     mkdirSync(join(dir, 'scripts/kit'), { recursive: true });
     mkdirSync(join(dir, '.githooks'));
     copyFileSync(fileURLToPath(new URL('../../.githooks/pre-push', import.meta.url)), join(dir, '.githooks/pre-push'));
     copyFileSync(script, join(dir, 'scripts/kit/version-node.mjs'));
     copyFileSync(fileURLToPath(new URL('./comparar-version-node.mjs', import.meta.url)), join(dir, 'scripts/kit/comparar-version-node.mjs'));
-    writeFileSync(join(dir, 'kit.config.json'), JSON.stringify({ comandos: { verificar: 'true' } }));
-    const entrada = `refs/heads/x ${'1'.repeat(40)} refs/heads/x ${'0'.repeat(40)}\n`;
-    const gancho = () => spawnSync('sh', ['.githooks/pre-push'], { cwd: dir, input: entrada, encoding: 'utf8' });
+    writeFileSync(join(dir, 'kit.config.json'), JSON.stringify({ comandos: { verificar: 'true', ciCompleto: 'true' } }));
+    // El gancho solo sube HEAD con el árbol limpio: .nvmrc y el script se cambian entre corridas, así que se ignoran.
+    writeFileSync(join(dir, '.gitignore'), '.nvmrc\nscripts/kit/version-node.mjs\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    const cabeza = git('rev-parse', 'HEAD').stdout.trim();
+    const entrada = `refs/heads/x ${cabeza} refs/heads/x ${'0'.repeat(40)}\n`;
+    const gancho = () => spawnSync('sh', ['.githooks/pre-push'], { cwd: dir, input: entrada, encoding: 'utf8', env });
     writeFileSync(join(dir, '.nvmrc'), otra);
-    assert.equal(gancho().status, 1);
+    const conOtra = gancho();
+    assert.equal(conOtra.status, 1);
+    assert.match(conOtra.stderr, /Versión de Node distinta/);
     writeFileSync(join(dir, '.nvmrc'), mayor);
-    assert.equal(gancho().status, 0);
+    const conLaMisma = gancho();
+    assert.equal(conLaMisma.status, 0, conLaMisma.stderr);
     rmSync(join(dir, 'scripts/kit/version-node.mjs'));
     const sinScript = gancho();
     assert.equal(sinScript.status, 1);

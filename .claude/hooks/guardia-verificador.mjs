@@ -27,11 +27,15 @@ for (const [patron, motivo] of reglas) {
   if (patron.test(comando)) bloquear(motivo);
 }
 
-// Suites con base o navegador: solo a través del arnés aislado, si el proyecto lo declaró.
+// Suites con base o navegador: solo a través del arnés aislado, si el proyecto lo declaró. `--project` va fuera del
+// `\b`, que no casa entre un espacio y un guion (antes, `--project con-base` pasaba sin arnés). Las de pruebas/con-base
+// cuentan cuando el comando corre vitest o un gestor de paquetes; leer esa carpeta no.
 let config = null;
 try { config = leerConfig(); } catch { /* sin configuración legible: se aplican solo las reglas fijas */ }
 const arnes = config?.arnesAislado?.trim();
-const pareceSuiteConBase = /\b(playwright\s+test|test:(api|db|e2e|integracion)|--project[= ]\S*e2e|e2e\/|navegador\/)/.test(comando);
+const pareceSuiteConBase =
+  /\b(playwright\s+test|test:(api|db|e2e|integracion)|e2e\/|navegador\/)|--project[=\s]+\S*(e2e|con-base)/.test(comando) ||
+  (/\b(vitest|npm|npx|pnpm|yarn)\b/.test(comando) && /con-base/.test(comando));
 if (arnes && pareceSuiteConBase && !comando.includes(arnes)) {
   bloquear(`suite con base o navegador fuera del arnés aislado (${arnes})`);
 }

@@ -1,7 +1,17 @@
 #!/bin/sh
 # Corre la verificación de kit.config.json (comandos.verificar) antes de subir, y bloquea el push si falla (AGENTS.md §6).
+# Sin verde parcial (pedido de David, 2026-12-12; forma propuesta por el agente y aprobada por David el 2026-12-13):
+# corre además comandos.ciCompleto (aquí, las pruebas con base de datos en el arnés aislado) y bloquea si falla o no
+# está configurado.
+# - La base solo se salta si todo lo que se sube es claramente un documento, por lista blanca (David, 2026-12-13: el
+#   salto falla del lado seguro): un archivo `.md` dentro de docs/ o en la raíz. Cualquier otro archivo corre la base,
+#   esté o no en rutasDeCodigo; así un push no puede saltársela cambiando esa configuración ni con un archivo nuevo.
+# - Lo que se sube se compara contra lo que ya tiene el remoto o, en una rama nueva, contra origin/dev. Si no se puede
+#   saber qué cambió, o la decisión falla por cualquier motivo, se corre ciCompleto.
+# - Solo se sube lo que se verificó: cada ref con cambios debe ser HEAD, y el árbol no puede tener cambios sin confirmar
+#   ni archivos nuevos sin seguir (los ignorados por .gitignore no cuentan).
 # Instalación, una vez por clon (vale para sus worktrees): git config core.hooksPath .githooks
-# No se salta con --no-verify sin el OK de David. Verifica el árbol de trabajo actual: sube desde un árbol limpio.
+# No se salta con --no-verify sin el OK de David.
 raiz=$(git rev-parse --show-toplevel) || exit 1
 cd "$raiz" || exit 1
 # Git exporta al gancho variables como GIT_DIR o GIT_INDEX_FILE. Si llegan a las pruebas, un `git init` en un directorio
@@ -9,17 +19,58 @@ cd "$raiz" || exit 1
 unset $(git rev-parse --local-env-vars)
 comando=$(node -e 'const c=require("./kit.config.json");process.stdout.write((c.comandos&&c.comandos.verificar)||"")' 2>/dev/null)
 directorio=$(node -e 'const c=require("./kit.config.json");process.stdout.write(c.directorio||".")' 2>/dev/null)
+cero=0000000000000000000000000000000000000000
+cabeza=$(git rev-parse HEAD) || exit 1
+# Los nombres de archivo van separados por NUL (git diff -z): un nombre con acento, tabulador, comilla o salto de línea
+# no se cita ni se parte.
+lista=$(mktemp "${TMPDIR:-/tmp}/labden-pre-push.XXXXXX") || exit 1
+trap 'rm -f "$lista"' EXIT
+hay_codigo=0
+sin_saber=0
+while read -r _ref_local sha_local _ref_remota sha_remoto; do
+  [ "$sha_local" = "$cero" ] && continue # borrar una rama remota no sube código
+  hay_codigo=1
+  if [ "$sha_remoto" != "$cero" ] && git cat-file -e "$sha_remoto^{commit}" 2>/dev/null; then
+    desde=$sha_remoto
+  else
+    desde=$(git merge-base "$sha_local" origin/dev 2>/dev/null) || desde=""
+  fi
+  if [ -z "$desde" ]; then
+    sin_saber=1
+  elif ! git diff -z --name-only --no-renames "$desde" "$sha_local" >>"$lista"; then
+    sin_saber=1
+  fi
+  if [ "$sha_local" != "$cabeza" ] && { [ -z "$desde" ] || ! git diff --quiet "$desde" "$sha_local"; }; then
+    echo "[pre-push] Se sube $sha_local, que no es HEAD: lo que se verifica es el árbol de trabajo. Cámbiate a esa rama y sube desde ahí." >&2
+    exit 1
+  fi
+done
+[ "$hay_codigo" = 1 ] || exit 0
+if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+  echo "[pre-push] Hay cambios sin confirmar o archivos nuevos sin seguir: lo verificado no sería lo que se sube. Confírmalos, ignóralos o guárdalos aparte." >&2
+  exit 1
+fi
+# ¿Hay algo que no sea documento? El script imprime «si» o «no»; cualquier otra salida o un error cuenta como «si».
+decision=no
+if [ "$sin_saber" = 1 ]; then
+  echo "[pre-push] No se pudo saber qué archivos cambian (sin origin/dev o sin el commit remoto): se corren las pruebas completas." >&2
+  decision=si
+else
+  decision=$(node -e '
+const esDocumento = (a) => /^[^/]+\.md$/.test(a) || /^docs\/.+\.md$/.test(a);
+const archivos = require("fs").readFileSync(process.argv[1], "utf8").split("\0").filter(Boolean);
+process.stdout.write(archivos.every(esDocumento) ? "no" : "si");
+' "$lista" 2>/dev/null) || decision=si
+  [ "$decision" = no ] || decision=si
+fi
 if [ -z "$comando" ]; then
+  if [ "$decision" = si ]; then
+    echo "[pre-push] El push no es solo de documentos y kit.config.json no define comandos.verificar: no se sube sin verificar." >&2
+    exit 1
+  fi
   echo "[pre-push] kit.config.json no define comandos.verificar: no se verificó nada." >&2
   exit 0
 fi
-cero=0000000000000000000000000000000000000000
-hay_codigo=0
-while read -r _ref_local sha_local _ref_remota _sha_remoto; do
-  [ "$sha_local" = "$cero" ] && continue # borrar una rama remota no sube código
-  hay_codigo=1
-done
-[ "$hay_codigo" = 1 ] || exit 0
 # D5 (David, 2026-12-10): la verificación corre con el Node de .nvmrc; otro Node puede dar un verde que no vale.
 if [ ! -f scripts/kit/version-node.mjs ]; then
   echo "[pre-push] falta scripts/kit/version-node.mjs: no se puede comprobar la versión de Node; no se sube." >&2
@@ -32,5 +83,16 @@ fi
 echo "[pre-push] Verificando: $comando" >&2
 if ! (cd "$directorio" && sh -c "$comando") </dev/null >&2; then
   echo "[pre-push] La verificación falló: no se sube. Corrija y vuelva a intentar." >&2
+  exit 1
+fi
+[ "$decision" = si ] || exit 0
+completo=$(node -e 'const c=require("./kit.config.json");process.stdout.write((c.comandos&&c.comandos.ciCompleto)||"")' 2>/dev/null)
+if [ -z "$completo" ]; then
+  echo "[pre-push] El push no es solo de documentos y kit.config.json no define comandos.ciCompleto: no se sube con un verde parcial." >&2
+  exit 1
+fi
+echo "[pre-push] El push no es solo de documentos: corriendo también $completo" >&2
+if ! (cd "$directorio" && sh -c "$completo") </dev/null >&2; then
+  echo "[pre-push] Las pruebas completas fallaron: no se sube. Corrija y vuelva a intentar." >&2
   exit 1
 fi
