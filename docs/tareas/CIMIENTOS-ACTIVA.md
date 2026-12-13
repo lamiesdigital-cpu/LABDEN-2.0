@@ -99,7 +99,8 @@
   `pgaudit` (contraseñas de `db/roles.ts`) queda parqueada junto con la fila 6, con la autenticación por IAM de Cloud
   SQL para las cuentas de servicio como dirección probable.
 - **Decisiones abiertas:** la vía de conexión a Cloud SQL y, con ella, cómo quitar las contraseñas de `db/roles.ts`
-  del SQL frente a `pgaudit`, las dos antes de crear staging (fila 6; `docs/AMENAZAS.md`, defensa 3).
+  del SQL frente a `pgaudit`; antes de crear staging, las dos decididas y su cambio fusionado y probado (fila 6;
+  `docs/AMENAZAS.md`, defensa 3).
 - **Pendientes declarados:** medir con `EXPLAIN` y con una ráfaga el costo por petición (plan de P4, §12); TLS
   contra Cloud SQL real; Semgrep antes del pase de `dev` a `main`; en P5, un tiempo máximo por aviso de reutilización
   (`auditor-fable`, recomendación 3) y la cola de reintentos de D-P4-2.
