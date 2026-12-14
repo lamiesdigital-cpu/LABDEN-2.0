@@ -120,11 +120,17 @@ export function enTransaccion<T>(
   });
 }
 
-/** Presta una conexión sin transacción (cada sentencia se confirma sola). Solo para candados de sesión. */
+/**
+ * Presta una conexión sin transacción (cada sentencia se confirma sola). Solo para candados de sesión: si `trabajo`
+ * lanza, la conexión se destruye, porque podría volver al grupo con un candado de sesión puesto.
+ */
 export function conConexion<T>(grupo: GrupoDeConexiones, trabajo: (ejecutor: Ejecutor) => Promise<T>): Promise<T> {
-  return conCliente(grupo, async (_cliente, ejecutor, cerrar) => {
+  return conCliente(grupo, async (_cliente, ejecutor, cerrar, destruirla) => {
     try {
       return await trabajo(ejecutor);
+    } catch (e) {
+      destruirla();
+      throw e;
     } finally {
       cerrar();
     }

@@ -548,19 +548,19 @@ describe('ronda 1 de revisión: freno con muchos fallos, orden de bloqueos y can
     await base.admin.query('DELETE FROM labden.sesiones WHERE persona_id = $1', [ID.beto]);
     let liberar: () => void = () => undefined;
     const retenida = new Promise<void>((ok) => (liberar = ok));
-    let primera = true;
+    const estado = { retenido: false };
     const s = servicio({
       cola: COLA,
       antesDeVerificar: async () => {
-        if (primera) {
-          primera = false;
+        if (!estado.retenido) {
+          estado.retenido = true;
           await retenida;
         }
       },
     });
     const d = direccionNueva();
     const acierto = entrar(s, 'beto@ejemplo.test', CLAVE_BETO, d);
-    while (primera) await new Promise((ok) => setTimeout(ok, 10));
+    while (!estado.retenido) await new Promise((ok) => setTimeout(ok, 10));
     const candado = await base.clienteAdmin();
     await candado.query('BEGIN');
     await candado.query(

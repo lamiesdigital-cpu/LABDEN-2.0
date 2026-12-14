@@ -299,6 +299,16 @@ describe('prueba 19: salir (GEN-041; A1; ASVS 7.4.1, 7.1.2)', () => {
     expect((await verApi(b.token)).status).toBe(200);
   });
 
+  it('GEN-041 salir con un identificador retirado dentro de la gracia cierra la cadena (204)', async () => {
+    const { token: viejo } = await entrar('ana@ejemplo.test', CLAVE.ana);
+    const renovada = await auth.pedir('/auth/sesion/renovar', { token: viejo, cuerpo: {} });
+    expect(renovada.status).toBe(200);
+    const nuevo = tokenDeLaRespuesta(renovada);
+    expect((await auth.pedir('/auth/salir', { token: viejo, cuerpo: {} })).status).toBe(204);
+    expect(await fila(nuevo ?? '')).toBeUndefined();
+    expect(await fila(viejo ?? '')).toBeUndefined();
+  });
+
   it('GEN-041 salir sin sesión responde 401', async () => {
     expect((await auth.pedir('/auth/salir', { cuerpo: {} })).status).toBe(401);
   });
@@ -607,7 +617,9 @@ describe('ronda 1 de revisión: cuerpo, cuenta desactivada y hash rehecho (GEN-0
     });
     try {
       const r = await s.pedir('/auth/entrar', { cuerpo: { correo, contrasena: texto } });
-      const mala = await s.pedir('/auth/entrar', { cuerpo: { correo: 'ana@ejemplo.test', contrasena: 'no es la de ana' } });
+      const mala = await s.pedir('/auth/entrar', {
+        cuerpo: { correo: 'ana@ejemplo.test', contrasena: 'no es la de ana' },
+      });
       expect(r.status).toBe(401);
       expect(r.headers.get('retry-after')).toBeNull();
       expect(await r.json()).toEqual(await mala.json());

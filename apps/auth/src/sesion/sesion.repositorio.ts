@@ -29,10 +29,12 @@ export async function buscarCuentaParaEntrar(e: Ejecutor, correo: string): Promi
   return fila;
 }
 
-export async function actualizarHash(e: Ejecutor, persona: string, hash: string): Promise<void> {
+/** Rehace el hash solo si sigue siendo el que se verificó: un cambio de contraseña simultáneo no se pisa (ADR-0005). */
+export async function actualizarHash(e: Ejecutor, persona: string, anterior: string, hash: string): Promise<void> {
   await e.consultar(
-    "UPDATE labden.credenciales SET hash = $2, actualizada_en = clock_timestamp() WHERE persona_id = $1 AND origen = 'nueva'",
-    [persona, hash],
+    `UPDATE labden.credenciales SET hash = $3, actualizada_en = clock_timestamp()
+      WHERE persona_id = $1 AND origen = 'nueva' AND hash = $2`,
+    [persona, anterior, hash],
   );
 }
 

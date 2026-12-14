@@ -15,7 +15,7 @@ import { errorNoEncontrado, errorSinSesion, type ErrorNegocio, type Registro } f
 import type { ResultadoVerificacion } from '../contrasenas/contrasenas.logica.ts';
 import { errorServicioSaturado, type ColaDeCalculo } from '../contrasenas/cola-de-calculo.ts';
 import { enTransaccion, type Ejecutor, type GrupoDeConexiones } from '../datos/transaccion.ts';
-import type { Espera, LugarDeEspera } from '../freno/espera.ts';
+import { ErrorEsperaCancelada, type Espera, type LugarDeEspera } from '../freno/espera.ts';
 import { claveDeCuenta, claveDeOrigen } from '../freno/freno.logica.ts';
 import { devolverIntento, reiniciarTrasAcierto, reservarCuenta, reservarOrigen } from '../freno/freno.repositorio.ts';
 import {
@@ -23,6 +23,8 @@ import {
   errorDemasiadosIntentos,
   hashDeToken,
   nuevoTokenDeSesion,
+  MENSAJE_BASE_CUENTA_INACTIVA,
+  MENSAJE_BASE_TOPE_DE_PENDIENTES,
   SEGUNDOS_TRAS_PENDIENTES,
   siguienteTrasEntrar,
   type SiguientePaso,
@@ -76,6 +78,8 @@ const codigoDe = (e: unknown) => {
   const codigo = (e as { code?: unknown } | null)?.code;
   return typeof codigo === 'string' ? codigo : undefined;
 };
+/** La regla de la base que rechazó (23514 lo usan varias reglas de `validar_sesion`; se distinguen por su texto). */
+const reglaDe = (e: unknown) => (codigoDe(e) === '23514' && e instanceof Error ? e.message : undefined);
 
 type Reserva =
   | { tipo: 'rechazada'; error: ErrorNegocio }
@@ -179,7 +183,7 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
     cuenta: CuentaParaEntrar,
     origenClave: Buffer,
     cuentaClave: Buffer,
-    nuevoHash: string | null,
+    rehecho: { anterior: string; nuevo: string } | null,
   ): Promise<ResultadoEntrar> {
     const token = nuevoTokenDeSesion();
     try {
@@ -187,7 +191,7 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
         d.grupo,
         async (e) => {
           await reiniciarTrasAcierto(e, origenClave, cuentaClave);
-          if (nuevoHash) await actualizarHash(e, cuenta.id, nuevoHash);
+          if (rehecho) await actualizarHash(e, cuenta.id, rehecho.anterior, rehecho.nuevo);
           const conFactor = await tieneFactor(e, cuenta.id);
           await insertarSesion(e, {
             tokenHash: hashDeToken(token),
@@ -211,8 +215,11 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
         { token },
       );
     } catch (e) {
-      // F9: la sexta fila pendiente viva la rechaza la base; responde como un intento frenado.
-      if (codigoDe(e) === '23514') throw errorDemasiadosIntentos(SEGUNDOS_TRAS_PENDIENTES);
+      // F9: la sexta fila pendiente viva la rechaza la base; responde como un intento frenado. Una cuenta desactivada
+      // mientras se calculaba responde como credencial inválida (GEN-036), igual que si ya lo estuviera al entrar.
+      const regla = reglaDe(e);
+      if (regla === MENSAJE_BASE_TOPE_DE_PENDIENTES) throw errorDemasiadosIntentos(SEGUNDOS_TRAS_PENDIENTES);
+      if (regla === MENSAJE_BASE_CUENTA_INACTIVA) throw errorCredencialesInvalidas();
       throw e;
     }
   }
@@ -230,6 +237,7 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
       let soltarLugar = await d.cola.tomar(entrada.origen);
       let verificacion: ResultadoVerificacion;
       let cuenta: CuentaParaEntrar | undefined;
+      let rehecho: { anterior: string; nuevo: string } | null = null;
       try {
         const reserva = await reservar(entrada.origen, origenClave, cuentaClave, correo);
         if (reserva.tipo === 'rechazada') throw reserva.error;
@@ -237,16 +245,24 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
         if (reserva.lugar?.tipo === 'tomado') {
           // Duerme sin lugar en la cola y sin conexión (T6b); al despertar vuelve a pedir lugar.
           soltarLugar();
-          await reserva.lugar.dormir(reserva.esperaMs, entrada.senal);
+          // Recuperación: si la petición se cancela mientras duerme o no hay lugar al despertar, el intento no se
+          // evaluó y se devuelve; el error sigue (cancelada: el cliente ya no escucha; se responde como saturado).
           try {
+            await reserva.lugar.dormir(reserva.esperaMs, entrada.senal);
             soltarLugar = await d.cola.tomar(entrada.origen);
           } catch (e) {
+            soltarLugar = () => undefined;
             await enTransaccion(d.grupo, (ej) => devolverIntento(ej, origenClave, cuentaClave));
+            if (e instanceof ErrorEsperaCancelada) throw errorServicioSaturado(Math.ceil(d.turno.intervaloMs / 1000));
             throw e;
           }
         }
         const puede = cuenta?.activa === true && cuenta.origen === 'nueva' ? cuenta.hash : null;
         verificacion = await d.contrasenas.verificar(entrada.contrasena, puede, entrada.origen);
+        // Rehacer el hash cuenta como un cálculo más: corre con el mismo lugar de la cola (T4).
+        if (verificacion.tipo === 'valida' && verificacion.rehacer && puede) {
+          rehecho = { anterior: puede, nuevo: await d.contrasenas.hashear(entrada.contrasena) };
+        }
       } finally {
         soltarLugar();
       }
@@ -254,8 +270,7 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
         if (cuenta) evento(cuenta.id, 'entrada_fallida');
         throw errorCredencialesInvalidas();
       }
-      const nuevoHash = verificacion.rehacer ? await d.contrasenas.hashear(entrada.contrasena) : null;
-      return abrirSesion(cuenta, origenClave, cuentaClave, nuevoHash);
+      return abrirSesion(cuenta, origenClave, cuentaClave, rehecho);
     },
 
     /** D-P5-3: los laboratorios con relación activa de la persona de la sesión. */

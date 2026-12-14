@@ -111,6 +111,14 @@ function hashDeRelleno(): Promise<Phc> {
   return relleno;
 }
 
+/**
+ * Calcula el hash de relleno antes de recibir peticiones (arranque.ts): si no, la primera cuenta inexistente del proceso
+ * haría dos Argon2id y una cuenta válida uno, una diferencia de tiempo medible (GEN-032; ronda 1 de revisión).
+ */
+export async function prepararHashDeRelleno(): Promise<void> {
+  await hashDeRelleno();
+}
+
 export type ResultadoVerificacion = { tipo: 'valida'; rehacer: boolean } | { tipo: 'invalida' };
 
 const menores = (p: ParametrosArgon2) =>

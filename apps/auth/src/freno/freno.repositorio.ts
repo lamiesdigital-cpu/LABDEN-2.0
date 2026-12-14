@@ -5,7 +5,8 @@
 // turno (`turno_hasta`), que avanza `intervalo` a la vez, y solo si cabe dentro de `ahora + retraso máximo`; si no cabe
 // no hay fila y la reserva se rechaza (ni el turno ni `fallos` cambian, porque el servicio deshace la transacción).
 // Regla por cuenta (T6): con 5 o más fallos la cuenta espera `least(15 min, 15 s × 2^(fallos − 5))`; mientras espera, la
-// reserva no devuelve fila. `espera_hasta` es anulable: la condición cubre el nulo (F8). La fila vence 24 h después de
+// reserva no devuelve fila. El exponente se acota a 6 (15 s × 64 ya pasa de 15 min): sin la cota, con unos 45 fallos el
+// producto no cabe en un `interval` y la sentencia falla (ronda 1 de revisión, 2026-12-14). `espera_hasta` es anulable: la condición cubre el nulo (F8). La fila vence 24 h después de
 // su última espera o fallo (propuesta del agente; D-P5-9 aceptó las 24 h como punto de partida). Una fila vencida empieza
 // de cero.
 // Números: propuesta del agente aceptada por David el 2026-12-14 como punto de partida para medir.
@@ -54,7 +55,7 @@ export async function reservarCuenta(e: Ejecutor, clave: Buffer): Promise<Reserv
   // Todo sale de la fila ya bloqueada (`i.*`): una lectura previa vería un valor viejo con intentos simultáneos.
   const nuevos = 'CASE WHEN i.vence <= clock_timestamp() THEN 1 ELSE i.fallos + 1 END';
   const hastaCuando = `CASE WHEN ${nuevos} >= $3 THEN clock_timestamp()
-      + least(interval '15 minutes', interval '15 seconds' * power(2, ${nuevos} - $3)) END`;
+      + least(interval '15 minutes', interval '15 seconds' * power(2, least(${nuevos} - $3, 6))) END`;
   const [fila] = await e.consultar<{ fallos: number }>(
     `INSERT INTO labden.intentos AS i (accion, tipo_clave, clave_hash, fallos, espera_hasta, vence)
      VALUES ($1, 'identificador', $2, 1, NULL, clock_timestamp() + interval '${VIGENCIA_POR_CUENTA}')
@@ -75,13 +76,16 @@ export async function reservarCuenta(e: Ejecutor, clave: Buffer): Promise<Reserv
   return { tipo: 'en_espera', segundos: espera?.segundos ?? 1 };
 }
 
-/** Acierto: la cuenta empieza de cero y el intento vuelve al origen (T6). */
+/**
+ * Acierto: el intento vuelve al origen y la cuenta empieza de cero (T6). En el mismo orden que la reserva, origen y
+ * después cuenta: al revés, un acierto y un fallo simultáneos de la misma dirección y cuenta se interbloquean.
+ */
 export async function reiniciarTrasAcierto(e: Ejecutor, origen: Buffer, cuenta: Buffer): Promise<void> {
+  await devolverOrigen(e, origen);
   await e.consultar(
     "DELETE FROM labden.intentos WHERE accion = $1 AND tipo_clave = 'identificador' AND clave_hash = $2",
     [ACCION_ENTRAR, cuenta],
   );
-  await devolverOrigen(e, origen);
 }
 
 /**

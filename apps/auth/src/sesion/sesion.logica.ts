@@ -25,6 +25,20 @@ export const errorDemasiadosIntentos = (segundos: number) =>
   });
 export const errorSolicitudInvalida = () => new ErrorNegocio('SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, 400);
 
+/**
+ * Tope del cuerpo de las rutas de sesión: 16 KiB, holgado sobre los largos máximos de `sesion.validadores.ts` aun con
+ * caracteres de 4 bytes (propuesta del agente, ronda 1 de revisión, 2026-12-14). Se aplica antes de leer el cuerpo, para
+ * que un cuerpo enorme no llegue a memoria.
+ */
+export const LIMITE_DEL_CUERPO = 16 * 1024;
+export const MENSAJE_CUERPO_DEMASIADO_GRANDE = 'La solicitud es demasiado grande.';
+export const errorCuerpoDemasiadoGrande = () =>
+  new ErrorNegocio('CUERPO_DEMASIADO_GRANDE', MENSAJE_CUERPO_DEMASIADO_GRANDE, 413);
+
+/** Textos de `validar_sesion` (migración 0003, inmutable) que el servicio traduce; los demás 23514 siguen como 500. */
+export const MENSAJE_BASE_TOPE_DE_PENDIENTES = 'como máximo 5 sesiones pendientes vivas por cuenta';
+export const MENSAJE_BASE_CUENTA_INACTIVA = 'la cuenta no está activa';
+
 export type SiguientePaso = 'factor' | 'listo' | 'elegir_laboratorio' | 'sin_laboratorio';
 
 export function siguienteTrasEntrar(conFactor: boolean, laboratorios: number): SiguientePaso {

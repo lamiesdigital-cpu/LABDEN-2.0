@@ -8,6 +8,7 @@
 // - `LABDEN_ENTORNO=local` se rechaza si convive con `NODE_ENV=production`, una base que no está en esta máquina o una
 //   variable de plataforma gestionada;
 // - el intervalo y el retraso máximo del turno de T6b (2 s y 10 s) solo se cambian en local, para la prueba 59.
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import {
   cargarConfiguracion,
@@ -30,6 +31,7 @@ import { motivoUrlAuth } from './datos/grupo.ts';
 import type { GrupoDeConexiones } from './datos/transaccion.ts';
 import { crearEspera, CUPO_DE_ESPERA_POR_DIRECCION, TOPE_DE_ESPERA_GLOBAL } from './freno/espera.ts';
 import { rutasDeAntifalsificacion } from './sesion/antifalsificacion.rutas.ts';
+import { errorCuerpoDemasiadoGrande, LIMITE_DEL_CUERPO } from './sesion/sesion.logica.ts';
 import { rutasDeSesion } from './sesion/sesion.rutas.ts';
 import { crearServicioDeSesion, type FueraDeLaRespuesta, type PuertoContrasenas } from './sesion/sesion.servicio.ts';
 
@@ -126,12 +128,23 @@ const contrasenasReales: PuertoContrasenas = {
 };
 
 export function crearAplicacionAuth(config: ConfiguracionAuth, dependencias: DependenciasAuth = {}) {
-  const { app, ruta, registro } = crearAplicacion({
+  const { app, ruta, intermedio, registro } = crearAplicacion({
     modulo: 'AUTH',
     origenPermitido: config.LABDEN_ORIGEN,
     secretoAntifalsificacion: config.LABDEN_SECRETO_ANTIFALSIFICACION,
     ...(dependencias.salidaRegistro ? { salidaRegistro: dependencias.salidaRegistro } : {}),
   });
+  // Ningún cuerpo de más de 16 KiB llega a memoria (ronda 1 de revisión): 413 por el manejador central.
+  app.use(
+    intermedio(
+      bodyLimit({
+        maxSize: LIMITE_DEL_CUERPO,
+        onError: () => {
+          throw errorCuerpoDemasiadoGrande();
+        },
+      }),
+    ),
+  );
   rutasDeAntifalsificacion(ruta, config.LABDEN_SECRETO_ANTIFALSIFICACION);
   if (dependencias.grupo) {
     const fueraDeLaRespuesta: FueraDeLaRespuesta =

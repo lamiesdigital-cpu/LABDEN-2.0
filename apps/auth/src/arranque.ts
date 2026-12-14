@@ -8,7 +8,7 @@ import { ErrorDeConfiguracion } from '@labden/config';
 import { crearRegistro } from '@labden/servidor';
 import { cargarConfiguracionAuth, crearAplicacionAuth } from './aplicacion.ts';
 import { motivosDeHilosYMemoria } from './contrasenas/cola-de-calculo.ts';
-import { argon2Disponible } from './contrasenas/contrasenas.logica.ts';
+import { argon2Disponible, prepararHashDeRelleno } from './contrasenas/contrasenas.logica.ts';
 import { comprobarConexionAuth, crearGrupoAuth } from './datos/grupo.ts';
 import { INTERVALO_DE_PURGA_MS, purgarVencidos } from './purga/purga.servicio.ts';
 
@@ -32,6 +32,7 @@ try {
     registro,
   );
   await comprobarConexionAuth(grupo, config.local);
+  await prepararHashDeRelleno();
   serve({ fetch: crearAplicacionAuth(config, { grupo }).fetch, port: config.LABDEN_PUERTO }, (info) => {
     console.info(`[AUTH] escuchando en el puerto ${String(info.port)}`);
   });
