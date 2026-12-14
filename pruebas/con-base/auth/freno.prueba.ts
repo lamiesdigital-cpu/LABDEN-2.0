@@ -520,3 +520,87 @@ describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)'
     expect((await deOrigen(d))?.fallos).toBe(origenAntes?.fallos);
   });
 });
+
+describe('ronda 1 de revisión: freno con muchos fallos, orden de bloqueos y cancelación (GEN-033; T6, T6b)', () => {
+  const COLA = { tamano: 4, cupoPorOrigen: 10 };
+
+  it('GEN-033 (a) con 44, 60 o 1.000 fallos acumulados la espera sigue en 15 minutos y no hay 500', async () => {
+    for (const fallos of [44, 60, 1000]) {
+      const correo = correoNuevo();
+      const clave = claveDeCuenta(correo, LLAVE);
+      await sembrarIntento('identificador', clave, fallos, { espera: "clock_timestamp() - interval '1 second'" });
+      const r = await entrar(auth, correo, MALA, direccionNueva());
+      expect(r.status, String(fallos)).toBe(401);
+      const espera = await base.admin.query<{ s: number }>(
+        `SELECT extract(epoch FROM espera_hasta - clock_timestamp())::float8 AS s FROM labden.intentos
+          WHERE accion = 'entrar' AND tipo_clave = 'identificador' AND clave_hash = $1`,
+        [clave],
+      );
+      expect(espera.rows[0]?.s, String(fallos)).toBeGreaterThan(14 * 60);
+      expect(espera.rows[0]?.s, String(fallos)).toBeLessThanOrEqual(15 * 60);
+    }
+  });
+
+  it('T6 un acierto y un fallo simultáneos de la misma dirección y la misma cuenta no se interbloquean', async () => {
+    // Orden forzado: el fallo (A) queda esperando la fila de origen detrás de un candado del arnés; el acierto (B) llega
+    // después a esa misma fila. Con el orden «cuenta y después origen» en el acierto, B ya tendría la fila de cuenta y
+    // A, al obtener el origen, esperaría la cuenta: interbloqueo y 500.
+    await base.admin.query('DELETE FROM labden.sesiones WHERE persona_id = $1', [ID.beto]);
+    let liberar: () => void = () => undefined;
+    const retenida = new Promise<void>((ok) => (liberar = ok));
+    let primera = true;
+    const s = servicio({
+      cola: COLA,
+      antesDeVerificar: async () => {
+        if (primera) {
+          primera = false;
+          await retenida;
+        }
+      },
+    });
+    const d = direccionNueva();
+    const acierto = entrar(s, 'beto@ejemplo.test', CLAVE_BETO, d);
+    while (primera) await new Promise((ok) => setTimeout(ok, 10));
+    const candado = await base.clienteAdmin();
+    await candado.query('BEGIN');
+    await candado.query(
+      "SELECT 1 FROM labden.intentos WHERE accion = 'entrar' AND tipo_clave = 'origen' AND clave_hash = $1 FOR UPDATE",
+      [claveDeOrigen(d, LLAVE)],
+    );
+    const fallo = entrar(s, 'beto@ejemplo.test', MALA, d);
+    await base.esperarBloqueo();
+    liberar();
+    const esperando = async (n: number) => {
+      for (let i = 0; i < 250; i += 1) {
+        const r = await base.admin.query(
+          "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        );
+        if ((r.rows[0] as { n: number }).n >= n) return;
+        await new Promise((ok) => setTimeout(ok, 20));
+      }
+    };
+    await esperando(2);
+    await candado.query('COMMIT');
+    const [b, a] = await Promise.all([acierto, fallo]);
+    expect(b.status).toBe(200);
+    expect(a.status).toBe(401);
+  });
+
+  it('T6b una petición cancelada mientras duerme devuelve su intento (origen y cuenta quedan como estaban)', async () => {
+    const s = servicio({ freno: { intervaloMs: 200, retrasoMaximoMs: 2000 }, cola: COLA });
+    const d = direccionNueva();
+    await pasarDelTope(d, "clock_timestamp() + interval '1 second'");
+    const correo = correoNuevo();
+    await sembrarIntento('identificador', claveDeCuenta(correo, LLAVE), 2);
+    const origenAntes = await deOrigen(d);
+    const cancelar = new AbortController();
+    const cancelada = entrar(s, correo, MALA, d, cancelar.signal).catch(() => ({ status: 0 }));
+    await new Promise((ok) => setTimeout(ok, 100));
+    cancelar.abort();
+    await cancelada;
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect((await deCuenta(correo))?.fallos).toBe(2);
+    expect((await deOrigen(d))?.fallos).toBe(origenAntes?.fallos);
+    expect(s.lineas.join('\n')).not.toMatch(/error no controlado/);
+  });
+});

@@ -1,7 +1,7 @@
 // Sesión de P5a contra Postgres real con la cuenta `labden_auth` y la API real (plan de P5, sección 8): pruebas 12 a
 // 21, 22 y 23 con base, 25, 27 (sesión), 54, 55 (rutas de P5a) y 60. ADR-0008 §1, §2; ADR-0005; GEN-006, GEN-037,
 // GEN-041, GEN-042, GEN-102, GEN-120; ACC-081; D-P5-3 y D-P5-13 de David (2026-12-13).
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NOMBRE_COOKIE_AF } from '@labden/servidor';
 import { levantarApi, type ApiDePrueba } from '../apoyo/api.ts';
@@ -11,6 +11,14 @@ import { contar, valor } from '../apoyo/comprobar.ts';
 import { darFactor, ID, sembrarMundo } from '../apoyo/escenario.ts';
 import { darRol, instanciarRoles } from '../apoyo/permisos.ts';
 import { pgDump } from '../apoyo/servidor.ts';
+import {
+  calcularArgon2id,
+  escribirPhc,
+  hashearContrasena,
+  LARGO_HASH,
+  LARGO_SAL,
+  verificarContrasena,
+} from '../../../apps/auth/src/contrasenas/contrasenas.logica.ts';
 
 let base: BaseDePrueba;
 let auth: AuthDePrueba;
@@ -557,6 +565,86 @@ describe('prueba 60: mis_laboratorios() para labden_auth (D-P5-3, condición de 
       retirada.token ?? '',
     );
     expect(n).toBe(2);
+  });
+});
+
+describe('ronda 1 de revisión: cuerpo, cuenta desactivada y hash rehecho (GEN-032, GEN-036; ADR-0005; T8)', () => {
+  const nuevaCuenta = async (correo: string, activa = true) => {
+    const id = randomUUID();
+    await base.admin.query('INSERT INTO labden.cuentas (id, correo, nombre, activa) VALUES ($1, $2, $3, $4)', [
+      id,
+      correo,
+      'Prueba de ronda',
+      activa,
+    ]);
+    return id;
+  };
+
+  it('T8 un cuerpo de 10 MB responde 413 sin calcular ni tocar el freno', async () => {
+    auth.reiniciarCuentas();
+    const antes = await contar(base.admin, 'SELECT 1 FROM labden.intentos', []);
+    const r = await auth.pedir('/auth/entrar', {
+      cuerpo: { correo: 'ana@ejemplo.test', contrasena: 'x'.repeat(10 * 1024 * 1024) },
+    });
+    expect(r.status).toBe(413);
+    expect(await r.json()).toMatchObject({ error: { codigo: 'CUERPO_DEMASIADO_GRANDE' } });
+    expect(auth.argon2.n).toBe(0);
+    expect(await contar(base.admin, 'SELECT 1 FROM labden.intentos', [])).toBe(antes);
+    const elegir = await auth.pedir('/auth/sesion/laboratorio', { cuerpo: { laboratorioId: 'x'.repeat(100_000) } });
+    expect(elegir.status).toBe(413);
+  });
+
+  it('GEN-036 una cuenta desactivada mientras se calcula responde como credencial inválida, no como frenada', async () => {
+    const correo = `desactivada-${randomUUID()}@ejemplo.test`;
+    const id = await nuevaCuenta(correo);
+    const texto = 'una frase larga para la cuenta que se apaga';
+    await fijarContrasena(base, id, texto);
+    secretosVistos.push(texto);
+    const s = levantarAuth(base, {
+      antesDeVerificar: async () => {
+        await base.admin.query('UPDATE labden.cuentas SET activa = false WHERE id = $1', [id]);
+      },
+    });
+    try {
+      const r = await s.pedir('/auth/entrar', { cuerpo: { correo, contrasena: texto } });
+      const mala = await s.pedir('/auth/entrar', { cuerpo: { correo: 'ana@ejemplo.test', contrasena: 'no es la de ana' } });
+      expect(r.status).toBe(401);
+      expect(r.headers.get('retry-after')).toBeNull();
+      expect(await r.json()).toEqual(await mala.json());
+    } finally {
+      await s.cerrar();
+    }
+  });
+
+  it('ADR-0005 rehacer el hash no pisa una contraseña cambiada mientras se calculaba', async () => {
+    const correo = `rehacer-${randomUUID()}@ejemplo.test`;
+    const id = await nuevaCuenta(correo);
+    const vieja = 'la contraseña vieja con parámetros menores';
+    const nueva = 'la contraseña nueva puesta desde otro lado';
+    secretosVistos.push(vieja, nueva);
+    const sal = randomBytes(LARGO_SAL);
+    const menores = { memoria: 19456, pasadas: 1, paralelismo: 1 };
+    const h = await calcularArgon2id({ mensaje: Buffer.from(vieja, 'utf8'), sal, largo: LARGO_HASH, ...menores });
+    await base.admin.query("INSERT INTO labden.credenciales (persona_id, hash, origen) VALUES ($1, $2, 'nueva')", [
+      id,
+      escribirPhc({ ...menores, sal, hash: h }),
+    ]);
+    const hashNuevo = await hashearContrasena(nueva);
+    const s = levantarAuth(base, {
+      antesDeVerificar: async () => {
+        await base.admin.query('UPDATE labden.credenciales SET hash = $2 WHERE persona_id = $1', [id, hashNuevo]);
+      },
+    });
+    try {
+      await s.pedir('/auth/entrar', { cuerpo: { correo, contrasena: vieja } });
+      const guardado = await valor<string>(base.admin, 'SELECT hash FROM labden.credenciales WHERE persona_id = $1', [
+        id,
+      ]);
+      expect(guardado).toBe(hashNuevo);
+      expect((await verificarContrasena(nueva, guardado)).tipo).toBe('valida');
+    } finally {
+      await s.cerrar();
+    }
   });
 });
 
