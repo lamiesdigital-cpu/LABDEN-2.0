@@ -16,8 +16,8 @@ MIN-CAT o MIN-ROL.
 - **SPEC contrastada:** `docs/specs/SPEC-GENERAL.md` 0.1 (no existe SPEC-ORDENES). También `SPEC-ACCESO.md` (solo ACC-056).
 - **Cómo se leyó:** todo desde Git (`show`, `grep`, `ls-tree`) sobre `origin/main`. No se leyó la carpeta de trabajo de WL,
   no se hizo checkout, fetch ni ningún comando que escriba. No se abrió ningún otro repositorio.
-- **Archivos sensibles saltados:** ninguno (no se abrió `.env`, respaldos, volcados ni datos de clientes). Sí se evitó
-  leer `scripts/backfill-order-tests-from-jsonb.ts` por ser un script de datos (solo se anota que existe).
+- **Archivos sensibles saltados:** uno, `scripts/backfill-order-tests-from-jsonb.ts`, por ser un script de datos (solo
+  se anota que existe). No se abrió `.env`, respaldos, volcados ni datos de clientes.
 - **Aviso de lenguaje:** los comentarios de código de WL traen referencias a laboratorios y casos reales (por ejemplo,
   en `work-details.ts`, `work-types.data.ts` y `order-tests.service`). Se leyeron como código y no se copian aquí.
 - **Tope de archivos:** se leyeron unos 40 (algunos solo en parte), por encima del tope de unos 30. Se declara.
@@ -65,7 +65,7 @@ Contraste solo de lo nuevo de este complemento. Las cifras del primer informe no
 | Resultado | Cuántos | Detalle |
 |---|---|---|
 | Coincide | 1 | GEN-004 aplicado a pruebas: una orden ajena responde «Orden no encontrada» (`order-tests.service.ts:22-24`). No se corrió ninguna prueba |
-| Difiere | 2 | GEN-101 (las pruebas no guardan laboratorio) y GEN-140 (precios con coma flotante). Ambas amplían D5 y D9 del primer informe |
+| Difiere | 3 | GEN-101 (las pruebas no guardan laboratorio), GEN-140 (precios con coma flotante) y GEN-012 (técnico elegible y envío de pruebas salen de permisos fijos). Amplían D5, D9 y D3 del primer informe (filas D10 a D12 de la sección 4) |
 | Solo en el código | 37 | `MIN-ORD-049` a `MIN-ORD-085` (sección 6). La SPEC solo define «prueba (try-in)» en su glosario |
 | Solo en la SPEC | 0 | No se encontró nada nuevo. ACC-056 deja a ORD la decisión sobre el técnico con órdenes activas |
 | Riesgos | 7 | `RIE-14` a `RIE-20` (sección 3) |
@@ -397,7 +397,7 @@ cruzadas.
 
 **MIN-ORD-082 (invariante)** La pantalla filtra a los técnicos elegibles con los **nombres de permiso**, no con la capacidad: activos,
 de laboratorio, con Producción o Administrador. El servidor es la autoridad. Hoy los dos criterios coinciden; son dos copias de la regla.
-- `app/lib/eligibleTechnicians.ts:5-12` · por validar. Ver duda D-E.
+- `app/lib/eligibleTechnicians.ts:5-12` · por validar. Ver duda D-H (elegibilidad).
 
 ### 6.5 Pantallas de alta y borrador
 
