@@ -32,6 +32,8 @@ export interface OpcionesAuth {
 export interface PeticionAuth {
   metodo?: string;
   cuerpo?: unknown;
+  /** Cuerpo por trozos, sin Content-Length (prueba del tope del cuerpo); manda sobre `cuerpo`. */
+  cuerpoPorTrozos?: ReadableStream<Uint8Array>;
   /** Token de la cookie de sesión. */
   token?: string | null;
   /** Dirección real de quien llama (el último salto de X-Forwarded-For). */
@@ -139,7 +141,7 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
   const app = crearAplicacionAuth(config, dependencias);
 
   async function pedir(ruta: string, p: PeticionAuth = {}): Promise<Response> {
-    const metodo = p.metodo ?? (p.cuerpo === undefined ? 'GET' : 'POST');
+    const metodo = p.metodo ?? (p.cuerpo === undefined && !p.cuerpoPorTrozos ? 'GET' : 'POST');
     const cookies: string[] = [];
     if (p.token) cookies.push(`${NOMBRE_COOKIE_SESION}=${p.token}`);
     const cabeceras: Record<string, string> = { 'x-forwarded-for': p.xff ?? p.direccion ?? '203.0.113.10' };
@@ -157,7 +159,11 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
     return app.request(ruta, {
       method: metodo,
       headers: cabeceras,
-      ...(p.cuerpo === undefined ? {} : { body: JSON.stringify(p.cuerpo) }),
+      ...(p.cuerpoPorTrozos
+        ? { body: p.cuerpoPorTrozos, duplex: 'half' }
+        : p.cuerpo === undefined
+          ? {}
+          : { body: JSON.stringify(p.cuerpo) }),
       ...(p.signal ? { signal: p.signal } : {}),
     });
   }

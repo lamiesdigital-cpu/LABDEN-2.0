@@ -578,7 +578,7 @@ describe('prueba 60: mis_laboratorios() para labden_auth (D-P5-3, condición de 
   });
 });
 
-describe('ronda 1 de revisión: cuerpo, cuenta desactivada y hash rehecho (GEN-032, GEN-036; ADR-0005; T8)', () => {
+describe('ronda 1 de revisión: cuerpo, cuenta desactivada y hash rehecho (GEN-032; ADR-0005; T8)', () => {
   const nuevaCuenta = async (correo: string, activa = true) => {
     const id = randomUUID();
     await base.admin.query('INSERT INTO labden.cuentas (id, correo, nombre, activa) VALUES ($1, $2, $3, $4)', [
@@ -602,9 +602,25 @@ describe('ronda 1 de revisión: cuerpo, cuenta desactivada y hash rehecho (GEN-0
     expect(await contar(base.admin, 'SELECT 1 FROM labden.intentos', [])).toBe(antes);
     const elegir = await auth.pedir('/auth/sesion/laboratorio', { cuerpo: { laboratorioId: 'x'.repeat(100_000) } });
     expect(elegir.status).toBe(413);
+    // Sin Content-Length: el tope corta al leer por trozos, sin juntar el cuerpo entero.
+    const trozo = new TextEncoder().encode('x'.repeat(64 * 1024));
+    let enviados = 0;
+    const porTrozos = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (enviados >= 160) c.close();
+        else {
+          enviados += 1;
+          c.enqueue(trozo);
+        }
+      },
+    });
+    const r2 = await auth.pedir('/auth/entrar', { cuerpoPorTrozos: porTrozos });
+    expect(r2.status).toBe(413);
+    expect(enviados).toBeLessThan(160);
+    expect(auth.argon2.n).toBe(0);
   });
 
-  it('GEN-036 una cuenta desactivada mientras se calcula responde como credencial inválida, no como frenada', async () => {
+  it('GEN-032 una cuenta desactivada mientras se calcula responde como credencial inválida, no como frenada', async () => {
     const correo = `desactivada-${randomUUID()}@ejemplo.test`;
     const id = await nuevaCuenta(correo);
     const texto = 'una frase larga para la cuenta que se apaga';
@@ -623,6 +639,32 @@ describe('ronda 1 de revisión: cuerpo, cuenta desactivada y hash rehecho (GEN-0
       expect(r.status).toBe(401);
       expect(r.headers.get('retry-after')).toBeNull();
       expect(await r.json()).toEqual(await mala.json());
+    } finally {
+      await s.cerrar();
+    }
+  });
+
+  it('ADR-0008 §2.1 si la contraseña cambia mientras se calcula, la vieja no abre sesión', async () => {
+    const correo = `cambiada-${randomUUID()}@ejemplo.test`;
+    const id = await nuevaCuenta(correo);
+    const vieja = 'la contraseña que tenía antes del cambio';
+    const nueva = 'la contraseña que puso después del cambio';
+    secretosVistos.push(vieja, nueva);
+    await fijarContrasena(base, id, vieja);
+    const hashNuevo = await hashearContrasena(nueva);
+    const s = levantarAuth(base, {
+      antesDeVerificar: async () => {
+        await base.admin.query('UPDATE labden.credenciales SET hash = $2 WHERE persona_id = $1', [id, hashNuevo]);
+      },
+    });
+    try {
+      const r = await s.pedir('/auth/entrar', { cuerpo: { correo, contrasena: vieja } });
+      const mala = await s.pedir('/auth/entrar', {
+        cuerpo: { correo: 'ana@ejemplo.test', contrasena: 'no es la de ana' },
+      });
+      expect(r.status).toBe(401);
+      expect(await r.json()).toEqual(await mala.json());
+      expect(await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE persona_id = $1', [id])).toBe(0);
     } finally {
       await s.cerrar();
     }

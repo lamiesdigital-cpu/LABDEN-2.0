@@ -29,6 +29,18 @@ export async function buscarCuentaParaEntrar(e: Ejecutor, correo: string): Promi
   return fila;
 }
 
+/**
+ * ¿La credencial sigue siendo la que se verificó? Bloquea la fila hasta el final de la transacción que abre la sesión:
+ * un cambio de contraseña mientras se calculaba (o mientras el intento dormía su turno) no deja entrar con la vieja.
+ */
+export async function credencialSigue(e: Ejecutor, persona: string, hash: string): Promise<boolean> {
+  const filas = await e.consultar(
+    "SELECT 1 FROM labden.credenciales WHERE persona_id = $1 AND origen = 'nueva' AND hash = $2 FOR UPDATE",
+    [persona, hash],
+  );
+  return filas.length === 1;
+}
+
 /** Rehace el hash solo si sigue siendo el que se verificó: un cambio de contraseña simultáneo no se pisa (ADR-0005). */
 export async function actualizarHash(e: Ejecutor, persona: string, anterior: string, hash: string): Promise<void> {
   await e.consultar(

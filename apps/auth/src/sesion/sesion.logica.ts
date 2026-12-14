@@ -35,7 +35,11 @@ export const MENSAJE_CUERPO_DEMASIADO_GRANDE = 'La solicitud es demasiado grande
 export const errorCuerpoDemasiadoGrande = () =>
   new ErrorNegocio('CUERPO_DEMASIADO_GRANDE', MENSAJE_CUERPO_DEMASIADO_GRANDE, 413);
 
-/** Textos de `validar_sesion` (migración 0003, inmutable) que el servicio traduce; los demás 23514 siguen como 500. */
+/**
+ * Textos de `validar_sesion` (migración 0003, inmutable) que el servicio traduce; los demás 23514 siguen como 500. Son
+ * contrato: una migración que reemplace la función debe conservarlos (las pruebas de la cuenta desactivada y de la sexta
+ * fila pendiente lo detectan).
+ */
 export const MENSAJE_BASE_TOPE_DE_PENDIENTES = 'como máximo 5 sesiones pendientes vivas por cuenta';
 export const MENSAJE_BASE_CUENTA_INACTIVA = 'la cuenta no está activa';
 

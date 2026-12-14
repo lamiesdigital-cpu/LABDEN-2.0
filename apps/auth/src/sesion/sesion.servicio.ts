@@ -35,6 +35,7 @@ import {
   borrarSesion,
   borrarSesionesDePersona,
   buscarCuentaParaEntrar,
+  credencialSigue,
   insertarRenovacion,
   insertarSesion,
   misLaboratorios,
@@ -183,6 +184,7 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
     cuenta: CuentaParaEntrar,
     origenClave: Buffer,
     cuentaClave: Buffer,
+    verificado: string,
     rehecho: { anterior: string; nuevo: string } | null,
   ): Promise<ResultadoEntrar> {
     const token = nuevoTokenDeSesion();
@@ -190,6 +192,8 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
       return await enTransaccion(
         d.grupo,
         async (e) => {
+          // ADR-0008 §2.1: si la contraseña cambió desde que se leyó, la que se verificó ya no vale.
+          if (!(await credencialSigue(e, cuenta.id, verificado))) throw errorCredencialesInvalidas();
           await reiniciarTrasAcierto(e, origenClave, cuentaClave);
           if (rehecho) await actualizarHash(e, cuenta.id, rehecho.anterior, rehecho.nuevo);
           const conFactor = await tieneFactor(e, cuenta.id);
@@ -216,7 +220,7 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
       );
     } catch (e) {
       // F9: la sexta fila pendiente viva la rechaza la base; responde como un intento frenado. Una cuenta desactivada
-      // mientras se calculaba responde como credencial inválida (GEN-036), igual que si ya lo estuviera al entrar.
+      // mientras se calculaba responde como credencial inválida (GEN-032), igual que si ya lo estuviera al entrar.
       const regla = reglaDe(e);
       if (regla === MENSAJE_BASE_TOPE_DE_PENDIENTES) throw errorDemasiadosIntentos(SEGUNDOS_TRAS_PENDIENTES);
       if (regla === MENSAJE_BASE_CUENTA_INACTIVA) throw errorCredencialesInvalidas();
@@ -266,11 +270,11 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
       } finally {
         soltarLugar();
       }
-      if (verificacion.tipo === 'invalida' || !cuenta) {
+      if (verificacion.tipo === 'invalida' || !cuenta?.hash) {
         if (cuenta) evento(cuenta.id, 'entrada_fallida');
         throw errorCredencialesInvalidas();
       }
-      return abrirSesion(cuenta, origenClave, cuentaClave, rehecho);
+      return abrirSesion(cuenta, origenClave, cuentaClave, cuenta.hash, rehecho);
     },
 
     /** D-P5-3: los laboratorios con relación activa de la persona de la sesión. */
