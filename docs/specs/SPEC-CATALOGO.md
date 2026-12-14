@@ -1,6 +1,6 @@
 # SPEC — Módulo Catálogo de servicios y precios (prefijo CAT)
 
-- **Versión:** 0.4 (borrador) · **Fecha:** 2026-12-14 · **Depende de:** LAB y CLI (los segmentos de clientes). De él
+- **Versión:** 0.5 (borrador) · **Fecha:** 2026-12-14 · **Depende de:** LAB y CLI (los segmentos de clientes). De él
   depende ORD (el precio de cada orden).
 - **Estado de CLI:** David escribió «Apruebo cliente» el 2026-12-14 y con eso dio paso a este borrador. Las decisiones
   D-CLI-02 a D-CLI-19 siguen sin respuesta (lectura del agente: aprobó seguir, no cada propuesta). Varias reglas de
@@ -26,7 +26,7 @@ cliente (CLI) y no cobra (COB).
 
 **Qué entra en la ola 1a** (si David acepta las propuestas): conceptos y su estructura (CAT-001 a CAT-008), precios
 (CAT-010 a CAT-016), precios por segmento (CAT-020 a CAT-025), permisos de precio (sección 2), baja y borrado
-(CAT-030, CAT-031), catálogo inicial de un laboratorio nuevo (CAT-040, CAT-041) y bitácora (CAT-050, CAT-051).
+(CAT-030, CAT-031), catálogo inicial de un laboratorio nuevo (CAT-040, CAT-041) bitácora (CAT-050), y listas, tamaños y solo lectura (CAT-051).
 
 **Qué no entra o queda pendiente:** impuestos y moneda (CAT-060), historial o vigencia programada de precios
 (CAT-061), carga masiva desde archivo (CAT-062), asistente de configuración (CAT-063), precios por clínica (CAT-064),
@@ -41,7 +41,7 @@ Propuesta (D-CAT-07), a partir de lo que WL hace (MIN-CAT-023).
 | CAT-R02 | Personal con **«ver precios»** | Ver los precios del catálogo y de los segmentos. | Cambiarlos sin «gestionar catálogo». |
 | CAT-R03 | Todo el personal con relación activa en el laboratorio | Ver los conceptos (código, nombre, tipo, categoría, unidad, estado) para capturar y leer órdenes, **sin ningún precio** (CAT-016). | Ver ningún precio. |
 | CAT-R04 | Dentista independiente (portal) | Ver los conceptos activos y **el precio que le toca a él** (CAT-025). | Ver el precio base si a él le toca otro, precios de otros segmentos, ni conceptos desactivados (en WL sí los recibe: riesgo R7). |
-| CAT-R05 | Operador de la plataforma | Nada fuera del modo acompañamiento, que es de solo lectura (GEN-011, GEN-110). | Cambiar el catálogo. | Si ve precios en ese modo: pendiente, con el hueco de la SPEC general sobre cómo lee el operador.
+| CAT-R05 | Operador de la plataforma | Nada fuera del modo acompañamiento, que es de solo lectura (GEN-011, GEN-110). | Cambiar el catálogo. Ver precios: no, hasta que se decida cómo lee el operador en ese modo (hueco abierto de la SPEC general). |
 
 | Permiso | Roles de partida propuestos | Qué hace WL hoy |
 |---|---|---|
@@ -58,8 +58,8 @@ Propuesta (D-CAT-07), a partir de lo que WL hace (MIN-CAT-023).
 | Operación | Permiso |
 |---|---|
 | Listar y leer conceptos, sin precios | Ser personal con relación activa en el laboratorio (CAT-R03). Lectura por confirmar: el catálogo sin precios no trae dinero ni datos personales, y hace falta para capturar y leer órdenes |
-| Leer precios base y precios por segmento | «Ver precios». La respuesta trae el nombre y el estado de cada segmento con precio, nada más del segmento |
-| Crear, editar, desactivar, reactivar y eliminar conceptos | «Gestionar catálogo». **Sin «ver precios», estas operaciones no tocan precios** (CAT-016) |
+| Leer precios base y precios por segmento | «Ver precios». La respuesta trae el nombre y el estado de cada segmento con precio, nada más del segmento (lectura por confirmar: CLI-041 reserva la lista de segmentos a quien fija condiciones comerciales) |
+| Crear, editar, desactivar, reactivar y eliminar conceptos | «Gestionar catálogo». **Sin «ver precios», estas operaciones no tocan precios** (CAT-016), con una excepción: eliminar un concepto se lleva sus precios por segmento (CAT-031), es legítimo sin «ver precios» y deja su entrada en la bitácora (CAT-050) |
 | Fijar un precio base; fijar o quitar un precio por segmento | «Gestionar catálogo» **y** «ver precios» |
 | Listar los segmentos en el editor de precios (CLI-041 lo deja a CAT) | «Gestionar catálogo» y «ver precios»; solo nombre y estado del segmento, nunca qué clientes tiene ni cuántos |
 | Catálogo del portal (CAT-025) | Sesión de un dentista independiente del portal de ese laboratorio. Usuarios de clínica: pendiente, con CLN (CAT-064) |
@@ -74,7 +74,7 @@ Propuesta (D-CAT-07), a partir de lo que WL hace (MIN-CAT-023).
 | CAT-002 | El **código** no se repite dentro del mismo laboratorio y tipo de trabajo. Código y nombre se guardan sin espacios sobrantes; vacíos se rechazan. | Prueba: código repetido en el mismo tipo, 409; el mismo código en otro laboratorio, se guarda. | WL lo hace (MIN-CAT-002, MIN-CAT-007) |
 | CAT-003 | **Tipos de trabajo** de la ola 1a: pendiente (D-CAT-01). WL tiene `fija`, `removible`, `ortodoncia`, `oclusal` e `implanto` (este último oculto y con filas históricas). | — | WL (MIN-CAT-003; duda D4) |
 | CAT-004 | **Categorías:** cada tipo de trabajo tiene una lista cerrada de categorías, y el servidor rechaza cualquier otra. Cuáles son: D-CAT-02. | Prueba: una categoría fuera de la lista, 422. | En WL la pantalla ofrece una lista por tipo, pero el servidor acepta cualquier texto (MIN-CAT-004): no se hereda. **Propuesta (D-CAT-02)** |
-| CAT-005 | **Unidad de cobro:** cada concepto de una categoría **que puede llevar precio** dice cómo se cobra (por diente, por arcada, por prótesis o por cantidad), **tenga precio o todavía no**. Los de categorías que nunca llevan precio (CAT-007, CAT-008) no la tienen. La regla depende de la categoría, nunca de si el concepto ya tiene precio. | Prueba: un concepto de categoría con precio y sin unidad de cobro, 422, con precio o sin él. | En WL la unidad no es un dato: la decide el cálculo según la categoría (MIN-CAT-009). Hacerla un dato visible es **propuesta (D-CAT-03)**, y las cuatro unidades son una simplificación del agente. Cómo se expresa el modelo «trabajo × material» de WL (MIN-CAT-034): pendiente, se cierra con ORD |
+| CAT-005 | **Unidad de cobro:** cada concepto de una categoría **que puede llevar precio** dice cómo se cobra (por diente, por arcada, por prótesis o por cantidad), **tenga precio o todavía no**. Los de categorías que nunca llevan precio (CAT-007, CAT-008) no la tienen. La regla depende de la categoría, nunca de si el concepto ya tiene precio. Cambiar la unidad de cobro o la categoría de un concepto exige además «ver precios», porque cambia lo que se cobra. | Prueba: un concepto de una categoría que puede llevar precio y sin unidad de cobro, 422, tenga precio o no; cambiar la unidad con solo «gestionar catálogo», 403. | En WL la unidad no es un dato: la decide el cálculo según la categoría (MIN-CAT-009). Hacerla un dato visible es **propuesta (D-CAT-03)**, y las cuatro unidades son una simplificación del agente. Cómo se expresa el modelo «trabajo × material» de WL (MIN-CAT-034): pendiente, se cierra con ORD |
 | CAT-006 | Al editar un concepto, **código y tipo de trabajo no cambian**; lo demás sí. | Prueba: mandar otro código al editar, 422. | WL lo hace (MIN-CAT-008). Lectura por confirmar |
 | CAT-007 | Las categorías que son solo atributos (por ejemplo colores) **no llevan precio**, y el servidor lo impide. | Prueba: precio en un concepto de esas categorías, 422. | En WL solo lo oculta la pantalla (MIN-CAT-005). Lectura por confirmar |
 | CAT-008 | **Pruebas (try-in):** son conceptos de categoría «prueba», por tipo de trabajo, en secuencia y sin precio. No se ligan a un producto. Cómo las usa una orden es de ORD. | Prueba: crear y ordenar pruebas de un tipo; no aceptan precio. | WL lo hace (MIN-CAT-036). Lectura por confirmar |
@@ -88,7 +88,7 @@ Propuesta (D-CAT-07), a partir de lo que WL hace (MIN-CAT-023).
 | CAT-013 | Cambiar un precio **no cambia** las órdenes ya guardadas. Cuándo una orden vuelve a tomar precios es de ORD. | — (criterio en ORD) | WL lo hace (MIN-CAT-029). Lectura por confirmar |
 | CAT-014 | El precio que ve o usa cada quien lo entrega **el servidor**: el navegador nunca manda un precio de catálogo para una orden. | — (criterio en ORD) | GEN-140. En WL el personal con permiso puede mandar el importe (riesgo R1): no se hereda |
 | CAT-015 | Si fijar precios pide comprobación extra (cuatro ojos): pendiente (D-CAT-08). | — | GEN-021. WL no pide nada |
-| CAT-016 | A quien no tiene «ver precios», el precio le llega como **«oculto»**, distinto de «sin precio»: no puede saber qué conceptos tienen precio ni cuáles no. Vale también para las respuestas de crear y editar. **Sin «ver precios» nadie cambia un precio:** crear o editar un concepto mandando cualquier campo de precio se rechaza, y editar otros campos **nunca** cambia ni borra el precio guardado. Sin el permiso tampoco se filtra ni se ordena por precio, y ninguna validación responde distinto según el concepto tenga precio o no. Las entradas de bitácora de precios (CAT-050) solo se muestran a quien tiene «ver precios». | Prueba: la misma lista con y sin el permiso; sin él, un concepto con precio y otro sin precio se ven iguales. Prueba con solo «gestionar catálogo»: crear con precio, 422; editar el nombre de un concepto con precio deja el precio igual. Prueba por operación de la tabla de la sección 2: 403 sin su permiso. | GEN-017. WL manda el precio vacío (MIN-CAT-024), que se confunde con «sin precio» (CAT-011) |
+| CAT-016 | A quien no tiene «ver precios», el precio le llega como **«oculto»**, distinto de «sin precio»: no puede saber qué conceptos tienen precio ni cuáles no. Vale también para las respuestas de crear y editar. **Sin «ver precios» nadie cambia un precio:** crear o editar un concepto mandando cualquier campo de precio se rechaza, y editar otros campos **nunca** cambia ni borra el precio guardado. Sin el permiso tampoco se filtra ni se ordena por precio, y ninguna validación responde distinto según el concepto tenga precio o no; tampoco el rechazo al eliminar un segmento (CLI-044, D-CAT-11), que a quien no ve precios no le dice si fue por tener precios o por tener clientes. Las entradas de bitácora de precios (CAT-050) solo se muestran a quien tiene «ver precios». | Prueba: la misma lista con y sin el permiso; sin él, un concepto con precio y otro sin precio se ven iguales. Prueba con solo «gestionar catálogo»: crear con precio, 422; editar el nombre de un concepto con precio deja el precio igual. Prueba por operación de la tabla de la sección 2: 403 sin su permiso. | GEN-017. WL manda el precio vacío (MIN-CAT-024), que se confunde con «sin precio» (CAT-011) |
 
 ### 3.3 Precios por segmento (ola 1a)
 | ID | Requisito | Criterio de aceptación | Fuente |
@@ -184,3 +184,5 @@ nuevas de LISTA-ARRANQUE salvo que David elija D-CAT-09 (b); candidatas a `docs/
 - 0.4 (2026-12-14): ronda 2 de los dos revisores. Sin «ver precios» nadie cambia un precio (CAT-016); unidad de
   cobro por categoría; nombre del segmento al leer precios; portal solo para dentista independiente; tamaño máximo de
   página; CAT-041 dentro de D-CAT-06.
+- 0.5 (2026-12-14): correcciones menores tras la ronda 3 (sin importantes abiertos): fila CAT-R05, eliminar un
+  concepto con precios, rechazo del segmento sin pista, cambiar la unidad de cobro pide «ver precios».
