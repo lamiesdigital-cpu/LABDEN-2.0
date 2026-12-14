@@ -10,7 +10,7 @@ Evidencia para que David decida. No es una SPEC ni una decisión. Todo lo minado
 | LID (solo buenas prácticas genéricas) | `dev` | `b6836c7c` | 2026-12-10 11:35 (-06:00) |
 
 - **Fecha del minado:** 2026-12-13.
-- **SPEC contrastadas:** SPEC-GENERAL, SPEC-ACCESO, SPEC-LABORATORIO y SPEC-AUDITORIA de LABDEN 2.0 (solo los requisitos que pidió el encargo).
+- **SPEC contrastadas** (LABDEN 2.0 en el commit `fb119cc`, 2026-12-13T23:13:04-06:00): SPEC-GENERAL, SPEC-ACCESO, SPEC-LABORATORIO y SPEC-AUDITORIA de LABDEN 2.0 (solo los requisitos que pidió el encargo).
 - **Comandos (todos de lectura):** `git rev-parse`, `git log`, `git ls-tree`, `git show`, `git grep`, más `ls`, `grep`, `awk`, `nl`, `sed -n`, `cut` y `wc` sobre esas salidas y sobre las SPEC. No se ejecutó código ni pruebas.
 - **Archivos saltados:** ninguno. No se abrió ningún `.env`, credencial, respaldo ni volcado.
 
@@ -47,7 +47,7 @@ La gravedad es una estimación del agente. Todos salen de leer el código; ningu
 - Dónde: `S/src/schema.ts:408-417`; `A/modules/notifications/notifications.repository.ts:13-23, 42-47`.
 - Caso: un dentista trabaja con los laboratorios A y B. Entra a A y ve en la campanita los avisos de B, con folios e importes de B. El texto dice «el laboratorio», sin decir cuál, y los folios pueden repetirse entre laboratorios.
 - Precisión del carril C (revisión del 2026-12-13): en WL, hoy, el sistema impone un solo laboratorio por dentista
-  (informe transversal de WL del 2026-12-10, MIN-TEN-007 y duda D3), así que el caso es sobre todo un riesgo para
+  (informe transversal de WL del 2026-12-10, MIN-TEN-007 y fila 2 de su tabla de discrepancias), así que el caso es sobre todo un riesgo para
   LABDEN 2.0, donde una cuenta sí trabaja con varios laboratorios (GEN-006).
 - Más daño: «marcar todo» marca los de todos; si el dentista deja de estar vinculado a un laboratorio, sus avisos de ese laboratorio se siguen viendo (la consulta solo filtra por persona).
 
@@ -76,7 +76,7 @@ La gravedad es una estimación del agente. Todos salen de leer el código; ningu
 **R6. Enlace en un correo que descarga todo el laboratorio.**
 - Dónde: `A/services/purge.ts:271-274`; `A/services/lab-export-token.ts:56-76`.
 - Caso: el enlace no pide sesión, dura 15 días y no tiene estado en el servidor (no se ve cómo revocarlo ni marcarlo usado). Cada alerta (14, 7, 3 y 1 días) firma uno nuevo. Quien reenvíe el correo o entre al buzón se lleva órdenes, dentistas y pagos. Va a `laboratories.email`, que el laboratorio puede editar.
-- No se leyó la ruta `/api/export`; puede tener controles adicionales (duda).
+- La ruta de descarga no se leyó en este informe; sí en el de archivos de la misma fecha (`archivos-2026-12-13.md`, R5, gravedad alta), que describe qué controla y qué no. Es el mismo hueco: vale la gravedad de ese informe.
 
 **R7. Texto libre de soporte que cruza de laboratorio y sale por push.**
 - Dónde: `A/modules/support-bot/routes.ts:163-171`; `A/modules/support-bot/admin.routes.ts:62-69`.
@@ -217,7 +217,7 @@ Proveedor: Resend, desde una sola cuenta. Remitente: una dirección única `[omi
 - La suscripción push toma la persona de la sesión, nunca del cuerpo; borrar exige que sea suya (`push.routes.ts:25-48`; `push.repository.ts:90-95`). La tabla tampoco guarda laboratorio.
 - En las rutas de `notifications` y `push` no se encontró ninguna que tome un id sin comprobar dueño.
 - Los ids de destinatario salen de la orden, la estación o el laboratorio de la orden, no del navegador.
-- Dentista con varios laboratorios: ve todo mezclado (R1).
+- Dentista con varios laboratorios: la tabla no guarda laboratorio, así que vería todo mezclado. WL hoy impone un solo laboratorio por dentista; es un riesgo para LABDEN 2.0 (R1).
 
 **Datos personales (pregunta 8)**
 - **Avisos y push:** folio, nombre de estación, importes; texto libre de pregunta y respuesta de soporte; id de laboratorio en la alerta de abuso. No se vio nombre de paciente salvo el que alguien escriba en el texto libre.
@@ -300,7 +300,7 @@ Límites de LID, para no copiar de más: no se encontró envío de correo ni pus
 
 | Requisito | Resultado | Evidencia en WL |
 |---|---|---|
-| GEN-006 (una cuenta, relación por laboratorio; un laboratorio no se entera de otro) | **Difiere** | El dentista ve mezclados los avisos de todos sus laboratorios (R1). |
+| GEN-006 (una cuenta, relación por laboratorio; un laboratorio no se entera de otro) | **Difiere** | Los avisos no guardan laboratorio: con una cuenta en varios laboratorios (GEN-006) se verían mezclados. WL hoy impone un solo laboratorio por dentista, así que ahí no ocurre (R1). |
 | GEN-101 (cada dato guarda su laboratorio) | **Difiere** | Ni `notifications` ni `push_subscriptions` lo guardan. |
 | GEN-036 (recuperación vence en 15 min) | **Difiere** | 10 min (`auth/routes.ts:793`). Ya decidido. |
 | GEN-130 (sin datos personales en registros, direcciones web…) | **Difiere** | Correo en la dirección de los enlaces (R13); objetos de error completos (R12). |
@@ -318,7 +318,7 @@ Límites de LID, para no copiar de más: no se encontró envío de correo ni pus
 
 | # | Qué choca | Prevalece SPEC | Prevalece código | Manda el cliente | Nota |
 |---|---|---|---|---|---|
-| 1 | Aviso sin laboratorio (GEN-006, GEN-101) | Avisos con laboratorio; el dentista ve solo los del laboratorio de su sesión | Lista única por persona | — | La SPEC ya lo trae como decidido (GEN-006) o por validar (GEN-101). |
+| 1 | Aviso sin laboratorio (GEN-006, GEN-101) | Avisos con laboratorio; el dentista ve solo los del laboratorio de su sesión | Lista única por persona | — | Se deduce de GEN-006 con GEN-100 y GEN-101 (estos dos, por validar): GEN-006 no habla de avisos. Lectura del agente, por confirmar. |
 | 2 | Vigencia de recuperación (GEN-036) | 15 min | 10 min | — | Ya decidido (15 min); no requiere respuesta. |
 | 3 | Fijar contraseña ajena (ACC-041, GEN-040) | Solo enlace | Fijarla | — | Ya decidido; no requiere respuesta. |
 | 4 | Correo en enlaces y errores en registros (GEN-130) | Enlaces sin correo y errores depurados | Como WL | — | GEN-130 está «por validar». |
@@ -339,7 +339,7 @@ Límites de LID, para no copiar de más: no se encontró envío de correo ni pus
 ## 7. Dudas
 
 1. ¿Las reglas de transición de estado permiten volver a «pendiente» o a «entregada» varias veces? (R11).
-2. ¿La ruta de descarga de datos tiene controles además del token? (R6).
+2. Resuelta en el informe de archivos de la misma fecha (R5): la ruta de descarga de datos ya está minada ahí.
 3. ¿Qué incluyen realmente los objetos de error de push, correo y base? (R12).
 4. ¿`PATCH` de escalaciones puede repetirse y volver a avisar? Por lo leído sí (no revisa el estado anterior, `admin.routes.ts:48-73`); falta confirmar la intención.
 5. ¿Alguna vez se usó el tipo `payment_failed` (datos viejos)? Importa para migrar el enum.
@@ -350,5 +350,5 @@ Límites de LID, para no copiar de más: no se encontró envío de correo ni pus
 
 ## Pendiente de minar
 
-- WL: reglas de estados de la orden; ruta `/api/export`; resto de `modules/users/routes.ts` y de `modules/auth/routes.ts`; `lib/sentry.ts` y el depurador de datos personales; contador de mensajes de chat sin leer; `apps/Chat_context/chat-y-notificaciones.md`; `W/src/lib/pwa/{notification-permission,platform}.ts` e `InstallPrompt.tsx`; el aviso de operación por Sentry (`services/sentry-ops-relay.ts`), que podría ser otro canal de avisos internos; todas las pruebas.
+- WL: reglas de estados de la orden; resto de `modules/users/routes.ts` y de `modules/auth/routes.ts`; `lib/sentry.ts` y el depurador de datos personales; contador de mensajes de chat sin leer; `apps/Chat_context/chat-y-notificaciones.md`; `W/src/lib/pwa/{notification-permission,platform}.ts` e `InstallPrompt.tsx`; el aviso de operación por Sentry (`services/sentry-ops-relay.ts`), que podría ser otro canal de avisos internos; todas las pruebas.
 - LID: la especificación de avisos y archivos (solo serviría de mapa), las migraciones de avisos, los disparadores en base y la prueba del catálogo; el alta por invitación (no se revisó si manda correo).
