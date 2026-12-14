@@ -344,3 +344,17 @@ Ningún dato real, ninguna credencial y ninguna conexión a la nube. Si algo de 
   habrá cambiado.
 - **Una versión limpia del paquete:** las secciones 0 y 4 nombran a David, a los agentes y al modelo. Es inofensivo,
   pero conviene decidirlo a propósito.
+
+## 11. Añadido para P5 (David, 2026-12-13)
+
+David agregó al paquete cuatro decisiones del plan de P5 (`docs/planes/cimientos-p5-inicio-sesion.md`, sección 15b, y
+la nota del 2026-12-13 de ADR-0008). **Quien revise debe saber de autenticación web, además de PostgreSQL** (sesiones
+con cookie, freno de intentos, tokens firmados entre servicios): estas cuatro no se juzgan solo desde la base. Se
+revisan cuando P5 esté fusionado, sobre el código y no solo sobre el plan.
+
+| Decisión | Qué se le pregunta |
+|---|---|
+| **D-P5-2.** Pasado el tope por dirección, el intento se retrasa y se evalúa (no se rechaza sin verificar); el retraso ocupa el cupo de esa dirección con un turno global en la base | ¿El turno resiste peticiones en paralelo y varias instancias? ¿El máximo de 30 evaluados por minuto por dirección se cumple de verdad? ¿El `429` del «reintenta» delata algo de la cuenta? ¿La dirección se toma bien detrás del balanceador (ADR-0008 §3.1)? |
+| **D-P5-3.** Elegir laboratorio por la ruta pública `POST /auth/sesion/laboratorio`, y `labden_auth` puede ejecutar `mis_laboratorios()` | ¿Ese permiso amplía lo que `labden_auth` puede hacer (pregunta 17)? ¿Puede una persona elegir un laboratorio donde está suspendida, dada de baja o sin relación? ¿La ruta resiste peticiones falsificadas desde otro sitio? |
+| **D-P5-4.** El token de identidad de Google entre servicios se verifica con `jose` 6.3.1, envuelto en un solo módulo | ¿La lista cerrada de algoritmos, el emisor, la audiencia, el vencimiento, la lista de cuentas de servicio y la rotación de llaves bastan? ¿Hay confusión de algoritmos posible? |
+| **D-P5-13.** Renovar y elegir laboratorio no aceptan una sesión retirada, ni dentro de los 30 s de gracia | ¿Queda alguna vía para que quien tiene una cookie vieja obtenga un identificador nuevo después de que la persona cambie su contraseña? ¿Dos renovaciones simultáneas pueden dar dos sesiones vivas? |
