@@ -875,12 +875,15 @@ cambia de este ADR:
 
 - **Sección 3, paso 2 (tope por origen), D-P5-2.** Manda la SPEC (GEN-033 b): pasado el tope de 60 fallos en
   15 minutos, el origen **no se rechaza sin verificar**: se retrasa (hasta 10 s, número de partida) y se evalúa, y una
-  contraseña correcta entra. El rechazo sin verificar del paso 2 vale solo para la espera de la cuenta. Condición de
-  David: el retraso ocupa el cupo de esa dirección, para que muchas peticiones en paralelo no lo esquiven, con su prueba
-  de ráfaga y el máximo de intentos evaluados por minuto escrito en el plan (T6b: turno global en la base de 2 s, es
-  decir, 30 por minuto por dirección). Durante un ataque desde la misma dirección, una persona legítima puede recibir
-  un «reintenta» temporal; está en `docs/AMENAZAS.md`. La columna real es `espera_hasta` (migración 0002), no
-  `proximo_permitido`.
+  contraseña correcta entra cuando le toca. El rechazo sin verificar del paso 2 vale solo para la espera de la cuenta.
+  Condición de David: el retraso ocupa el cupo de esa dirección, para que muchas peticiones en paralelo no lo esquiven,
+  con su prueba de ráfaga y el máximo de intentos evaluados por minuto escrito en el plan. Durante un ataque desde la
+  misma dirección, una persona legítima puede recibir un «reintenta» temporal; está en `docs/AMENAZAS.md`.
+  **Cómo se cumple (propuesta del agente, plan de P5, T6b; sus números no los ha aprobado David):** cada intento de una
+  dirección pasada del tope toma un turno global en la base, uno cada 2 s (30 evaluados por minuto por dirección);
+  si el siguiente turno cae a más de 10 s, la petición recibe `429` con `Retry-After` **sin evaluarse**, aunque traiga
+  la contraseña correcta: ese es el «reintenta». La espera no ocupa la cola de cálculo de la sección 1.
+  Precisión del agente, no decisión: la columna real es `espera_hasta` (migración 0002), no `proximo_permitido`.
 - **Sección 3, secreto del freno, D-P5-8.** Las claves de `intentos` se guardan como HMAC con `LABDEN_SECRETO_FRENO`.
   Rotar ese secreto reinicia los contadores.
 - **Sección 6, tabla de llamadas, D-P5-3.** Elegir laboratorio (GEN-102) no es una ruta interna: es la ruta pública
