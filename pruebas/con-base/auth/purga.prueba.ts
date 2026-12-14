@@ -107,9 +107,9 @@ describe('prueba 26: purga de lo vencido (ADR-0005; T9)', () => {
       await otra.query('SELECT pg_advisory_unlock($1)', [CANDADO_DE_PURGA]);
     }
     const [a, b] = await Promise.all([purgarVencidos(grupo), purgarVencidos(grupo)]);
-    const hechas = [a, b].filter((x) => x.tipo === 'hecha');
+    const hechas = [a, b].flatMap((x) => (x.tipo === 'hecha' ? [x.sesiones] : []));
     expect(hechas.length).toBeGreaterThanOrEqual(1);
-    expect(hechas.reduce((s, x) => s + (x.tipo === 'hecha' ? x.sesiones : 0), 0)).toBe(1);
+    expect(hechas.reduce((s, n) => s + n, 0)).toBe(1);
     expect(await hay(t)).toBe(false);
   });
 });

@@ -1,0 +1,106 @@
+// Sentencias del freno de intentos sobre `labden.intentos` (GEN-033; ADR-0008 §3; plan de P5, T6 y T6b; D-P5-2 de
+// David, 2026-12-13). Única capa que escribe esa tabla. Todo corre dentro de la transacción de reserva que abre el
+// servicio, en el orden origen y después cuenta, y con la hora de la base (`clock_timestamp()`), nunca la del proceso.
+// Regla por origen (T6b): ventana de 15 minutos y tope de 60 fallos. Pasado el tope, cada intento toma el siguiente
+// turno (`turno_hasta`), que avanza `intervalo` a la vez, y solo si cabe dentro de `ahora + retraso máximo`; si no cabe
+// no hay fila y la reserva se rechaza (ni el turno ni `fallos` cambian, porque el servicio deshace la transacción).
+// Regla por cuenta (T6): con 5 o más fallos la cuenta espera `least(15 min, 15 s × 2^(fallos − 5))`; mientras espera, la
+// reserva no devuelve fila. `espera_hasta` es anulable: la condición cubre el nulo (F8). La fila vence 24 h después de
+// su última espera o fallo (propuesta del agente; D-P5-9 aceptó las 24 h como punto de partida). Una fila vencida empieza
+// de cero.
+// Números: propuesta del agente aceptada por David el 2026-12-14 como punto de partida para medir.
+import type { Ejecutor } from '../datos/transaccion.ts';
+
+export const ACCION_ENTRAR = 'entrar';
+export const VENTANA_POR_ORIGEN = '15 minutes';
+export const TOPE_POR_ORIGEN = 60;
+export const TOPE_POR_CUENTA = 5;
+export const VIGENCIA_POR_CUENTA = '24 hours';
+
+const MS = "$%::double precision * interval '1 millisecond'";
+const ms = (n: number) => MS.replace('%', String(n));
+
+export type ReservaDeOrigen =
+  { tipo: 'reservada'; fallos: number; esperaMs: number } | { tipo: 'sin_turno'; segundos: number };
+export type ReservaDeCuenta = { tipo: 'reservada'; fallos: number } | { tipo: 'en_espera'; segundos: number };
+
+export async function reservarOrigen(
+  e: Ejecutor,
+  clave: Buffer,
+  turno: { intervaloMs: number; retrasoMaximoMs: number },
+): Promise<ReservaDeOrigen> {
+  const [fila] = await e.consultar<{ fallos: number; espera_ms: number }>(
+    `INSERT INTO labden.intentos AS i (accion, tipo_clave, clave_hash, fallos, vence)
+     VALUES ($1, 'origen', $2, 1, clock_timestamp() + interval '${VENTANA_POR_ORIGEN}')
+     ON CONFLICT (accion, tipo_clave, clave_hash) DO UPDATE SET
+       fallos = CASE WHEN i.vence <= clock_timestamp() THEN 1 ELSE i.fallos + 1 END,
+       vence = CASE WHEN i.vence <= clock_timestamp() THEN clock_timestamp() + interval '${VENTANA_POR_ORIGEN}'
+                    ELSE i.vence END,
+       turno_hasta = CASE WHEN i.vence > clock_timestamp() AND i.fallos >= $3
+                          THEN greatest(clock_timestamp(), coalesce(i.turno_hasta, clock_timestamp())) + ${ms(4)}
+                     END
+     WHERE i.vence <= clock_timestamp() OR i.fallos < $3
+        OR greatest(clock_timestamp(), coalesce(i.turno_hasta, clock_timestamp())) + ${ms(4)}
+           <= clock_timestamp() + ${ms(5)}
+     RETURNING i.fallos,
+       greatest(0, coalesce(extract(epoch FROM i.turno_hasta - clock_timestamp()) * 1000, 0))::float8 AS espera_ms`,
+    [ACCION_ENTRAR, clave, TOPE_POR_ORIGEN, turno.intervaloMs, turno.retrasoMaximoMs],
+  );
+  if (fila) return { tipo: 'reservada', fallos: fila.fallos, esperaMs: fila.espera_ms };
+  return { tipo: 'sin_turno', segundos: Math.max(1, Math.ceil(turno.intervaloMs / 1000)) };
+}
+
+export async function reservarCuenta(e: Ejecutor, clave: Buffer): Promise<ReservaDeCuenta> {
+  // Todo sale de la fila ya bloqueada (`i.*`): una lectura previa vería un valor viejo con intentos simultáneos.
+  const nuevos = 'CASE WHEN i.vence <= clock_timestamp() THEN 1 ELSE i.fallos + 1 END';
+  const hastaCuando = `CASE WHEN ${nuevos} >= $3 THEN clock_timestamp()
+      + least(interval '15 minutes', interval '15 seconds' * power(2, ${nuevos} - $3)) END`;
+  const [fila] = await e.consultar<{ fallos: number }>(
+    `INSERT INTO labden.intentos AS i (accion, tipo_clave, clave_hash, fallos, espera_hasta, vence)
+     VALUES ($1, 'identificador', $2, 1, NULL, clock_timestamp() + interval '${VIGENCIA_POR_CUENTA}')
+     ON CONFLICT (accion, tipo_clave, clave_hash) DO UPDATE SET
+       fallos = ${nuevos},
+       espera_hasta = ${hastaCuando},
+       vence = coalesce(${hastaCuando}, clock_timestamp()) + interval '${VIGENCIA_POR_CUENTA}'
+     WHERE i.vence <= clock_timestamp() OR i.espera_hasta IS NULL OR i.espera_hasta <= clock_timestamp()
+     RETURNING i.fallos`,
+    [ACCION_ENTRAR, clave, TOPE_POR_CUENTA],
+  );
+  if (fila) return { tipo: 'reservada', fallos: fila.fallos };
+  const [espera] = await e.consultar<{ segundos: number }>(
+    `SELECT greatest(1, ceil(extract(epoch FROM espera_hasta - clock_timestamp())))::int AS segundos
+       FROM labden.intentos WHERE accion = $1 AND tipo_clave = 'identificador' AND clave_hash = $2`,
+    [ACCION_ENTRAR, clave],
+  );
+  return { tipo: 'en_espera', segundos: espera?.segundos ?? 1 };
+}
+
+/** Acierto: la cuenta empieza de cero y el intento vuelve al origen (T6). */
+export async function reiniciarTrasAcierto(e: Ejecutor, origen: Buffer, cuenta: Buffer): Promise<void> {
+  await e.consultar(
+    "DELETE FROM labden.intentos WHERE accion = $1 AND tipo_clave = 'identificador' AND clave_hash = $2",
+    [ACCION_ENTRAR, cuenta],
+  );
+  await devolverOrigen(e, origen);
+}
+
+/**
+ * Devuelve el intento reservado (sin lugar en la cola al despertar, T6b): resta 1 en origen y en cuenta sin tocar
+ * `espera_hasta`. No es la operación del acierto, que dejaría a un atacante borrar los fallos de la víctima.
+ */
+export async function devolverIntento(e: Ejecutor, origen: Buffer, cuenta: Buffer): Promise<void> {
+  await devolverOrigen(e, origen);
+  await e.consultar(
+    `UPDATE labden.intentos SET fallos = greatest(0, fallos - 1)
+      WHERE accion = $1 AND tipo_clave = 'identificador' AND clave_hash = $2`,
+    [ACCION_ENTRAR, cuenta],
+  );
+}
+
+async function devolverOrigen(e: Ejecutor, origen: Buffer): Promise<void> {
+  await e.consultar(
+    `UPDATE labden.intentos SET fallos = greatest(0, fallos - 1)
+      WHERE accion = $1 AND tipo_clave = 'origen' AND clave_hash = $2`,
+    [ACCION_ENTRAR, origen],
+  );
+}

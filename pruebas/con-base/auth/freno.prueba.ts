@@ -354,6 +354,8 @@ describe('prueba 56: la sexta fila pendiente viva responde como un frenado (F9; 
 describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)', () => {
   // Intervalo y retraso reducidos solo en local (prueba 7): 200 ms y 1 s dan los mismos 5 turnos pendientes que 2 s y 10 s.
   const FRENO = { intervaloMs: 200, retrasoMaximoMs: 1000 };
+  // La cola amplia: lo que se prueba es el cupo de espera y el turno, no el cupo por origen de la cola (prueba 5).
+  const AMPLIA = { tamano: 10, cupoPorOrigen: 50 };
   const ahoraEnLaBase = async () =>
     (await base.admin.query<{ t: Date }>('SELECT clock_timestamp() AS t')).rows[0]?.t ?? new Date(0);
 
@@ -365,8 +367,8 @@ describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)'
       if (origen === d) evaluadas.push(Date.now());
       return Promise.resolve();
     };
-    const uno = servicio({ freno: FRENO, antesDeVerificar: anotar });
-    const dos = servicio({ freno: FRENO, antesDeVerificar: anotar });
+    const uno = servicio({ freno: FRENO, cola: AMPLIA, antesDeVerificar: anotar });
+    const dos = servicio({ freno: FRENO, cola: AMPLIA, antesDeVerificar: anotar });
     const t0 = Date.now();
     const rs = await Promise.all(
       Array.from({ length: 40 }, (_, i) => entrar(i % 2 ? uno : dos, correoNuevo(), MALA, d)),
@@ -385,21 +387,28 @@ describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)'
   });
 
   it('T6b 1.000 rechazadas no empujan el turno, y al pasar el retraso una nueva obtiene turno', async () => {
+    // Ventana ancha (turno de 5 s, retraso de 25 s) para que las 1.000 quepan antes de que se abra un turno.
+    const ANCHO = { intervaloMs: 5000, retrasoMaximoMs: 25_000 };
     const d = direccionNueva();
-    await pasarDelTope(d, `clock_timestamp() + interval '${FRENO.retrasoMaximoMs} milliseconds'`);
-    const s = servicio({ freno: FRENO });
+    await pasarDelTope(d, `clock_timestamp() + interval '${ANCHO.retrasoMaximoMs} milliseconds'`);
+    const s = servicio({ freno: ANCHO, cola: AMPLIA });
     const antes = await deOrigen(d);
-    for (let lote = 0; lote < 20; lote++) {
-      const rs = await Promise.all(Array.from({ length: 50 }, () => entrar(s, correoNuevo(), MALA, d)));
-      expect(estados(rs), `lote ${lote}`).toEqual({ 429: 50 });
+    for (let lote = 0; lote < 40; lote++) {
+      const rs = await Promise.all(Array.from({ length: 25 }, () => entrar(s, correoNuevo(), MALA, d)));
+      expect(estados(rs), `lote ${lote}`).toEqual({ 429: 25 });
     }
     const despues = await deOrigen(d);
-    expect(despues?.fallos).toBe(antes?.fallos);
+    expect(despues).toEqual(antes);
     expect((despues?.turno_hasta?.getTime() ?? 0) - (await ahoraEnLaBase()).getTime()).toBeLessThanOrEqual(
-      FRENO.retrasoMaximoMs,
+      ANCHO.retrasoMaximoMs,
     );
+    // Con los números cortos: el turno lleno se abre al pasar el retraso.
+    const corto = servicio({ freno: FRENO, cola: AMPLIA });
+    const otra = direccionNueva();
+    await pasarDelTope(otra, `clock_timestamp() + interval '${FRENO.retrasoMaximoMs} milliseconds'`);
+    expect((await entrar(corto, correoNuevo(), MALA, otra)).status).toBe(429);
     await new Promise((ok) => setTimeout(ok, FRENO.retrasoMaximoMs + 100));
-    expect((await entrar(s, correoNuevo(), MALA, d)).status).toBe(401);
+    expect((await entrar(corto, correoNuevo(), MALA, otra)).status).toBe(401);
   });
 
   it('T6b la sexta en espera de una dirección en una instancia recibe 429 y no avanza el turno', async () => {
@@ -408,6 +417,7 @@ describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)'
     // Con 100 ms y 2 s caben 20 turnos: lo que limita aquí es el cupo de 5 por dirección.
     const s = servicio({
       freno: { intervaloMs: 100, retrasoMaximoMs: 2000 },
+      cola: AMPLIA,
       espera: { porDireccion: 5, global: 200 },
     });
     const rs = await Promise.all(Array.from({ length: 6 }, () => entrar(s, correoNuevo(), MALA, d)));
@@ -418,7 +428,7 @@ describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)'
   it('T6b con el tope global de espera lleno, la siguiente que necesitaría esperar recibe 503 y nada cambia', async () => {
     const d = direccionNueva();
     await pasarDelTope(d);
-    const s = servicio({ freno: FRENO, espera: { porDireccion: 5, global: 3 } });
+    const s = servicio({ freno: FRENO, cola: AMPLIA, espera: { porDireccion: 5, global: 3 } });
     const correos = Array.from({ length: 4 }, correoNuevo);
     const rs = await Promise.all(correos.map((c) => entrar(s, c, MALA, d)));
     expect(estados(rs)).toEqual({ 401: 3, 503: 1 });
@@ -428,13 +438,14 @@ describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)'
   });
 
   it('T6b con 10 direcciones en espera, una dirección limpia entra sin 503 y las dormidas no tienen conexión', async () => {
-    const s = servicio({ freno: FRENO });
+    // Turno de 400 ms: a los 250 ms todas duermen y ninguna despertó todavía.
+    const s = servicio({ freno: { intervaloMs: 400, retrasoMaximoMs: 2000 }, cola: AMPLIA });
     const sucias = Array.from({ length: 10 }, direccionNueva);
     for (const d of sucias) await pasarDelTope(d);
     const dormidas = Promise.all(
       sucias.flatMap((d) => Array.from({ length: 5 }, () => entrar(s, correoNuevo(), MALA, d))),
     );
-    await new Promise((ok) => setTimeout(ok, 150));
+    await new Promise((ok) => setTimeout(ok, 250));
     expect(s.grupo.totalCount - s.grupo.idleCount).toBe(0);
     const limpia = await entrar(s, correoNuevo(), MALA, direccionNueva());
     expect(limpia.status).toBe(401);
@@ -442,7 +453,7 @@ describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)'
   });
 
   it('T6b una contraseña correcta con turno entra; una cuenta en espera no se evalúa y no gasta el turno', async () => {
-    const s = servicio({ freno: FRENO });
+    const s = servicio({ freno: FRENO, cola: AMPLIA });
     const d = direccionNueva();
     await pasarDelTope(d);
     await base.admin.query('DELETE FROM labden.sesiones WHERE persona_id = $1', [ID.ana]);
@@ -459,6 +470,7 @@ describe('prueba 59: ráfaga desde una dirección pasada del tope (D-P5-2; T6b)'
   it('T6b una petición cancelada mientras espera suelta su cupo; dos direcciones no comparten turno', async () => {
     const s = servicio({
       freno: { intervaloMs: 100, retrasoMaximoMs: 2000 },
+      cola: AMPLIA,
       espera: { porDireccion: 5, global: 200 },
     });
     const d = direccionNueva();

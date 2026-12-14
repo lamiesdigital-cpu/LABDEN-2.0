@@ -41,9 +41,16 @@ const fila = (token: string) =>
     .query<Record<string, unknown>>('SELECT * FROM labden.sesiones WHERE token_hash = $1', [hash(token)])
     .then((r) => r.rows[0]);
 const verApi = (token: string | null) => api.pedir('/prueba/laboratorios', { token });
-/** Envejece una sesión con el administrador del arnés (como las pruebas de P3 y P4). */
+/**
+ * Envejece una sesión con el administrador del arnés. Los disparadores se apagan solo para esta sentencia
+ * (`session_replication_role`, superusuario del arnés): `validar_sesion` no deja mover la hora de un retiro ni la de la
+ * autenticación, y aquí se simula el paso del tiempo, no una escritura del servicio.
+ */
 const mover = (token: string | null, asignacion: string) =>
-  base.admin.query(`UPDATE labden.sesiones SET ${asignacion} WHERE token_hash = $1`, [hash(token ?? '')]);
+  base.transaccionAdmin(async (a) => {
+    await a.query('SET LOCAL session_replication_role = replica');
+    await a.query(`UPDATE labden.sesiones SET ${asignacion} WHERE token_hash = $1`, [hash(token ?? '')]);
+  });
 const FUERA_DE_LA_GRACIA = "retirada_en = clock_timestamp() - interval '31 seconds'";
 
 beforeAll(async () => {
@@ -431,6 +438,16 @@ describe('prueba 54: renovar y elegir rechazan una fila retirada, también dentr
 
 describe('prueba 55 (P5a): rutas con cookie y un identificador retirado fuera de la gracia (F5; GEN-042)', () => {
   it('GEN-042 salir, elegir y renovar responden 401 igual que sin sesión y cierran todo lo de la persona', async () => {
+    const cierres = async () =>
+      Number(
+        (
+          await base.admin.query<{ n: string }>(
+            "SELECT count(*) AS n FROM labden.bitacora_cuentas WHERE persona_id = $1 AND evento = 'cierre_por_reutilizacion'",
+            [ID.dora],
+          )
+        ).rows[0]?.n,
+      );
+    const antes = await cierres();
     for (const ruta of ['/auth/salir', '/auth/sesion/laboratorio', '/auth/sesion/renovar']) {
       const otra = await entrar('dora@ejemplo.test', CLAVE.dora);
       const { token } = await entrar('dora@ejemplo.test', CLAVE.dora);
@@ -446,11 +463,7 @@ describe('prueba 55 (P5a): rutas con cookie y un identificador retirado fuera de
       expect((await verApi(otra.token)).status, ruta).toBe(401);
       expect(await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE persona_id = $1', [ID.dora]), ruta).toBe(0);
     }
-    const eventos = await base.admin.query<{ n: string }>(
-      "SELECT count(*) AS n FROM labden.bitacora_cuentas WHERE persona_id = $1 AND evento = 'cierre_por_reutilizacion'",
-      [ID.dora],
-    );
-    expect(Number(eventos.rows[0]?.n)).toBe(3);
+    expect((await cierres()) - antes).toBe(3);
   });
 });
 

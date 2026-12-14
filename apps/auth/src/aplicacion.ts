@@ -18,9 +18,20 @@ import {
   VARIABLES_DE_LABDEN_APP,
 } from '@labden/config';
 import { crearAplicacion, type SalidaRegistro } from '@labden/servidor';
-import { CUPO_POR_ORIGEN, ESPERA_MAXIMA_EN_COLA_MS, TAMANO_DE_LA_COLA } from './contrasenas/cola-de-calculo.ts';
+import {
+  crearColaDeCalculo,
+  CUPO_POR_ORIGEN,
+  ESPERA_MAXIMA_EN_COLA_MS,
+  TAMANO_DE_LA_COLA,
+  type OpcionesCola,
+} from './contrasenas/cola-de-calculo.ts';
+import { hashearContrasena, verificarContrasena } from './contrasenas/contrasenas.logica.ts';
 import { motivoUrlAuth } from './datos/grupo.ts';
+import type { GrupoDeConexiones } from './datos/transaccion.ts';
+import { crearEspera, CUPO_DE_ESPERA_POR_DIRECCION, TOPE_DE_ESPERA_GLOBAL } from './freno/espera.ts';
 import { rutasDeAntifalsificacion } from './sesion/antifalsificacion.rutas.ts';
+import { rutasDeSesion } from './sesion/sesion.rutas.ts';
+import { crearServicioDeSesion, type FueraDeLaRespuesta, type PuertoContrasenas } from './sesion/sesion.servicio.ts';
 
 /** Propuesta del agente aceptada por David el 2026-12-14 como punto de partida (T6b): 30 evaluados por minuto. */
 export const INTERVALO_DEL_TURNO_MS = 2000;
@@ -94,15 +105,58 @@ export function cargarConfiguracionAuth(entorno: Record<string, string | undefin
 
 export interface DependenciasAuth {
   salidaRegistro?: SalidaRegistro;
+  /**
+   * Grupo de conexiones de `labden_auth` (arranque.ts). Sin él solo se montan la salud y la antifalsificación: las
+   * pruebas sin base de la configuración no necesitan más.
+   */
+  grupo?: GrupoDeConexiones;
+  /** Argon2id; por omisión el real. Las pruebas lo envuelven para contar cálculos (prueba 11). */
+  contrasenas?: PuertoContrasenas;
+  /** Dónde corre el trabajo de después de responder; por omisión, sin esperarlo. */
+  fueraDeLaRespuesta?: FueraDeLaRespuesta;
+  /** La cola de cálculo con otro tiempo límite o cupo (solo pruebas); el tamaño sale de la configuración. */
+  cola?: OpcionesCola;
+  /** Topes de espera de T6b (por omisión 5 por dirección y 200 en toda la instancia). */
+  espera?: { porDireccion?: number; global?: number };
 }
 
+const contrasenasReales: PuertoContrasenas = {
+  hashear: hashearContrasena,
+  verificar: (texto, guardado) => verificarContrasena(texto, guardado),
+};
+
 export function crearAplicacionAuth(config: ConfiguracionAuth, dependencias: DependenciasAuth = {}) {
-  const { app, ruta } = crearAplicacion({
+  const { app, ruta, registro } = crearAplicacion({
     modulo: 'AUTH',
     origenPermitido: config.LABDEN_ORIGEN,
     secretoAntifalsificacion: config.LABDEN_SECRETO_ANTIFALSIFICACION,
     ...(dependencias.salidaRegistro ? { salidaRegistro: dependencias.salidaRegistro } : {}),
   });
   rutasDeAntifalsificacion(ruta, config.LABDEN_SECRETO_ANTIFALSIFICACION);
+  if (dependencias.grupo) {
+    const fueraDeLaRespuesta: FueraDeLaRespuesta =
+      dependencias.fueraDeLaRespuesta ??
+      ((trabajo) => {
+        void trabajo();
+      });
+    const servicio = crearServicioDeSesion({
+      grupo: dependencias.grupo,
+      llaveFreno: Buffer.from(config.LABDEN_SECRETO_FRENO, 'utf8'),
+      turno: config.freno,
+      cola: crearColaDeCalculo(dependencias.cola ?? config.cola),
+      espera: crearEspera({
+        porDireccion: dependencias.espera?.porDireccion ?? CUPO_DE_ESPERA_POR_DIRECCION,
+        global: dependencias.espera?.global ?? TOPE_DE_ESPERA_GLOBAL,
+      }),
+      contrasenas: dependencias.contrasenas ?? contrasenasReales,
+      fueraDeLaRespuesta,
+      registro,
+    });
+    rutasDeSesion(ruta, {
+      servicio,
+      saltos: config.LABDEN_SALTOS_CONFIABLES,
+      secretoAntifalsificacion: config.LABDEN_SECRETO_ANTIFALSIFICACION,
+    });
+  }
   return app;
 }

@@ -10,6 +10,7 @@ import { cargarConfiguracionAuth, crearAplicacionAuth } from './aplicacion.ts';
 import { motivosDeHilosYMemoria } from './contrasenas/cola-de-calculo.ts';
 import { argon2Disponible } from './contrasenas/contrasenas.logica.ts';
 import { comprobarConexionAuth, crearGrupoAuth } from './datos/grupo.ts';
+import { INTERVALO_DE_PURGA_MS, purgarVencidos } from './purga/purga.servicio.ts';
 
 /** Memoria que puede usar el proceso: el límite del contenedor o, si no hay (0), la del equipo (lectura del agente). */
 const memoriaDisponible = () => process.constrainedMemory() || os.totalmem();
@@ -31,9 +32,15 @@ try {
     registro,
   );
   await comprobarConexionAuth(grupo, config.local);
-  serve({ fetch: crearAplicacionAuth(config).fetch, port: config.LABDEN_PUERTO }, (info) => {
+  serve({ fetch: crearAplicacionAuth(config, { grupo }).fetch, port: config.LABDEN_PUERTO }, (info) => {
     console.info(`[AUTH] escuchando en el puerto ${String(info.port)}`);
   });
+  // T9: la purga corre en el servicio; con escala a cero no corre (sección 12 del plan de P5).
+  setInterval(() => {
+    purgarVencidos(grupo).catch((e: unknown) => {
+      registro.error('la purga falló', { tipo: e instanceof Error ? e.name : 'desconocido' });
+    });
+  }, INTERVALO_DE_PURGA_MS).unref();
 } catch (e) {
   if (e instanceof ErrorDeConfiguracion) {
     console.error(`[AUTH] ${e.message}`);
