@@ -116,8 +116,9 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 15.
   igual a N + 4 (propuesta del agente, `revisor-seguridad`: con N justo, ningún hilo queda libre para DNS, archivos y la
   demás criptografía mientras corren los cálculos): el servicio comprueba al arrancar que la variable ya vale N + 4,
   porque libuv la lee una sola vez y no se puede fijar desde dentro, y que N cabe en la memoria (sección 14). Para una
-  dirección pasada del tope, el orden cambia según T6b (sección 15b): reserva con turno, espera fuera de la cola y
-  después el lugar. Orden: (1) lugar en la cola; (2) reserva del intento (T6); (3) cálculo. Sin lugar en el tiempo
+  dirección pasada del tope, el orden cambia según T6b (sección 15b): con su lugar en la cola hace la reserva, que le
+  da el turno; antes de confirmarla revisa los topes de espera en memoria; si debe esperar, confirma, **suelta el lugar
+  de la cola** y duerme, y al despertar vuelve a pedir lugar. Orden: (1) lugar en la cola; (2) reserva del intento (T6); (3) cálculo. Sin lugar en el tiempo
   límite (propuesta: 2 s) responde 503 con `Retry-After` **sin haber tocado ningún contador**. Cupo por origen:
   propuesta de 5 lugares a la vez. **Ni Argon2id, ni la cola, ni la consulta de filtradas corren dentro de una
   transacción con bloqueos** (`aceptar_invitacion` toma `FOR UPDATE` y la cuenta corta a los 10 s de inactividad en
@@ -261,7 +262,11 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 15.
 ## 5. Migraciones
 
 **0012: permisos de P5 y eventos de la cuenta** (P5a). Aditiva. Una por tema (`AGENTS.md` §4).
-- `GRANT SELECT, INSERT, UPDATE (fallos, espera_hasta, vence), DELETE ON labden.intentos TO labden_auth` y nada más.
+- `ALTER TABLE labden.intentos ADD COLUMN turno_hasta timestamptz` (anulable; el turno de T6b, propuesta del agente):
+  columna propia, porque reutilizar `espera_hasta` chocaría con la condición de T6 (`espera_hasta <= ahora`), que
+  rechazaría justo al turno que debe esperar.
+- `GRANT SELECT, INSERT, UPDATE (fallos, espera_hasta, turno_hasta, vence), DELETE ON labden.intentos TO labden_auth` y
+  nada más; la prueba 28 lo comprueba por columna.
   Hoy `labden_auth` no tiene ningún privilegio sobre `intentos`, `retos_webauthn`, `codigos_respaldo` ni
   `concesiones_alta`, y una prueba de P3 lo exige
   (`pruebas/con-base/factores-y-enlaces.prueba.ts`, líneas 299 a 318). Esa prueba se **edita a propósito**: `intentos`
@@ -270,7 +275,7 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 15.
   laboratorios con relación activa de la persona de esa sesión, lo mismo que ya da `laboratorios_de_sesion_pendiente()`.
   Amplía la lista cerrada de ADR-0008 §12 y va declarada ahí con una nota fechada.
 - Los eventos de la cuenta de T12.
-- Sin tablas nuevas. `labden_app` no gana nada. `sesion_vigente()` y `sesion_actual()` siguen sin ejecutarse por ella.
+- Sin tablas nuevas (solo la columna `turno_hasta` de `intentos`). `labden_app` no gana nada. `sesion_vigente()` y `sesion_actual()` siguen sin ejecutarse por ella.
 - **Si falta algo al construir** (por ejemplo, una función para contar enlaces por cuenta sin leer su contenido), se
   agrega en 0012 antes de fusionarla; una vez fusionada no se edita (`AGENTS.md` §4).
 
@@ -375,7 +380,7 @@ nombre su ID (GEN, ACC o ASVS), como pide ACC-010.
 | 4 | Contraseña filtrada: se rechaza; el servicio de filtradas caído la acepta con la lista local y anota el evento | ASVS 6.2.12 (desviación aceptada) | sb con puerto falso, y cb para el evento |
 | 5 | Cola de cálculo: orden lugar, reserva, cálculo; sin lugar responde 503 con `Retry-After` y **ningún contador sube**; el cupo por origen impide llenarla; `UV_THREADPOOL_SIZE` distinto de N + 4 impide arrancar; N × 46 MiB por encima del 80 % de `process.constrainedMemory()` impide arrancar | ADR-0008 §1; sección 14 | sb |
 | 6 | Origen: 0 saltos usa el socket; N saltos usa la entrada N desde la derecha; menos entradas o entrada inválida, 400; `::ffff:` como IPv4; IPv6 por /64; un `X-Forwarded-For` inventado a la izquierda no cambia el contador | GEN-033; ADR-0008 §3.1 | sb y cb |
-| 7 | Arranque: no arranca sin `LABDEN_BD_AUTH_URL`, con otra cuenta, con `rolsuper` o `rolbypassrls`, sin TLS fuera de local, sin los tiempos de la cuenta, con `log_parameter_max_length` distinto de 0, con `pgaudit.log_parameter` en `on` (P6), sin `LABDEN_SECRETO_FRENO` o con uno de menos de 32 bytes, con `local` y `NODE_ENV=production`, con base no local, con variables de plataforma, sin `crypto.argon2` (la prueba quita la función para simularlo y ve que el arranque falla de verdad; `engines` solo frena a `npm`, no a un `node` directo ni a una imagen con otro Node: `revisor-seguridad`, revisión de P5-0) | GEN-150, GEN-132; ADR-0008 §1 y §3.1 | sb y cb |
+| 7 | Arranque: no arranca sin `LABDEN_BD_AUTH_URL`, con otra cuenta, con `rolsuper` o `rolbypassrls`, sin TLS fuera de local, sin los tiempos de la cuenta, con `log_parameter_max_length` distinto de 0, con `pgaudit.log_parameter` en `on` (P6), sin `LABDEN_SECRETO_FRENO` o con uno de menos de 32 bytes, con el intervalo o el retraso máximo del turno cambiados fuera de `local`, con `local` y `NODE_ENV=production`, con base no local, con variables de plataforma, sin `crypto.argon2` (la prueba quita la función para simularlo y ve que el arranque falla de verdad; `engines` solo frena a `npm`, no a un `node` directo ni a una imagen con otro Node: `revisor-seguridad`, revisión de P5-0) | GEN-150, GEN-132; ADR-0008 §1 y §3.1 | sb y cb |
 | 8 | **La API no tiene la clave de `labden_auth`:** su esquema de configuración no acepta ninguna variable de esa cuenta; la regla de lint rechaza nombrarla en `apps/api/**`; con la API levantada solo con la URL de `labden_app`, conectarse como `labden_auth` con esa clave falla por autenticación; **una variable desconocida de `labden_auth` puesta en el entorno de la API no llega a ningún objeto de configuración** (`z.object` descarta en silencio, así que se comprueba el objeto resultante, no solo el esquema; `auditor-fable`) | ADR-0002 condición 2; plan general P5 | sb y cb |
 | 9 | Freno: N peticiones simultáneas con contraseña mala no pasan del tope, por cuenta y por origen, con y sin fila previa en `intentos`, mezclando aciertos y fallos; **el segundo intento tras un solo fallo no se frena** (`espera_hasta` nula, F8). D-P5-2 ya está decidida (T6b) | GEN-033; ADR-0008 §3 y Consecuencias | cb |
 | 10 | (según D-P5-2, decidida: el tope por origen retrasa y evalúa, T6b; esta prueba es de la cuenta) Durante la espera de la cuenta ningún intento se evalúa (ni con la contraseña correcta) y los intentos no la alargan; un acierto reinicia la cuenta; un intento frenado por origen no sube la cuenta; con la cola llena, el 503 no sube nada | GEN-033; ASVS 6.1.1, 6.3.1 | cb |
@@ -441,7 +446,7 @@ de ADR-0003 **no cabe en P5**: invitar es de P8 (ACC-050); se anota como deuda d
 | 56 | La sexta fila `pendiente` viva responde `429 DEMASIADOS_INTENTOS` con el mismo cuerpo que un frenado; la del dueño sigue; el tope por hora queda anotado para P6 | F9; ADR-0008 §2.4 | cb (P5a) |
 | 57 | Fijar la contraseña por enlace es atómico: una contraseña rechazada (regla o filtrada) **no consume el enlace**; Argon2id corre fuera de la transacción; consumir, credencial, cierre de sesiones y freno van juntos o ninguno | F7 | cb (P5b) |
 | 58 | `/interno/*` sin identidad responde 401 (no 403 de antifalsificación); con identidad, el POST de la API pasa sin `Origin` ni token; las rutas públicas y con sesión de `/auth/*` siguen exigiendo antifalsificación; el registro de rutas conoce `PUBLICA`, `CON_SESION` e `INTERNA` | P3; GEN-043 | sb y cb (P5c) |
-| 59 | **Ráfaga en paralelo desde una dirección pasada del tope** (condición de David en D-P5-2). El turno vive en la base con `clock_timestamp()`, así que la prueba corre con esperas reales e intervalo y retraso máximo reducidos por configuración solo de prueba (por ejemplo 200 ms y 1 s), no con un reloj falso de la aplicación. Con la dirección pasada del tope: 40 peticiones simultáneas repartidas en dos instancias contra la misma base (el turno es global) se evalúan una por intervalo como mucho, con no más de 5 turnos pendientes; las que no caben reciben `429` con `Retry-After` sin subir contadores **ni avanzar el turno** (tras 1.000 rechazadas, el turno guardado nunca pasa de ahora + retraso máximo, y al pasar ese retraso una petición nueva obtiene turno); la sexta en espera de una dirección en una instancia recibe `429`; con el tope global de espera lleno, la siguiente que necesitaría esperar recibe `503`; **con 10 direcciones pasadas del tope y 5 en espera cada una, una petición de una dirección limpia entra sin `503`** (la espera no ocupa la cola de cálculo); las que esperan no tienen conexión de la base tomada (se cuentan las conexiones del pool); una contraseña correcta con turno entra; una cuenta en espera no se evalúa **y no gasta el turno**; una petición cancelada mientras espera suelta su cupo; dos direcciones no comparten turno; sin lugar en la cola al despertar, `503` y el intento se devuelve; en un minuto se evalúan como máximo 60 s / intervalo | GEN-033 (b); D-P5-2; T6b | cb (P5a) |
+| 59 | **Ráfaga en paralelo desde una dirección pasada del tope** (condición de David en D-P5-2). El turno vive en la base con `clock_timestamp()`, así que la prueba corre con esperas reales e intervalo y retraso máximo reducidos por configuración solo de prueba (por ejemplo 200 ms y 1 s; el servicio la acepta solo con `LABDEN_ENTORNO=local` y no arranca con ella en otro entorno, prueba 7), no con un reloj falso de la aplicación. Con la dirección pasada del tope: 40 peticiones simultáneas repartidas en dos instancias contra la misma base (el turno es global) se evalúan una por intervalo como mucho, con no más de 5 turnos pendientes; las que no caben reciben `429` con `Retry-After` sin subir contadores **ni avanzar el turno** (tras 1.000 rechazadas, el turno guardado nunca pasa de ahora + retraso máximo, y al pasar ese retraso una petición nueva obtiene turno); la sexta en espera de una dirección en una instancia recibe `429`; con el tope global de espera lleno, la siguiente que necesitaría esperar recibe `503`; **con 10 direcciones pasadas del tope y 5 en espera cada una, una petición de una dirección limpia entra sin `503`** (la espera no ocupa la cola de cálculo); las que esperan no tienen conexión de la base tomada (se cuentan las conexiones del pool); una contraseña correcta con turno entra; una cuenta en espera no se evalúa **y no gasta el turno**; una petición cancelada mientras espera suelta su cupo; dos direcciones no comparten turno; sin lugar en la cola al despertar, `503` y el intento se devuelve (con la cuenta en 3 fallos, queda en 3); con un tope de espera lleno, ni el turno ni `fallos` cambian; en un minuto se evalúan como máximo 60 s / intervalo | GEN-033 (b); D-P5-2; T6b | cb (P5a) |
 | 60 | **`mis_laboratorios()` para `labden_auth`** (condición de David en D-P5-3): con la cookie de Ana, devuelve solo los laboratorios donde Ana tiene relación `activa`; ninguno donde esté `suspendida` o `baja`, ninguno de Beto (otra persona con laboratorios propios), nada con una fila `pendiente`, en acompañamiento, sin sesión, con la sesión vencida, inactiva o de una cuenta desactivada; **con una fila retirada dentro de la gracia la ruta no devuelve lista y responde como sin sesión** (como renovar y elegir, D-P5-13; la función por sí sola sí la ve, porque `sesion_vigente()` acepta la gracia, y la prueba lo deja fijado); elegir un laboratorio donde Ana está suspendida o dada de baja responde igual que uno inexistente; `labden_auth` no puede llamarla para otra persona (no recibe argumentos) | GEN-006, GEN-102; D-P5-3 | cb (P5a) |
 | 61 | **Verificación del token de Google con `jose`** (condición de David en D-P5-4), con llaves y tokens generados en la prueba. Lista cerrada de algoritmos (solo `RS256`): rechaza `alg: none`, `HS256` firmado con la llave pública como secreto y cualquier otro algoritmo. Rechaza la firma alterada, el emisor distinto, la audiencia errónea (también como arreglo con otra audiencia), el token vencido, **el token sin `exp`** (se exige con `requiredClaims`) y el que trae `iat` o `nbf` en el futuro, con la tolerancia de reloj fija; rechaza `email_verified` ausente o falso y un correo que no coincide **exacto** con la lista cerrada (mayúsculas, prefijo o sufijo de más); rechaza las cabeceras `jwk`, `jku`, `x5u` y `crit`, y el `kid` ausente o desconocido. **Rotación de llaves:** un token firmado con la llave nueva se acepta tras refrescar el juego de llaves; uno firmado con una llave retirada se rechaza una vez vencida la caché, cuya antigüedad máxima queda fija; un `kid` desconocido no provoca más de un refresco por intervalo. **Servidor de llaves caído, vacío o malformado: 401** (falla cerrado). La dirección del servidor de llaves es fija en el código, con HTTPS, y no se configura por entorno. Ningún archivo fuera del módulo envoltorio importa `jose` (regla de lint o prueba de importaciones) | A2; ADR-0008 §5, §6 y §10; D-P5-4 | sb (P5c) |
 
@@ -500,7 +505,8 @@ Es cambio grande (`GRANT` nuevo en 0012 y, en su caso, tabla y función en 0013)
 
 ## 10. Orden de trabajo
 
-1. **P5-0:** subir `engines`; comprobación de `crypto.argon2` (solo `package.json`, alto, con OK de David).
+1. **P5-0:** subir `engines` (solo `package.json` y su lock, alto, con OK de David); la comprobación de `crypto.argon2`
+   al arrancar va en P5a (prueba 7).
    **Puertas** (propuesta del agente, `auditor-fable` F1 y `auditor-de-plan` P1): D-P5-2 y D-P5-3 contradicen un ADR
    aceptado (ADR-0008 §3 y §6), así que `AGENTS.md` §3 manda detener esa parte hasta una nota fechada de David. D-P5-2
    se cierra antes del paso 2.3 (pruebas 9 a 11 y el freno); D-P5-3 y D-P5-12, antes de 0012 y de la prueba 15; D-P5-1 y
@@ -539,7 +545,8 @@ Es cambio grande (`GRANT` nuevo en 0012 y, en su caso, tabla y función en 0013)
   contraseñas de `db/roles.ts` frente a `pgaudit`, el balanceador, la identidad de Cloud Run entre servicios, el número
   real de saltos de confianza (se mide en staging), y si `apps/auth` corre con instancia mínima para que la purga y el
   vaciado de la bandeja vivan. `labden_auth` conecta igual que la API; lo que se decida allí vale para las dos.
-  También: el tamaño de la instancia de `apps/auth` (fija N, sección 14), la versión de Node de la imagen (24.7 o
+  También: el tamaño de la instancia de `apps/auth` (fija N, sección 14), su concurrencia (el tope de peticiones en
+  espera de T6b va por debajo, con margen), la versión de Node de la imagen (24.7 o
   mayor; `engines` no la comprueba fuera de `npm`) y cómo se rota `LABDEN_SECRETO_FRENO` (T6).
 - **P7 (límite por dirección, fila 5):** el tope por /64 de T6b no frena a quien tiene un bloque IPv6 mayor (un /48);
   el límite de P7 debería sumar un nivel por bloque mayor y anotarlo en `docs/AMENAZAS.md` (⚪ de `revisor-seguridad`,
@@ -584,7 +591,7 @@ progresión de la espera del freno `min(15 min, 15 s × 2^(fallos − 5))`; tope
 5 s y tope de 10.000 filas sin procesar; retención de una sesión retirada de 24 horas después de su `vence`; largo
 máximo de 256 caracteres. David los aceptó como punto de partida el 2026-12-13 (D-P5-9), y el retraso máximo de 10 s
 por dirección (D-P5-2). **Números nuevos de T6b y de esta sección, propuesta del agente sin el OK de David:** turno de
-2 s por dirección pasado el tope, cupo de 5 y tope de 200 peticiones en espera por instancia, `UV_THREADPOOL_SIZE` de
+2 s por dirección pasado el tope, cupo de espera de 5 por dirección y tope de 200 peticiones en espera por instancia, `UV_THREADPOOL_SIZE` de
 N + 4, largo mínimo de 32 bytes del secreto del freno y el 80 % de la memoria de la instancia como techo de la cola.
 
 **Memoria de la cola en el peor caso** (David, 2026-12-13): 50 cálculos simultáneos × 46 MiB = **2.300 MiB (unos
@@ -696,17 +703,22 @@ T4 queda igual.
    entera**: el turno no avanza, ningún contador sube, no se evalúa y responde `429 DEMASIADOS_INTENTOS` con
    `Retry-After`. Es el «reintenta». Así una ráfaga rechazada no empuja el turno hacia adelante (el turno guardado nunca
    pasa de ahora + 10 s) y golpear una cuenta en espera no gasta los turnos de la dirección. Todas las instancias
-   juntas evalúan como máximo **un intento cada 2 s por dirección**, con no más de 5 turnos pendientes (10 s / 2 s). La
-   columna del turno la decide 0012 con su prueba.
+   juntas evalúan como máximo **un intento cada 2 s por dirección**, con no más de 5 turnos pendientes (10 s / 2 s). El
+   turno va en una columna propia, `turno_hasta` (sección 5).
 2. **La espera no ocupa la cola de cálculo** (corrige el hallazgo 1 de `revisor-seguridad`, ronda 1 del PR del plan).
-   Quien tiene turno confirma la transacción, suelta la conexión y duerme **sin** lugar en la cola de 50 de T4 y sin
-   conexión de la base. La espera cuenta contra dos topes en memoria, aparte de la cola: el **cupo de 5 por dirección**
+   Quien obtiene un turno que obliga a esperar revisa los dos topes de abajo **antes de confirmar**: si alguno está
+   lleno, deshace la transacción (ni el turno ni los contadores cambian) y responde; si no, confirma, suelta su lugar de
+   la cola y la conexión, y duerme **sin** lugar en la cola de 50 de T4 y sin conexión de la base. La espera cuenta contra dos topes en memoria, aparte de la cola: el **cupo de 5 por dirección**
    (la sexta petición en espera de la misma dirección en esa instancia recibe `429` sin tocar nada) y un **tope global
    de 200 peticiones en espera por instancia** (al llenarse, la siguiente que necesitaría esperar recibe `503` con
-   `Retry-After`, también sin tocar nada). Las direcciones por debajo del tope nunca esperan, así que esos topes no les
+   `Retry-After`, también sin tocar nada). Cada petición dormida ocupa una de las peticiones simultáneas de la
+   instancia, así que el tope de espera tiene que quedar por debajo de la concurrencia de la instancia, con margen (con
+   la de Cloud Run por omisión, 80, el 200 no protege): el número final sale del plan de despliegue (sección 12). Las
+   direcciones por debajo del tope nunca esperan, así que esos topes no les
    afectan: llenar la espera con muchas direcciones no deja sin servicio a las demás. Al despertar, toma lugar en la
-   cola de cálculo con el mismo tiempo límite de T4; si no lo obtiene, responde `503` y **devuelve el intento** a los
-   contadores de origen y de cuenta con la misma operación que el acierto (el turno ya usado se pierde). Una petición
+   cola de cálculo con el mismo tiempo límite de T4; si no lo obtiene, responde `503` y **devuelve el intento**: deshace solo
+   su propia reserva, restando 1 a `fallos` en origen y en cuenta sin tocar `espera_hasta` (no es la operación del
+   acierto, que reinicia la cuenta y dejaría a un atacante borrar los fallos de la víctima). El turno ya usado se pierde. Una petición
    cancelada mientras espera suelta su cupo.
 
 **Máximo de intentos evaluados por dirección** (lo pide David; con los números de partida, se mide):
@@ -846,6 +858,9 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
   cuenta en espera; tope global de espera), números del agente separados de los de David (secciones 14 y 15b, ADR-0008,
   `docs/AMENAZAS.md`), pruebas 5, 7, 9, 10 y 59 a 61, T4 (`UV_THREADPOOL_SIZE` de N + 4 y techo de memoria), T6
   (largo y versión del secreto), secciones 3 (P5-0), 10, 12 y 15, y la fila de `docs/DECISIONES-DISCREPANCIAS-SPEC.md`.
+- 2026-12-13: correcciones menores de la ronda 2 (sin ronda nueva): sección 10 (P5-0), sección 14 (cupo de espera),
+  T4 y T6b (topes antes de confirmar, soltar el lugar, devolver solo la propia reserva, concurrencia de la instancia),
+  sección 5 (`turno_hasta`), secciones 12 y pruebas 7 y 59; una frase de `docs/AMENAZAS.md`.
 
 ## 22. Condiciones de las auditorías (ronda 1)
 
