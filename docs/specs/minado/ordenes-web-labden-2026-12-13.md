@@ -12,7 +12,8 @@
 
 - **SPEC contrastada:** `docs/specs/SPEC-GENERAL.md` 0.1. No existe SPEC-ORDENES.
 - **Decisiones leídas:** `docs/DECISIONES-DISCREPANCIAS-SPEC.md` (ninguna toca órdenes).
-- **Autorización del minado:** David, 2026-12-13 (D-CLI-01, según el encargo de la sesión principal).
+- **Autorización del minado:** David, 2026-12-13, dictada en la sesión del carril B (se anota como D-CLI-01 en
+  `SPEC-CLIENTES.md`).
 - **Todo se leyó desde Git** (`show`, `grep`, `ls-tree`). No se escribió nada en los repos de origen.
 - **Archivos sensibles saltados:** ninguno (no se abrió ninguno de las rutas prohibidas).
 - **Aviso:** `orders/urgency.logic.ts:38-55` y algunos comentarios del código traen identificadores, números de orden
@@ -280,9 +281,10 @@ precios del segmento del cliente y su descuento; si ningún concepto tiene preci
 - `service.ts:774-808`; `recompute.ts`; `repository.ts:242-313` ·
   `tests/orders/price-authority-baseline.spec.ts` · por validar.
 
-**MIN-ORD-032 (requisito)** CUANDO crea personal con `orders.edit_pricing` una orden `fija` o `removible` ENTONCES se
-guarda el importe que manda la pantalla, con sus descuentos, ajustes y días de crédito.
-- Ver RIE-02. · `service.ts:807, 818` · por validar.
+**MIN-ORD-032 (requisito)** CUANDO crea personal con `orders.edit_pricing` una orden `fija`, `removible` o `implanto`
+(los tipos sin precio fijado por el servidor) ENTONCES se guarda el importe que manda la pantalla, con sus
+descuentos, ajustes y días de crédito.
+- Ver RIE-02. · `service.ts:776, 807, 818`; `dom/work-types.data.ts:63, 77, 116` · por validar.
 
 **MIN-ORD-033 (requisito)** CUANDO se edita ENTONCES el importe guardado **se congela**, salvo que cambie el trabajo
 (se recalcula) o quien tiene alcance completo escriba un precio manual marcado como tal.
@@ -358,7 +360,7 @@ evento, en la misma transacción que el cambio (el alta no: RIE-11).
 **MIN-ORD-046 (requisito)** CUANDO se consulta el historial ENTONCES se muestran creación, ediciones (antes y después
 por campo; de textos libres solo «cambió»), estados, precio, archivo, estaciones y archivos; el dentista no ve
 archivo, estaciones, adjuntos ni motivos, ni lo anterior a que se le asignara la orden.
-- `history-view.logic.ts`; `history.repository.ts`; `history-diff.logic.ts` ·
+- `history-view.logic.ts:107`; `history.repository.ts:9, 46`; `history-diff.logic.ts:46` ·
   `tests-db/orders/history-read.spec.ts` · por validar.
 
 **MIN-ORD-047 (requisito)** CUANDO se archiva ENTONCES la orden sale de listas, estadísticas y calendario sin cambiar
@@ -465,7 +467,7 @@ Eventos de bitácora de órdenes (`audit-actions.ts`): `order.create` (y `.FAILE
 
 | ID | Evidencia | Caso concreto (entrada → daño) |
 |---|---|---|
-| RIE-01 | `service.ts:1771-1825` | Orden en serie **En revisión**: un usuario de Producción, sin permiso de aprobar, «completa estación» → pasa a En proceso, o a Entregada si era la última (se sella entrega y cobro y se avisa al dentista). Salta aprobación y Terminada. |
+| RIE-01 | `service.ts:1771-1825` | Orden en serie **En revisión**: un usuario con permiso de cambiar estado «completa estación» → pasa a En proceso, o a Entregada si era la última (se sella entrega y cobro y se avisa al dentista). Salta aprobación y Terminada. |
 | RIE-02 | `service.ts:807`; `validators.ts:111` | Alta de laboratorio con `estimatedValue` «-500» o cualquier cifra → se guarda tal cual, sin evento de precio. Un texto no numérico acaba en error 500. |
 | RIE-03 | `order.rules.ts:51-59`; `routes.ts:484-495`; `modules/finance/analytics.ts:56,103,146,217,270,363` | El dentista archiva su orden Entregada sin pagar → las consultas de finanzas filtran `archived=false` y deja de aparecer. |
 | RIE-04 | `service.ts:1512-1527`; `routes.ts:497-508` | El laboratorio archiva una orden; el dentista llama a «desarchivar» (sin regla de estado) → vuelve al tablero. |
@@ -534,7 +536,7 @@ Eventos de bitácora de órdenes (`audit-actions.ts`): `order.create` (y `.FAILE
 | Estado inicial | En revisión | En revisión (también) |
 | Aprueba | — | quien tenga cambiar estado o aprobar (puede ser la misma persona que la capturó) |
 | Dentista de la orden | él | opcional |
-| Precio | servidor | navegador si tiene permiso de precio y es `fija`/`removible`; si no, servidor |
+| Precio | servidor | navegador si tiene permiso de precio y es `fija`, `removible` o `implanto`; si no, servidor |
 | Descuentos, ajustes, días de crédito | se descartan | solo con permiso de precio |
 | Técnico | automático | elegible o automático |
 | Fecha | queda además como «fecha solicitada» | fecha a secas |
@@ -606,21 +608,24 @@ Sí se borra: MIN-ORD-048, y al purgar un laboratorio completo.
 
 ## 10. Buenas prácticas genéricas de LID
 
-Anonimizadas, de su spec de órdenes. Son ideas, no reglas para 2.0 (no se verificó su código).
+Anonimizadas, de su spec de órdenes. Son ideas, no reglas para 2.0 (no se verificó su código). Cada una cita la
+línea de `specs/13-ordenes/spec.md` del repo LID (rama `dev`, `6cf92988`) de donde sale.
 
-- Estado general **derivado** de hechos (revisión, producción, entrega, cancelación), no un campo que alguien pisa.
-- Revisión con **devolución y motivo**: la orden vuelve corregida a revisión; el cliente ve un estado propio y
-  comprensible, distinto de los estados internos.
-- **Versión esperada y llave de idempotencia obligatorias** en toda escritura.
-- Historial y versiones **de solo anexar**, reforzado por la base y no solo por la aplicación.
-- Cancelar exige motivo (de catálogo), se prohíbe tras Terminada y libera lo que dependía (reservas, unidades).
-- La base también impide las transiciones prohibidas.
-- Importes y datos de pacientes con permisos propios, también en exportaciones e impresiones.
-- Sin precio completo no se aprueba: se nombra qué falta y quién puede resolverlo.
-- Fecha deseada por el cliente separada de la fecha comprometida, con historial de cambios y motivo.
-- Orden cerrada: no admite notas ni archivos nuevos; sigue legible.
-- Alertas de atraso y de «sin avance» con umbral configurable y **sin valor de fábrica**.
-- Respuestas en orden fijo: sin sesión, sin permiso, datos inválidos.
+- Estado general **derivado** de hechos (revisión, producción, entrega, cancelación), no un campo que alguien pisa
+  (`:49`).
+- Revisión con **devolución**: la orden devuelta se corrige y vuelve a revisión; el cliente ve un estado propio y
+  comprensible, distinto de los estados internos (`:34`, `:115`).
+- **Versión esperada y llave de idempotencia obligatorias** en toda escritura (`:87`).
+- Historial y versiones **de solo anexar** (`:55`, `:93`).
+- Cancelar exige motivo, se prohíbe tras Terminada y libera lo que dependía (reservas, unidades) (`:35`, `:36`,
+  `:70`).
+- La base también impide una cancelación prohibida (`:95`).
+- Importes y datos de pacientes con permisos propios, también en exportaciones (`:53`, `:86`).
+- Un concepto sin precio deja la cotización sin total, y el rechazo dice quién puede resolverlo (`:58`, `:104`).
+- Fecha propuesta separada de la fecha comprometida, con historial de cambios y motivo (`:99`).
+- Orden cerrada: no admite notas ni archivos nuevos; sigue legible (`:109`).
+- Lista de órdenes «sin avance» y conteo de días de atraso (`:84`, `:85`).
+- Respuestas en orden fijo: sin sesión, sin permiso, datos inválidos (`:112`).
 
 ## 11. Contraste: lo demás
 

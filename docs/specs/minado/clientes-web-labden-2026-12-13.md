@@ -1,7 +1,7 @@
 # Minado: clientes del laboratorio (CLI) en Web-LABDEN
 
 Evidencia para que David decida. No es una SPEC aprobada. Todo lo minado está **«por validar»**.
-Autorización: David, 2026-12-13 (D-CLI-01).
+Autorización: David, 2026-12-13, dictada en la sesión del carril B (se anota como D-CLI-01 en `SPEC-CLIENTES.md`).
 
 ## 1. Encabezado
 
@@ -512,21 +512,22 @@ El aislamiento en la base de estas tablas ya está minado: MIN-TEN-010, MIN-TEN-
 
 ## 9. Buenas prácticas genéricas de LID (anonimizadas)
 
-Solo como ideas; no son reglas de 2.0.
+Solo como ideas; no son reglas de 2.0. Cada una cita la línea de `specs/08-dentistas/spec.md` del repo LID
+(rama `dev`, `6cf92988`) de donde sale; es una spec escrita por ingeniería inversa, no se verificó su código.
 
-- El **cliente** (cuenta comercial) y el **dentista** son registros distintos entre sí y del usuario que entra.
-- El tipo de cliente no cambia una vez creado y la orden no cambia de cliente.
-- Las condiciones comerciales solo viajan a quien tiene permiso de ver importes, y se editan aparte.
-- Duplicados detectados por código y nombre normalizado, con la misma regla en alta, edición e importación.
-- Edición con número de revisión (la segunda edición simultánea se rechaza) y comandos repetibles sin duplicar.
-- Estados comerciales y sus transiciones como configuración, sin valores escritos en el código; la base los repite.
-- Cambios de estado con motivo; vincular y desvincular conserva el historial de órdenes.
+- El **cliente** (cuenta comercial) y el **dentista** son registros distintos entre sí y del usuario que entra
+  (`:17`).
+- El tipo de cliente no cambia una vez creado y la orden no cambia de cliente (`:90`).
+- Las condiciones comerciales solo viajan a quien tiene permiso de ver importes, y se editan aparte (`:66`, `:80`).
+- Duplicados detectados por código y nombre normalizado, con la misma regla en alta, edición e importación (`:91`).
+- Edición con número de revisión (la segunda edición simultánea se rechaza) y comandos repetibles sin duplicar
+  (`:79`, `:100`).
+- Estados comerciales y sus transiciones como configuración, sin valores escritos en el código (`:96`).
+- Cambios de estado con motivo (`:82`); se puede vincular y desvincular un dentista de un cliente (`:85`).
 - Importación con plantilla, validación sin efectos, todo o nada, filtro de archivos peligrosos y bitácora también
-  de lo rechazado.
-- Varios contactos por cliente, con un responsable de cobro que no se puede desactivar sin reemplazo.
-- Cada alta, edición y cambio de vínculo o condición deja bitácora.
-- Huecos que allá mismo se reconocen y conviene evitar: aviso de duplicado solo en pantalla, y el cliente sin forma
-  de editar su propia ficha.
+  de lo rechazado (`:92`, `:94`, `:108`).
+- Varios contactos por cliente, con un responsable de cobro que no se puede desactivar (`:41`, `:83`).
+- Cada alta, edición y cambio deja bitácora (`:103`).
 
 ## 10. Preguntas concretas
 

@@ -194,8 +194,9 @@ Formato: **ID** · regla · dónde · prueba (archivo que existe; no leído). «
   `ORD/price-freeze.logic.ts:6-31`, `162-189`; `ORD/service.ts:1212-1225`. Prueba: `tests-db/pricing/edit-freeze`.
 - **MIN-CAT-030** (requisito) CUANDO la orden es `oclusal` u `ortodoncia` ENTONCES el precio lo pone el servidor
   para todos; no hay precio manual del total. `work-types.data.ts:96-102`, `133-136`; `ORD/service.ts:776-792`.
-- **MIN-CAT-031** (requisito) CUANDO el laboratorio con permiso escribe precio manual (fija, removible, implanto)
-  ENTONCES es el total final, retira la urgencia y queda en la bitácora de la orden.
+- **MIN-CAT-031** (requisito) CUANDO el laboratorio con permiso escribe precio manual **al editar** una orden
+  (fija, removible, implanto) ENTONCES es el total final, retira la urgencia y queda en la bitácora de la orden.
+  En el alta no: el importe que manda el navegador se guarda sin esa marca ni ese rastro (R1).
   `ORD/price-freeze.logic.ts:141-160`.
 - **MIN-CAT-032** (requisito) CUANDO el dentista, o personal sin permiso de precio, crea la orden ENTONCES el
   servidor calcula con el catálogo y descarta descuentos y ajustes de línea que manden.
