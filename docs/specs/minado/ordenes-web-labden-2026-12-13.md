@@ -12,8 +12,8 @@
 
 - **SPEC contrastada:** `docs/specs/SPEC-GENERAL.md` 0.1. No existe SPEC-ORDENES.
 - **Decisiones leídas:** `docs/DECISIONES-DISCREPANCIAS-SPEC.md` (ninguna toca órdenes).
-- **Autorización del minado:** David, 2026-12-13, dictada en la sesión del carril B (se anota como D-CLI-01 en
-  `SPEC-CLIENTES.md`).
+- **Autorización del minado:** David, 2026-12-13, dictada en la sesión del carril B (decisión D-CLI-01 del paquete
+  de `SPEC-CLIENTES.md`, que llega en otro PR del mismo carril).
 - **Todo se leyó desde Git** (`show`, `grep`, `ls-tree`). No se escribió nada en los repos de origen.
 - **Archivos sensibles saltados:** ninguno (no se abrió ninguno de las rutas prohibidas).
 - **Aviso:** `orders/urgency.logic.ts:38-55` y algunos comentarios del código traen identificadores, números de orden

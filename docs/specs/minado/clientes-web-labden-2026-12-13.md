@@ -1,7 +1,8 @@
 # Minado: clientes del laboratorio (CLI) en Web-LABDEN
 
 Evidencia para que David decida. No es una SPEC aprobada. Todo lo minado está **«por validar»**.
-Autorización: David, 2026-12-13, dictada en la sesión del carril B (se anota como D-CLI-01 en `SPEC-CLIENTES.md`).
+Autorización: David, 2026-12-13, dictada en la sesión del carril B (decisión D-CLI-01 del
+paquete de `SPEC-CLIENTES.md`, que llega en otro PR del mismo carril).
 
 ## 1. Encabezado
 
@@ -72,7 +73,7 @@ Solo se le ocultan descuento y segmento. La pantalla esconde el directorio, pero
 
 **R-CLI-4. El descuento del dentista no lo garantiza el servidor en todos los casos.**
 `api/modules/orders/service.ts:776-808`, `shared/src/domain/orders/computeOrderCost.ts:91,113`.
-Entrada: personal con `orders.edit_pricing` crea una orden de fija o removible y el navegador manda un importe
+Entrada: personal con `orders.edit_pricing` crea una orden de fija, removible o implanto y el navegador manda un importe
 sin el descuento (o con otro).
 Daño: se guarda el importe del navegador; el cobro no corresponde a la condición del cliente. Además, el cálculo
 usa números de coma flotante (choca con GEN-140 en ambos puntos).
