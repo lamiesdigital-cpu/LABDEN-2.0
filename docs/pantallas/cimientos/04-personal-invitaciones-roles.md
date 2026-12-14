@@ -40,7 +40,8 @@ puesto (D-ACC-9), ni con qué otros laboratorios trabaja (ACC-002).
 ## 4.1 El equipo (lista)
 
 **Quién la ve:** «gestionar el equipo» o quien administra los accesos. Quien administra los accesos **la ve aunque no
-tenga «gestionar el equipo»** (decidido por David, 2026-12-14, P-PAN-15).
+tenga «gestionar el equipo»** (decidido por David, 2026-12-14, P-PAN-15). ACC-060 todavía pide ese permiso para la
+lista: va en «Para la sesión principal».
 
 | Columna | Quién la ve | Regla |
 |---|---|---|
@@ -128,6 +129,8 @@ maneja quien tiene «gestionar clientes del portal», en 4.7.
 - **Decidido por David (2026-12-14, P-PAN-19):** revocar o reenviar una invitación **de personal pide reconfirmación**.
   Las **del portal** las revoca o reenvía quien tenga «gestionar clientes del portal», **sin reconfirmación** y con una
   pregunta de «¿seguro?» (David lo da por decidido ese día en D-CLI-18; esa decisión todavía no está en `dev`).
+  **Falta en la SPEC:** ACC-052 dice que revoca un titular, y ACC-R04 da a «gestionar clientes del portal» solo
+  invitar, suspender y reactivar. Va en «Para la sesión principal».
 
 | Clave | Estado | Texto (redacción propuesta) |
 |---|---|---|
@@ -342,7 +345,8 @@ de invitar, invitaciones y roles.**
    reinicio de segundo factor» con una fila de ejemplo (Dora Prueba, pedida hoy, vence en 72 horas, botón «Reiniciar
    su segundo factor»). En la fila de Ana (ella misma) no hay acciones sobre sus accesos.
 2. **Ficha de una persona** (Bruno). Datos de trabajo editables: «Nombre en el laboratorio» (ayuda: «Es el nombre con
-   el que tu laboratorio conoce a esta persona. No cambia su cuenta.») y «Contacto de trabajo» (opcional). Sus roles como
+   el que tu laboratorio conoce a esta persona. No cambia su cuenta.») y «Contacto de trabajo» (opcional, hasta 120
+   caracteres; error: «El contacto puede tener hasta 120 caracteres.»). Sus roles como
    casillas. Menú de acciones: «Dar el permiso de administrar los accesos», «Suspender», «Dar de baja», «Mandarle el
    enlace para cambiar su contraseña», «Cerrar sus sesiones». En la ficha de Carla (suspendida): «Reactivar». En la
    ficha de Fabián: la etiqueta «Permiso de administrar los accesos en pausa» y la acción «Reactivar su permiso de

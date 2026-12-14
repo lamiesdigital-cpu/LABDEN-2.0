@@ -19,7 +19,7 @@
 | 7.2 | Activación del primer operador | El primer operador de la plataforma | Al correr la instalación | 15 minutos, un solo uso | Plan de cimientos A11 y D8; ADR-0008 §9 (6.3.2) |
 | 7.3 | Recuperación de contraseña | La persona dueña de la cuenta | Cuando ella lo pide (guion 3.1) o cuando se lo manda quien administra los accesos (guion 4.5) | 15 minutos, un solo uso | GEN-036, ACC-012, ACC-041 |
 | 7.4 a | Aviso: se pidió el reinicio de tu segundo factor | La persona dueña de la cuenta | En cuanto se crea la solicitud | Sin enlace | ACC-032, D-0008-13 |
-| 7.4 b | Enlace para configurar tu segundo factor | La persona dueña de la cuenta | Al empezar la primera alta, o cuando otra persona le reinició el factor | 15 minutos, un solo uso | ACC-033, ACC-036, D-ACC-18 |
+| 7.4 b | Enlace para configurar tu segundo factor | La persona dueña de la cuenta | Al empezar la primera alta, o cuando otra persona le reinició el factor (ese correo es también el aviso de que la solicitud se atendió) | 15 minutos, un solo uso | ACC-032, ACC-033, ACC-036, D-ACC-18 |
 | 7.4 c | Aviso: cerraron tus sesiones en un laboratorio | La persona afectada | Cuando quien administra los accesos cierra sus sesiones | Sin enlace | ACC-057 |
 | 7.4 d | Aviso: cambiaron los contactos de rescate | Quienes administran los accesos y los contactos anteriores | Al cambiar los contactos | Sin enlace | LAB-016 |
 
@@ -118,17 +118,19 @@ cuenta con qué laboratorios trabaja).
 ### b) Enlace para configurar tu segundo factor
 
 **Regla:** la primera alta de un segundo factor, y el alta después de que otra persona lo reinició, exigen abrir antes
-un enlace de un solo uso que llega al correo y vence a los 15 minutos (ACC-033, ACC-036). El enlace **solo sirve en el
-navegador y en la sesión donde se pidió** (ADR-0008 §4). Pedir otro: como máximo 1 cada 5 minutos (D-ACC-22).
+un enlace de un solo uso que llega al correo y vence a los 15 minutos (ACC-033, ACC-036). El enlace que **la persona
+pide desde su sesión** (M-7.41) solo sirve en el navegador y en la sesión donde se pidió (ADR-0008 §4). Pedir otro:
+como máximo 1 cada 5 minutos (D-ACC-22).
 
 | Clave | Caso | Asunto | Texto (redacción propuesta) |
 |---|---|---|---|
 | M-7.41 | La persona empezó el alta | «Tu enlace para configurar el segundo factor» | «Hola: para configurar tu segundo factor en LABDEN, abre este enlace **en el mismo navegador donde lo pediste**: [Continuar]. Vence en 15 minutos y sirve una sola vez. Si no lo pediste tú, no lo abras y cambia tu contraseña.» |
 | M-7.42 | Otra persona le reinició el factor | «Reiniciaron tu segundo factor» | «Hola: tu segundo factor de LABDEN se reinició porque lo pediste. Para configurar uno nuevo, entra a LABDEN y abre este enlace **en ese mismo navegador**: [Continuar]. Vence en 15 minutos y sirve una sola vez; si vence, pide otro desde "Mi segundo factor". Si no pediste este reinicio, cambia tu contraseña y habla con tu laboratorio.» |
 
-**Por confirmar con P5b (lectura del agente):** el enlace que el sistema manda al reiniciar (M-7.42) sale cuando la
-persona quizá no tiene sesión abierta, y ADR-0008 §4 ata el enlace a la sesión donde se pidió. Si ese primer enlace no
-se puede usar así, M-7.42 queda como aviso sin enlace y la persona pide el suyo al entrar (M-7.41).
+**El enlace que sale al reiniciar (M-7.42) es distinto de los demás** (ADR-0008 §4): como lo dispara quien administra
+los accesos, no nace atado a una sesión. Lo puede usar **una sesión de esa cuenta abierta después del reinicio** y que
+todavía no tenga factor; al usarlo queda atado a esa sesión. Por eso el texto pide entrar primero. M-7.42 es además el
+aviso que ACC-032 pide mandar a la persona cuando su solicitud se atiende.
 
 ### c) Cerraron tus sesiones en un laboratorio
 
