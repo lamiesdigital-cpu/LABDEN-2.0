@@ -297,10 +297,13 @@ describe('enlaces (ADR-0008 sección 4, GEN-036, Q17)', () => {
 
 describe('las cuatro tablas de P5 y P6 nacen cerradas (T8, Q12)', () => {
   const TABLAS = ['intentos', 'retos_webauthn', 'codigos_respaldo', 'concesiones_alta'];
+  // Plan de P5, sección 5: 0012 abre `intentos` a labden_auth (pruebas/con-base/auth/permisos-p5a.prueba.ts); las otras
+  // tres siguen cerradas hasta P6. Se edita a propósito.
+  const cerradasPara = (cuenta: string) => (cuenta === 'labden_auth' ? TABLAS.filter((t) => t !== 'intentos') : TABLAS);
 
   it('ADR-0008 sección 11 existen y ni labden_app ni labden_auth tienen ningún privilegio, de tabla ni de columna', async () => {
-    for (const tabla of TABLAS) {
-      for (const cuenta of ['labden_app', 'labden_auth']) {
+    for (const cuenta of ['labden_app', 'labden_auth']) {
+      for (const tabla of cerradasPara(cuenta)) {
         const r = await valor<string>(
           base.admin,
           `SELECT count(*) FROM (
@@ -317,8 +320,8 @@ describe('las cuatro tablas de P5 y P6 nacen cerradas (T8, Q12)', () => {
   });
 
   it('ADR-0008 sección 11 sin privilegios, cada intento de leer o escribir falla con la cuenta real', async () => {
-    for (const tabla of TABLAS) {
-      for (const cuenta of ['labden_app', 'labden_auth'] as const) {
+    for (const cuenta of ['labden_app', 'labden_auth'] as const) {
+      for (const tabla of cerradasPara(cuenta)) {
         await base.transaccion(cuenta, async (c) => {
           await rechaza(c, `SELECT count(*) FROM labden.${tabla}`, [], '42501');
           await rechaza(c, `DELETE FROM labden.${tabla}`, [], '42501');
