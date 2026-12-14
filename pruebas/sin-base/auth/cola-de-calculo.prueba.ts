@@ -98,13 +98,15 @@ describe('prueba 5: hilos y memoria al arrancar (T4; sección 14, propuesta acep
     const gib = 1024 ** 3;
     // Sección 14: con 1 GiB, N = 17 cabe y 18 no; con 2 GiB, 35 cabe y 36 no.
     expect(motivosDeHilosYMemoria({ tamano: 17, uvThreadpoolSize: '21', memoriaDisponible: gib })).toEqual([]);
-    expect(motivosDeHilosYMemoria({ tamano: 18, uvThreadpoolSize: '22', memoriaDisponible: gib })[0]).toMatch(/memoria/);
+    expect(motivosDeHilosYMemoria({ tamano: 18, uvThreadpoolSize: '22', memoriaDisponible: gib })[0]).toMatch(
+      /memoria/,
+    );
     expect(motivosDeHilosYMemoria({ tamano: 35, uvThreadpoolSize: '39', memoriaDisponible: 2 * gib })).toEqual([]);
     expect(motivosDeHilosYMemoria({ tamano: 36, uvThreadpoolSize: '40', memoriaDisponible: 2 * gib })[0]).toMatch(
       /memoria/,
     );
-    expect(motivosDeHilosYMemoria({ tamano: 50, uvThreadpoolSize: '54', memoriaDisponible: 512 * 1024 ** 2 })[0]).toMatch(
-      /memoria/,
-    );
+    expect(
+      motivosDeHilosYMemoria({ tamano: 50, uvThreadpoolSize: '54', memoriaDisponible: 512 * 1024 ** 2 })[0],
+    ).toMatch(/memoria/);
   });
 });

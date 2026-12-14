@@ -30,9 +30,9 @@ describe('prueba 3: regla GEN-034', () => {
   });
 
   it('GEN-034 frases de 64 o más se aceptan; sin reglas de composición (ASVS 6.2.5, 6.2.6)', () => {
-    expect(evaluarContrasena('el perro de san roque no tiene rabo porque ramón ramírez se lo ha cortado', contexto).tipo).toBe(
-      'aceptada',
-    );
+    expect(
+      evaluarContrasena('el perro de san roque no tiene rabo porque ramón ramírez se lo ha cortado', contexto).tipo,
+    ).toBe('aceptada');
     expect(evaluarContrasena('todoenminusculassinnumeros', contexto).tipo).toBe('aceptada');
     expect(evaluarContrasena('            espacios  dentro    ', contexto).tipo).toBe('aceptada');
   });

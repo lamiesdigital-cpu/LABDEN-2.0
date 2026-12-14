@@ -5,13 +5,15 @@
   "scripts": {
     "tipos": "tsc --noEmit -p .",
     "build": "tsc -p tsconfig.build.json",
-    "dev": "node --watch src/arranque.ts"
+    "dev": "UV_THREADPOOL_SIZE=54 node --watch src/arranque.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@labden/config": "*",
+    "@labden/contratos": "*",
     "@labden/servidor": "*",
     "hono": "5.0.1",
+    "pg": "8.23.1",
     "zod": "4.6.7"
   }
 }

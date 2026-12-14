@@ -1,7 +1,13 @@
 // Aplicación api de LABDEN 2.0. Lee su configuración del entorno y arma el servidor común (packages/servidor) con el
 // paso de sesión de P4: las rutas con permiso hablan con la base solo por el envoltorio (plan de P4, T1, T2 y T10).
 import { z } from 'zod';
-import { cargarConfiguracion, origen, secretoFuerte } from '@labden/config';
+import {
+  cargarConfiguracion,
+  ErrorDeConfiguracion,
+  origen,
+  secretoFuerte,
+  VARIABLES_DE_LABDEN_AUTH,
+} from '@labden/config';
 import { crearAplicacion, crearRegistro, type DeclararRuta, type SalidaRegistro } from '@labden/servidor';
 import type { GrupoDeConexiones } from './datos/con-sesion.ts';
 import { esLocal, motivoUrlInvalida } from './datos/grupo.ts';
@@ -24,7 +30,17 @@ export const esquemaConfiguracionApi = z.object({
 type Variables = z.infer<typeof esquemaConfiguracionApi>;
 export type ConfiguracionApi = Variables & { local: boolean };
 
+/**
+ * Variables de `labden_auth` que la API nunca acepta (ADR-0002 condición 2; plan de P5, prueba 8): si alguna está en su
+ * entorno, la API no arranca. `z.object` descartaría en silencio una variable desconocida, así que se comprueba aparte.
+ */
 export function cargarConfiguracionApi(entorno: Record<string, string | undefined>): ConfiguracionApi {
+  const ajenas = VARIABLES_DE_LABDEN_AUTH.filter((v) => entorno[v] !== undefined);
+  if (ajenas.length > 0) {
+    throw new ErrorDeConfiguracion(
+      `Configuración inválida, la aplicación no arranca. ${ajenas.map((v) => `${v}: la API no acepta la cuenta del servicio de inicio de sesión`).join('; ')}`,
+    );
+  }
   const variables = cargarConfiguracion(esquemaConfiguracionApi, entorno);
   return { ...variables, local: esLocal(entorno, variables.LABDEN_BD_APP_URL) };
 }

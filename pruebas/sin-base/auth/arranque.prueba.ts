@@ -92,7 +92,10 @@ describe('prueba 7: configuración del servicio de inicio de sesión (GEN-150)',
 
   it('D-P5-2 el intervalo y el retraso máximo del turno solo se cambian en local (prueba 59)', () => {
     const reducidos = { LABDEN_FRENO_INTERVALO_MS: '200', LABDEN_FRENO_RETRASO_MAXIMO_MS: '1000' };
-    expect(cargarConfiguracionAuth({ ...BASE, ...reducidos }).freno).toEqual({ intervaloMs: 200, retrasoMaximoMs: 1000 });
+    expect(cargarConfiguracionAuth({ ...BASE, ...reducidos }).freno).toEqual({
+      intervaloMs: 200,
+      retrasoMaximoMs: 1000,
+    });
     expect(motivo({ ...PRODUCCION, LABDEN_FRENO_INTERVALO_MS: '200' })).toMatch(/LABDEN_FRENO_INTERVALO_MS/);
     expect(motivo({ ...PRODUCCION, LABDEN_FRENO_RETRASO_MAXIMO_MS: '1000' })).toMatch(/LABDEN_FRENO_RETRASO_MAXIMO_MS/);
     expect(motivo({ ...BASE, LABDEN_FRENO_INTERVALO_MS: '2000', LABDEN_FRENO_RETRASO_MAXIMO_MS: '1000' })).toMatch(
@@ -112,8 +115,11 @@ describe('prueba 7: el arranque real falla y sale con código 1 (sin repetir sec
   const ejecutar = (entorno: Record<string, string | undefined>, previo?: string) =>
     spawnSync(
       process.execPath,
-      [...(previo ? ['--import', `data:text/javascript,${encodeURIComponent(previo)}`] : []), 'apps/auth/src/arranque.ts'],
-      { env: { PATH: process.env['PATH'], ...entorno } as NodeJS.ProcessEnv, encoding: 'utf8', timeout: 20_000 },
+      [
+        ...(previo ? ['--import', `data:text/javascript,${encodeURIComponent(previo)}`] : []),
+        'apps/auth/src/arranque.ts',
+      ],
+      { env: { PATH: process.env['PATH'], ...entorno }, encoding: 'utf8', timeout: 20_000 },
     );
 
   it('GEN-150 sin configuración no arranca', () => {
@@ -123,10 +129,7 @@ describe('prueba 7: el arranque real falla y sale con código 1 (sin repetir sec
   });
 
   it('ADR-0008 §1 sin crypto.argon2 no arranca aunque la configuración sea buena (engines no frena a un node directo)', () => {
-    const r = ejecutar(
-      { ...BASE, UV_THREADPOOL_SIZE: '54' },
-      'import c from "node:crypto"; delete c.argon2;',
-    );
+    const r = ejecutar({ ...BASE, UV_THREADPOOL_SIZE: '54' }, 'import c from "node:crypto"; delete c.argon2;');
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/\[AUTH\].*crypto\.argon2/);
     expect(r.stderr).not.toContain(BASE.LABDEN_SECRETO_FRENO);

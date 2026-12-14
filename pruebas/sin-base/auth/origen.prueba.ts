@@ -18,7 +18,10 @@ describe('prueba 6: dirección de origen (ADR-0008 §3.1)', () => {
   it('GEN-033 con N saltos usa la entrada N desde la derecha', () => {
     const cabecera = '6.6.6.6, 203.0.113.7, 10.0.0.1';
     expect(obtenerOrigen({ saltos: 1, cabecera, socket: '10.9.9.9' })).toEqual({ tipo: 'valido', clave: '10.0.0.1' });
-    expect(obtenerOrigen({ saltos: 2, cabecera, socket: '10.9.9.9' })).toEqual({ tipo: 'valido', clave: '203.0.113.7' });
+    expect(obtenerOrigen({ saltos: 2, cabecera, socket: '10.9.9.9' })).toEqual({
+      tipo: 'valido',
+      clave: '203.0.113.7',
+    });
   });
 
   it('GEN-033 un X-Forwarded-For inventado a la izquierda no cambia la clave', () => {

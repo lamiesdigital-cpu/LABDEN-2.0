@@ -3,10 +3,7 @@
 // tiempo máximo; si el servicio no responde, la contraseña se acepta con la lista local y se anota (el evento es cb).
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import {
-  crearRevisionDeFiltradas,
-  URL_DE_RANGO,
-} from '../../../apps/auth/src/contrasenas/filtradas.ts';
+import { crearRevisionDeFiltradas, URL_DE_RANGO } from '../../../apps/auth/src/contrasenas/filtradas.ts';
 
 const sha1 = (t: string) => createHash('sha1').update(t, 'utf8').digest('hex').toUpperCase();
 

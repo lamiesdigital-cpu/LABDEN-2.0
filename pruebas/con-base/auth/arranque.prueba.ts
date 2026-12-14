@@ -43,7 +43,9 @@ describe('prueba 7 (con base): comprobación de la conexión de labden_auth al a
     const admin = await comprobar(new pg.Pool({ connectionString: urlDeAdmin(base.entorno, base.nombre) }));
     expect(admin).toMatch(/no es de labden_auth/);
     expect(admin).toMatch(/superusuario/);
-    const app = await comprobar(new pg.Pool({ connectionString: urlDeCuenta(base.entorno, 'labden_app', base.nombre) }));
+    const app = await comprobar(
+      new pg.Pool({ connectionString: urlDeCuenta(base.entorno, 'labden_app', base.nombre) }),
+    );
     expect(app).toMatch(/no es de labden_auth/);
   });
 
