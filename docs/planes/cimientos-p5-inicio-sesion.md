@@ -1,8 +1,8 @@
 # Plan: P5, servicio de inicio de sesión
 
-- **Estado:** ronda 1 de auditorías hecha (`auditor-de-plan` y `auditor-fable`: APROBADO CON CONDICIONES, incorporadas
-  en la sección 22). David lo aprueba antes de construir. Nada de lo marcado «propuesta del agente» es decisión de nadie
-  hasta que David la acepte (sección 15).
+- **Estado:** **aprobado por David el 2026-12-13**, con las decisiones D-P5-1 a D-P5-13 y sus condiciones (sección
+  15b). Antes, ronda 1 de auditorías (`auditor-de-plan` y `auditor-fable`: APROBADO CON CONDICIONES, incorporadas en la
+  sección 22). Lo que sigue marcado «propuesta del agente» y no aparece en la sección 15b sigue siendo propuesta.
 - **Fecha:** 2026-12-13. **Hecho con:** skill `plan-por-pasos`.
 - **Base:** `origin/dev` en `dda2fe6`, con P4 terminado (#38) y las migraciones 0001 a 0011 fusionadas.
 - **Nivel de riesgo:** alto. Toca autenticación, sesiones, permisos, aislamiento, una migración, `package.json`, la
@@ -78,7 +78,7 @@ con su rama, su PR, sus revisores y su prueba de punta a punta. Cada parte se pu
 | **P5-0** (previa, no es código de P5) | `engines` a `>=24.7 <25` y comprobación de `crypto.argon2` (ADR-0008 §1 y §12 piden un PR aparte de riesgo alto) | ninguna | `npm ci` con Node 24.7 o mayor; `typeof crypto.argon2` en el arranque |
 | **P5a: contraseñas, freno y sesión** | configuración y conexión de `labden_auth`; Argon2id y regla GEN-034; cola de cálculo; origen §3.1; freno; entrar, salir, salir de todos lados, elegir laboratorio y renovar; antifalsificación atada a la sesión; registro de la cuenta; purga | **0012** | Una cuenta creada en la base entra por `POST /auth/entrar`, recibe la cookie, la **API real** la reconoce (`GET` de una ruta de prueba con permiso responde 200 y con otra cookie, 401), elige laboratorio y la API ve ese laboratorio; salir borra la cadena y la API responde 401 |
 | **P5b: enlaces, correo e invitaciones** | puerto de correo y su implementación local; recuperar la contraseña; canjear enlaces (A11); cambiar la propia contraseña; aceptar invitaciones; cascarón técnico de `/auth/enlace` | ninguna (usa lo de 0012) | Corre el script real del primer operador, el enlace sale del correo local, se canjea, se fija la contraseña, se entra y la API lo reconoce; el mismo enlace no sirve dos veces ni vencido |
-| **P5c: GEN-042 y topología** | ruta interna, identidad entre servicios, cliente HTTP real del puerto de aviso, cola de reintentos con tiempo máximo, reenvío local de Next.js | **0013** (solo si David elige la opción A de D-P5-1) | Un token retirado fuera de la gracia, usado contra la **API real**, cierra todas las sesiones de esa persona por la ruta interna; con el servicio de inicio de sesión caído y vuelto a levantar, el aviso llega igual; la ruta interna responde 404 por el reenvío del navegador |
+| **P5c: GEN-042 y topología** | ruta interna, identidad entre servicios, cliente HTTP real del puerto de aviso, cola de reintentos con tiempo máximo, reenvío local de Next.js | **0013** (opción A de D-P5-1, elegida por David el 2026-12-13) | Un token retirado fuera de la gracia, usado contra la **API real**, cierra todas las sesiones de esa persona por la ruta interna; con el servicio de inicio de sesión caído y vuelto a levantar, el aviso llega igual; la ruta interna responde 404 por el reenvío del navegador |
 
 Orden: P5-0, P5a, P5b, P5c. P5c puede ir antes que P5b si David prefiere cerrar GEN-042 primero: no dependen entre
 sí. P5b necesita P5a (sesión y freno). Cada parte repite la evidencia de BD de la sección 9 si toca SQL.
@@ -132,7 +132,9 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 15.
 - **T6. Freno (ADR-0008 §3).** Tabla `intentos` (acción, tipo de clave, `clave_hash`, `fallos`, `espera_hasta`, `vence`).
   La clave se guarda como HMAC-SHA256 del identificador normalizado o del origen con un secreto del servicio
   (`LABDEN_SECRETO_FRENO`, validado al arrancar), para no dejar correos ni direcciones legibles en una tabla que lee
-  `labden_respaldo`. Reserva atómica en **una transacción**, siempre en el orden origen, cuenta, sesión, con
+  `labden_respaldo`. **Rotar ese secreto reinicia los contadores** (David, 2026-12-13, D-P5-8): con la clave nueva
+  ninguna fila vieja coincide, así que cuentas y direcciones empiezan de cero, y las filas viejas se van con la purga al
+  vencer; se rota fuera de un ataque en curso. Reserva atómica en **una transacción**, siempre en el orden origen, cuenta, sesión, con
   `INSERT … ON CONFLICT DO UPDATE … WHERE espera_hasta IS NULL OR espera_hasta <= clock_timestamp() RETURNING` (la
   columna real es `espera_hasta` y es **anulable**, `0002:53`: la sentencia cubre el nulo o siempre se inserta un
   valor, para que el segundo intento tras un solo fallo no se frene por error; `auditor-fable`, F8; ADR-0008 §3 la
@@ -142,8 +144,8 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 15.
   espera fija de 5 minutos por cuenta (GEN-033 (b): 1 cada 5 minutos, misma respuesta exista o no la cuenta). La
   progresión de la espera después del quinto fallo la fija la SPEC solo como «cada vez más, hasta 15 minutos»:
   propuesta del agente `min(15 min, 15 s × 2^(fallos − 5))`. **La interacción del tope por origen con una contraseña
-  correcta contradice el texto de ADR-0008 §3 y queda como D-P5-2** (llega con mecanismo propuesto en la sección 15; se
-  cierra antes de las pruebas 9 a 11).
+  correcta contradice el texto de ADR-0008 §3 y queda como D-P5-2** (decidida por David el 2026-12-13: manda la SPEC;
+  mecanismo en T6b, sección 15b, que sustituye al de la sección 15).
   **Filas `pendiente` (F9):** la sexta fila viva por cuenta la rechaza la base (`23514`, `0003:478-481`); el servicio la
   traduce a `429 DEMASIADOS_INTENTOS` con el mismo cuerpo que un intento frenado (no distingue cuenta existente de
   inexistente: la fila solo se crea tras la contraseña correcta) y la prueba 56 lo comprueba. El tope de 10 filas por
@@ -265,7 +267,7 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 15.
 - **Si falta algo al construir** (por ejemplo, una función para contar enlaces por cuenta sin leer su contenido), se
   agrega en 0012 antes de fusionarla; una vez fusionada no se edita (`AGENTS.md` §4).
 
-**0013: bandeja de avisos de reutilización** (P5c, solo con la opción A de D-P5-1).
+**0013: bandeja de avisos de reutilización** (P5c; opción A de D-P5-1, elegida por David el 2026-12-13).
 - Tabla `labden.avisos_reutilizacion (token_hash bytea PK, recibido_en, procesado_en)`: solo el `sha256`, nunca el token.
   Tabla global; nace con `ENABLE` y `FORCE ROW LEVEL SECURITY` y política solo para `labden_auth` y `labden_funciones`,
   o entra en la lista cerrada de tablas globales de la cobertura de RLS (`pruebas/con-base/apoyo/matriz-esperada.json`):
@@ -432,6 +434,9 @@ de ADR-0003 **no cabe en P5**: invitar es de P8 (ACC-050); se anota como deuda d
 | 56 | La sexta fila `pendiente` viva responde `429 DEMASIADOS_INTENTOS` con el mismo cuerpo que un frenado; la del dueño sigue; el tope por hora queda anotado para P6 | F9; ADR-0008 §2.4 | cb (P5a) |
 | 57 | Fijar la contraseña por enlace es atómico: una contraseña rechazada (regla o filtrada) **no consume el enlace**; Argon2id corre fuera de la transacción; consumir, credencial, cierre de sesiones y freno van juntos o ninguno | F7 | cb (P5b) |
 | 58 | `/interno/*` sin identidad responde 401 (no 403 de antifalsificación); con identidad, el POST de la API pasa sin `Origin` ni token; las rutas públicas y con sesión de `/auth/*` siguen exigiendo antifalsificación; el registro de rutas conoce `PUBLICA`, `CON_SESION` e `INTERNA` | P3; GEN-043 | sb y cb (P5c) |
+| 59 | **Ráfaga en paralelo desde una dirección pasada del tope** (condición de David en D-P5-2): con 61 fallos previos en la ventana, 40 peticiones simultáneas desde la misma dirección (repartidas en dos instancias del servicio contra la misma base, para probar que el turno es global), con el reloj y la espera inyectados: ninguna se evalúa antes de su turno; entre dos evaluaciones hay al menos 2 s de reloj; nunca hay más de 5 turnos pendientes; las que pasan del retraso de 10 s reciben `429` con `Retry-After` sin subir contadores; en una instancia, la sexta petición en espera recibe el 503 de la cola; una contraseña correcta con turno entra; la cuenta en espera no se evalúa aunque la dirección tenga turno; en un minuto de reloj se evalúan como máximo 30 | GEN-033 (b); D-P5-2 | cb (P5a) |
+| 60 | **`mis_laboratorios()` para `labden_auth`** (condición de David en D-P5-3): con la cookie de Ana, devuelve solo los laboratorios donde Ana tiene relación `activa`; ninguno donde esté `suspendida` o `baja`, ninguno de Beto (otra persona con laboratorios propios), nada con una fila `pendiente`, en acompañamiento ni sin sesión; elegir un laboratorio donde Ana está suspendida o dada de baja responde igual que uno inexistente; `labden_auth` no puede llamarla para otra persona (no recibe argumentos) | GEN-006, GEN-102; D-P5-3 | cb (P5a) |
+| 61 | **Verificación del token de Google con `jose`** (condición de David en D-P5-4), con llaves y tokens generados en la prueba: lista cerrada de algoritmos (solo `RS256`); rechaza `alg: none`, `HS256` firmado con la llave pública como secreto, un algoritmo fuera de la lista y un `kid` desconocido sin llave; rechaza la firma alterada, el emisor distinto, la audiencia errónea, el token vencido (con la tolerancia de reloj fija) y la cuenta de servicio fuera de la lista; **rotación de llaves**: un token firmado con la llave nueva se acepta tras refrescar el juego de llaves, uno firmado con una llave retirada se rechaza, y un `kid` desconocido no provoca más de un refresco por intervalo (no se puede usar para golpear el servidor de llaves); ningún archivo fuera del módulo envoltorio importa `jose` (regla de lint o prueba de importaciones) | A2; ADR-0008 §5, §6 y §10; D-P5-4 | sb (P5c) |
 
 ### Tabla ASVS (la lista de pruebas de ADR-0008 §9 para P5)
 
@@ -493,16 +498,17 @@ Es cambio grande (`GRANT` nuevo en 0012 y, en su caso, tabla y función en 0013)
    aceptado (ADR-0008 §3 y §6), así que `AGENTS.md` §3 manda detener esa parte hasta una nota fechada de David. D-P5-2
    se cierra antes del paso 2.3 (pruebas 9 a 11 y el freno); D-P5-3 y D-P5-12, antes de 0012 y de la prueba 15; D-P5-1 y
    D-P5-4, antes de P5c. **Las pruebas de P5b y P5c que dependen de D-P5-1 o de D-P5-4 no se escriben antes de esas
-   decisiones.**
+   decisiones.** Estado: **abiertas** desde el 2026-12-13; David decidió las cuatro y ADR-0008 lleva su nota fechada
+   (sección 15b).
 2. **P5a**
    1. Pruebas 1 a 8 y 22 a 24 (sin base y arranque) → verlas fallar → configuración, conexión, contraseñas, cola, origen
       y antifalsificación atada.
    2. Pruebas 28 y 29 y las de permisos → verlas fallar → 0012 → matriz y evidencia.
-   3. Pruebas 9 a 21, 25 a 27, 54 y 56 → verlas fallar → freno, sesión, registro de la cuenta y purga.
+   3. Pruebas 9 a 21, 25 a 27, 54, 56, 59 y 60 → verlas fallar → freno, sesión, registro de la cuenta y purga.
    4. Prueba 30 de punta a punta. Mutaciones, `verificar`, `pruebas:base` dos veces, revisores.
 3. **P5b:** pruebas 31 a 41, 55 y 57 en el mismo orden → correo, enlaces, cambio de contraseña, invitaciones, cascarón de la
    página → mutaciones y revisores.
-4. **P5c:** pruebas 42 a 53 y 58 → identidad, ruta, cliente real, bandeja (0013 si A), tiempo máximo, reenvío local →
+4. **P5c:** pruebas 42 a 53, 58 y 61 → identidad, ruta, cliente real, bandeja (0013 si A), tiempo máximo, reenvío local →
    mutaciones y revisores.
 5. Tras cada PR: ajustes al plan general y a ADR-0008 como notas fechadas (sección 13) y corte de
    `docs/tareas/CIMIENTOS-ACTIVA.md`.
@@ -540,10 +546,13 @@ Es cambio grande (`GRANT` nuevo en 0012 y, en su caso, tabla y función en 0013)
 
 ## 13. Ajustes al plan general, a ADR-0008 y deudas anotadas
 
-Se anotan con nota fechada, sin reescribir lo decidido:
-- ADR-0008 §6, tabla: GEN-102 sale de las rutas internas si David acepta D-P5-3; el aviso de GEN-042 usa la bandeja si
-  acepta la opción A de D-P5-1; `mis_laboratorios()` se suma a la lista cerrada de funciones de §12.
-- ADR-0008 §3: la columna se llama `espera_hasta` y no `proximo_permitido`; el tope por origen según D-P5-2.
+Se anotan con nota fechada, sin reescribir lo decidido. **Las de ADR-0008 y ADR-0005 ya entran en el PR de este plan**
+(notas del 2026-12-13, sección 15b); las demás, en el PR de la parte que las construye:
+- ADR-0008 §6, tabla: GEN-102 sale de las rutas internas (D-P5-3); el aviso de GEN-042 usa la bandeja (opción A de
+  D-P5-1); `mis_laboratorios()` se suma a la lista cerrada de funciones de §12.
+- ADR-0008 §3: la columna se llama `espera_hasta` y no `proximo_permitido`; el tope por origen según D-P5-2 (T6b).
+- ADR-0008 §2 (gracia), §8 (palabras), §10 (`jose`) y el secreto del freno: D-P5-13, D-P5-11, D-P5-4 y D-P5-8.
+- ADR-0005: retención de 24 horas después de `vence` (D-P5-9).
 - Plan general, P5: «la revisión de contraseñas filtradas en el siguiente inicio de sesión» queda como «en el siguiente
   cambio» (ADR-0008 §12 y §9, 6.2.12, mandan); «la única ruta» ya está corregida por ADR-0008 §6; «hash envuelto de WL listo
   para la migración futura» queda como la costura de T3 (la biblioteca es de la ola 1b); `better-auth` sale de las
@@ -561,7 +570,17 @@ Argon2id `m = 46 MiB, t = 1, p = 1` (ADR-0005, se mide); cola de 50 cálculos, e
 progresión de la espera del freno `min(15 min, 15 s × 2^(fallos − 5))`; tope de 10 filas `pendiente` por hora y 5 vivas
 (vienen de ADR-0008, propuestas allí); tiempo máximo de 5 s por aviso, 3 reintentos en memoria, vaciado de la bandeja cada
 5 s y tope de 10.000 filas sin procesar; retención de una sesión retirada de 24 horas después de su `vence`; largo
-máximo de 256 caracteres. Los plazos de la SPEC (15 minutos, 72 horas, 30 minutos, 12 horas, 5 intentos, 60 por origen en
+máximo de 256 caracteres; turno de 2 s por dirección pasado el tope y retraso máximo de 10 s (T6b). David los aceptó
+como punto de partida el 2026-12-13 (D-P5-9 y D-P5-2).
+
+**Memoria de la cola en el peor caso** (David, 2026-12-13): 50 cálculos simultáneos × 46 MiB = **2.300 MiB (unos
+2,25 GiB)** solo para Argon2id, más lo que usa el proceso de Node (sin medir; del orden de 100 a 200 MiB). Con menos
+memoria, el servidor se cae por falta de memoria justo cuando más se le pide. **El 50 se ajusta al tamaño del
+servidor**: N = (memoria de la instancia − memoria base del proceso, medida) ÷ 46 MiB, redondeado hacia abajo y con un
+margen; por ejemplo, con 1 GiB por instancia N queda cerca de 18 y con 2 GiB cerca de 40. `UV_THREADPOOL_SIZE` va igual
+a N (T4). El tamaño de la instancia es del plan de despliegue (carril D); hasta entonces, 50 es el número de local.
+
+Los plazos de la SPEC (15 minutos, 72 horas, 30 minutos, 12 horas, 5 intentos, 60 por origen en
 15 minutos, 1 enlace cada 5 minutos) **no son propuesta**.
 
 ## 15. Decisiones abiertas para David
@@ -610,6 +629,69 @@ Todas llegan como propuesta del agente; ninguna es decisión.
 - Aclaración a D-P5-9: la retención de 24 horas después de `vence` frente a ADR-0005 («hasta que vencería su sesión»)
   también se confirma ahí.
 
+## 15b. Decisiones de David (2026-12-13)
+
+David aprobó el plan el 2026-12-13 con estas decisiones. Lo que va como «lectura del agente» o «propuesta del agente»
+es cómo se cumple una condición suya, no parte de su decisión. En ADR-0008 y ADR-0005 entran como enmienda fechada, sin
+reescribir el texto original (nota del 2026-12-13 en cada uno).
+
+| # | Decisión de David | Condiciones de David | Dónde queda |
+|---|---|---|---|
+| D-P5-1 | Opción A: la bandeja se escribe primero y la llamada directa es la vía rápida | Acepta la ventana corta entre responder 401 y guardar el aviso; va a `docs/AMENAZAS.md` | Sección 6; 0013 entra en P5c; `docs/AMENAZAS.md` |
+| D-P5-2 | Manda la SPEC (GEN-033 b): pasado el tope, la dirección se retrasa y se evalúa; el rechazo sin verificar vale solo para la espera de la cuenta. Hasta 10 s como punto de partida | El retraso ocupa el cupo de esa dirección, para que muchas peticiones en paralelo no lo esquiven; prueba con una ráfaga en paralelo; el plan escribe el máximo de intentos evaluados por minuto por dirección; `docs/AMENAZAS.md` declara que, durante un ataque desde la misma dirección, una persona legítima puede recibir un «reintenta» temporal | T6b, prueba 59, sección 14, `docs/AMENAZAS.md` |
+| D-P5-3 | Sí: ruta pública `POST /auth/sesion/laboratorio` y `mis_laboratorios()` para `labden_auth` | Prueba de que solo devuelve laboratorios de la persona de la sesión y ninguno donde esté suspendida o dada de baja | T8, 0012, prueba 60 |
+| D-P5-4 | OK a `jose` 6.3.1 | Versión fija, envuelta en un solo módulo; lista cerrada de algoritmos; pruebas de algoritmo cambiado, firma, emisor, audiencia, vencimiento y rotación de llaves | Sección 16, prueba 61 |
+| D-P5-5 | Sí: `engines` en un PR aparte (P5-0) | — | Secciones 3 y 10 |
+| D-P5-6 | Sí: JSON y el cascarón técnico de `/auth/enlace`; el diseño va a P10 | — | T15, sección 12 |
+| D-P5-7 | Sí, en el orden P5-0, P5a, P5b, P5c | — | Sección 3 |
+| D-P5-8 | Sí: `LABDEN_SECRETO_FRENO` | Se anota que rotar ese secreto reinicia los contadores | T6 |
+| D-P5-9 | Acepta los números de la sección 14 como punto de partida, incluida la retención de 24 h | El plan escribe cuánta memoria pide la cola en el peor caso (50 cálculos de 46 MiB) y que el 50 se ajusta al tamaño del servidor | Sección 14; ADR-0005, nota del 2026-12-13 |
+| D-P5-10 | Sí: el fallo de entrada se escribe después de responder | — | T12 |
+| D-P5-11 | El nombre del laboratorio queda fuera de P5 | Se anota en `docs/DECISIONES-DISCREPANCIAS-SPEC.md` con el paso en que se retoma | `docs/DECISIONES-DISCREPANCIAS-SPEC.md` (P8, propuesta del agente) |
+| D-P5-12 | Sí: `pg` 8.23.1 en `apps/auth` | — | T2, sección 16 |
+| D-P5-13 | Sí, sin excepción dentro de la gracia | — | T8, prueba 54 |
+
+Además (David, 2026-12-13): D-P5-2, D-P5-3, D-P5-4 y D-P5-13 entran al paquete de la revisión experta
+(`docs/planes/revision-experta-postgres.md`, sección 11), y ahí queda dicho que quien revise debe saber de
+autenticación web además de PostgreSQL.
+
+**Puertas de la sección 10:** con estas decisiones y las notas fechadas de ADR-0008, las puertas de F1 y P1 quedan
+abiertas. Sigue valiendo que cada prueba se escribe y se ve fallar antes de su código.
+
+### T6b. Retraso por dirección que ocupa el cupo (D-P5-2; mecanismo: propuesta del agente)
+
+Lo que pide David: pasado el tope de 60 fallos en 15 minutos (GEN-033 b), la dirección no se rechaza, se retrasa y se
+evalúa, y el retraso **ocupa el cupo de esa dirección**. Si el retraso fuera solo un `sleep` antes de calcular, cien
+peticiones en paralelo dormirían a la vez y se evaluarían todas a los 10 s: el retraso no frenaría nada. Por eso se
+cumple con dos piezas, una por instancia y otra global:
+
+1. **Turno en la base (global, entre instancias).** La fila de origen de `intentos` (acción `entrar`) guarda, pasado
+   el tope, el siguiente turno libre. Cada petición de esa dirección toma su turno en la **misma reserva atómica** de T6
+   (una sentencia `UPDATE … RETURNING`): `turno = greatest(clock_timestamp(), turno_anterior) + intervalo`, con
+   intervalo de **2 s** (propuesta). Si el turno cae a más de **10 s** (el retraso máximo de David) responde
+   `429 DEMASIADOS_INTENTOS` con `Retry-After` y **sin evaluar ni subir ningún contador**: es el «reintenta». Si no,
+   espera hasta su turno y evalúa; una contraseña correcta entra. Así, todas las instancias juntas evalúan como máximo
+   **un intento cada 2 s por dirección**, y nunca hay más de 5 turnos pendientes (10 s / 2 s) por dirección. La
+   columna de turno puede ser `espera_hasta` de la fila de origen u otra columna; lo decide 0012 con su prueba. No se
+   guarda la conexión durante la espera: se toma el turno, se cierra la transacción y se duerme fuera de ella (T4).
+2. **Cupo por instancia.** La petición que espera su turno **conserva** su lugar del cupo de 5 por origen (T4) durante
+   la espera y el cálculo. Una sexta petición de la misma dirección en la misma instancia no espera: recibe el 503 de
+   la cola con `Retry-After`, sin tocar contadores. Así la espera no ocupa más que 5 lugares de la cola de 50 por
+   dirección y no la llena.
+
+**Máximo de intentos evaluados por dirección** (lo pide David; vale para el número de partida y se mide):
+
+| Tramo | Máximo evaluado |
+|---|---|
+| Antes del tope (fallos 1 a 60 en la ventana de 15 minutos) | sin retraso: lo que dejan el cupo de 5 y el costo del cálculo; nunca más de 60 fallos sin turno por ventana |
+| Pasado el tope | **30 intentos evaluados por minuto por dirección** (60 s / 2 s), sumando todas las instancias |
+| Peor caso en una ventana de 15 minutos | 60 + 30 × 15 = **510** evaluados por dirección |
+
+La espera de la cuenta (5 fallos, GEN-033 a) sigue por encima: aunque la dirección tenga turno, una cuenta en espera
+no se evalúa. Una dirección IPv6 cuenta por su /64 (T7). **Lo que se acepta** (David, 2026-12-13; en
+`docs/AMENAZAS.md`): durante un ataque desde la misma dirección (una oficina detrás de una sola IP, por ejemplo), una
+persona legítima con su contraseña correcta puede recibir un «reintenta» temporal, porque comparte los turnos.
+
 ## 16. Dependencias nuevas
 
 **Ninguna nueva en P5a ni en P5b**, pero **`pg` 8.23.1 pasa a declararse en `apps/auth`** (D-P5-12): misma versión que la
@@ -617,17 +699,18 @@ API, sin paquete nuevo en el lock, y pide OK porque D-P4-3 fue solo para la API.
 cliente de aviso; `otpauth` y `@simplewebauthn/server` (con OK desde el 2026-12-11) son de P6 y **no** se instalan aquí;
 `bcryptjs` es de la ola 1b.
 
-**Solo si David elige `jose` en D-P5-4 (P5c):** `jose` 6.3.1, licencia MIT, **1 mantenedor** en npm (panva), según
-`npm view` del 2026-12-13; sin auditar más. Versión fija, `npm ci --ignore-scripts`, un solo módulo propio que lo envuelva
-(`apps/auth/src/interno/identidad.ts`) y revisión de `revisor-seguridad` al instalarlo, como en ADR-0008 §10. Pide el OK de
-David antes de instalar (`AGENTS.md` §2.3).
+**`jose` 6.3.1 en P5c (OK de David, 2026-12-13, D-P5-4):** licencia MIT, **1 mantenedor** en npm (panva), según
+`npm view` del 2026-12-13; sin auditar más. Condiciones de David: **versión fija** (`"jose": "6.3.1"`, sin `^` ni `~`),
+**envuelta en un solo módulo** propio (`apps/auth/src/interno/identidad.ts`; nadie más la importa), **lista cerrada de
+algoritmos** y la prueba 61. Además (propuesta del agente, como en ADR-0008 §10): `npm ci --ignore-scripts` y revisión de
+`revisor-seguridad` al instalarla. El OK cubre esta versión; otra versión vuelve a pedirlo.
 
 ## 17. Nivel de riesgo y revisión
 
 | PR | Nivel | Por qué | Revisores | Auditorías |
 |---|---|---|---|---|
-| Este plan | alto | plan que toca autenticación, permisos y aislamiento | `revisor-spec` | `auditor-de-plan` y `auditor-fable` |
-| P5-0 | alto | `package.json` | `revisor-spec` | la de este plan |
+| Este plan | alto | plan que toca autenticación, permisos y aislamiento; con las enmiendas de ADR-0008 y ADR-0005 y las filas de `docs/AMENAZAS.md` y `docs/DECISIONES-DISCREPANCIAS-SPEC.md` | `revisor-spec`, `revisor-seguridad` | `auditor-de-plan` y `auditor-fable` |
+| P5-0 | alto | `package.json` | `revisor-spec`, `revisor-seguridad` | la de este plan |
 | P5a | alto | autenticación, migración 0012, lint, `packages/servidor`, `package.json` | `revisor-spec`, `revisor-seguridad`, `verificador` (toca la API de un módulo) | la de este plan; `auditor-fable` sobre el código (como en P3 y P4) |
 | P5b | alto | autenticación, correo, invitaciones | los mismos | `auditor-fable` sobre el código |
 | P5c | alto | identidad entre servicios, migración 0013, ruta interna | los mismos | `auditor-fable` sobre el código |
@@ -635,7 +718,9 @@ David antes de instalar (`AGENTS.md` §2.3).
 `revisor-seguridad` es obligatorio (riesgo alto). Los niveles se recalculan con la lista de archivos antes de fusionar
 (`AGENTS.md` §1). Las pruebas de la API, con el módulo tocado, las corre el `verificador` en aislamiento. Antes de
 abrir la ola 1a a usuarios corre la revisión experta de ADR-0002 con P5 y P6 incluidos (D-0008-11); **debe ver
-D-P5-2, D-P5-3, D-P5-4 y F4** (las dos auditorías).
+D-P5-2, D-P5-3, D-P5-4 y D-P5-13 (F4)**: David los agregó al paquete el 2026-12-13
+(`docs/planes/revision-experta-postgres.md`, sección 11), con la condición de que quien revise sepa de autenticación web
+además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, `AGENTS.md` §5).
 
 ## 18. Archivos
 
@@ -720,6 +805,10 @@ D-P5-2, D-P5-3, D-P5-4 y F4** (las dos auditorías).
 - 2026-12-13: `auditor-de-plan` y `auditor-fable`, ronda 1: **APROBADO CON CONDICIONES**. Incorporadas en la sección 22
   (F1 a F9 y P1 a P6) y en T2, T4, T6, T8, T12b, T12c, T14, T18, sección 6, pruebas 7 a 10, 31, 37, 46 y 54 a 58, sección
   10 (puertas), 12, 15, 16, 17, 18 y 20.
+- 2026-12-13: **aprobado por David** con D-P5-1 a D-P5-13 y sus condiciones: sección 15b (nueva, con T6b), T6 (rotar
+  el secreto), sección 14 (memoria de la cola y su ajuste), pruebas 59 a 61 (nuevas), secciones 3, 5, 10, 16 y 17.
+  Enmiendas fechadas en ADR-0008 y ADR-0005, dos filas en `docs/AMENAZAS.md`, una en
+  `docs/DECISIONES-DISCREPANCIAS-SPEC.md` y la sección 11 del paquete de la revisión experta, en el mismo PR.
 
 ## 22. Condiciones de las auditorías (ronda 1)
 

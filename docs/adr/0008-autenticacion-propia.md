@@ -867,3 +867,38 @@ Enmienda fechada; el texto de arriba no se reescribe. David decidió los dos pun
 - **(b) Sección 6, tipo «sobre la propia sesión»:** la ruta de GEN-042 (detectar reutilización y cerrar todo) acepta un
   token retirado **solo** para detectar y avisar, sin dar ningún acceso ni dato. Las demás rutas de ese tipo siguen
   exigiendo una sesión vigente y no `pendiente`. La ruta y su prueba de punta a punta llegan en P5.
+
+## Nota posterior (2026-12-13): plan de P5, decisiones D-P5-1 a D-P5-13
+Enmienda fechada; el texto de arriba no se reescribe. David aprobó el plan de P5 el 2026-12-13
+(`docs/planes/cimientos-p5-inicio-sesion.md`, sección 15b, donde está cada decisión con sus condiciones). Lo que
+cambia de este ADR:
+
+- **Sección 3, paso 2 (tope por origen), D-P5-2.** Manda la SPEC (GEN-033 b): pasado el tope de 60 fallos en
+  15 minutos, el origen **no se rechaza sin verificar**: se retrasa (hasta 10 s, número de partida) y se evalúa, y una
+  contraseña correcta entra. El rechazo sin verificar del paso 2 vale solo para la espera de la cuenta. Condición de
+  David: el retraso ocupa el cupo de esa dirección, para que muchas peticiones en paralelo no lo esquiven, con su prueba
+  de ráfaga y el máximo de intentos evaluados por minuto escrito en el plan (T6b: turno global en la base de 2 s, es
+  decir, 30 por minuto por dirección). Durante un ataque desde la misma dirección, una persona legítima puede recibir
+  un «reintenta» temporal; está en `docs/AMENAZAS.md`. La columna real es `espera_hasta` (migración 0002), no
+  `proximo_permitido`.
+- **Sección 3, secreto del freno, D-P5-8.** Las claves de `intentos` se guardan como HMAC con `LABDEN_SECRETO_FRENO`.
+  Rotar ese secreto reinicia los contadores.
+- **Sección 6, tabla de llamadas, D-P5-3.** Elegir laboratorio (GEN-102) no es una ruta interna: es la ruta pública
+  `POST /auth/sesion/laboratorio` de `apps/auth`, con la cookie. `labden_auth` recibe `EXECUTE` sobre
+  `labden.mis_laboratorios()` (migración 0012), que se suma a la lista cerrada de funciones de la sección 12. Condición
+  de David: una prueba de que solo devuelve laboratorios de la persona de la sesión y ninguno donde esté suspendida o
+  dada de baja.
+- **Sección 6, aviso de reutilización, D-P5-1.** El aviso de GEN-042 se escribe primero en una bandeja en la base
+  (migración 0013), fuera de la petición que responde 401; la llamada a `/interno/reutilizacion` es la vía rápida.
+  David acepta la ventana corta entre responder 401 y guardar el aviso (`docs/AMENAZAS.md`).
+- **Sección 2.4 (renovación) y ventana de gracia, D-P5-13.** Renovar y elegir laboratorio **no aceptan** una fila
+  retirada, tampoco dentro de los 30 s de gracia: la gracia queda solo para las peticiones en vuelo de la API. Sin
+  excepción.
+- **Sección 8 (palabras del contexto), D-P5-11.** El nombre del laboratorio queda fuera de P5; se retoma en otro paso
+  (`docs/DECISIONES-DISCREPANCIAS-SPEC.md`). Lo demás de la lista se aplica en P5.
+- **Sección 10 (bibliotecas), D-P5-4.** Se usa `jose` 6.3.1 para verificar el token de identidad de Google entre
+  servicios: versión fija, envuelta en un solo módulo, con lista cerrada de algoritmos y pruebas de algoritmo cambiado,
+  firma, emisor, audiencia, vencimiento y rotación de llaves.
+- **Revisión experta (D-0008-11).** D-P5-2, D-P5-3, D-P5-4 y D-P5-13 entran al paquete
+  (`docs/planes/revision-experta-postgres.md`, sección 11); quien revise debe saber de autenticación web además de
+  PostgreSQL.

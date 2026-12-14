@@ -125,3 +125,10 @@ David fijó un plazo de 90 días desde la migración de cada laboratorio para en
 ADR-0008 sección 10). Las cuentas que no entren en ese plazo restablecen su contraseña: es una salvedad a GEN-203 solo
 para ellas. La opción 2 de este ADR («las de WL se piden restablecer») sigue descartada para el resto: quien entra a
 tiempo no cambia nada.
+
+## Nota posterior (2026-12-13): retención de los identificadores retirados
+
+David aceptó el 2026-12-13, como punto de partida para medir (D-P5-9, `docs/planes/cimientos-p5-inicio-sesion.md`,
+secciones 14 y 15b), que un identificador retirado se conserve **hasta 24 horas después de su `vence`**, y no solo
+«hasta que vencería su sesión» como dice la opción elegida: es un margen sobre ese plazo. La purga del servicio de
+inicio de sesión borra después esas filas. Lo decidido arriba no se reescribe.
