@@ -586,6 +586,47 @@ describe('ronda 1 de revisión: freno con muchos fallos, orden de bloqueos y can
     expect(a.status).toBe(401);
   });
 
+  it('T6 la reserva toma origen y después cuenta: con la cuenta retenida, un acierto simultáneo no se interbloquea', async () => {
+    // Orden forzado: el fallo (A) toma el origen y queda esperando la fila de cuenta retenida por el arnés; el acierto
+    // (B) espera el origen. Si la reserva tomara la cuenta primero, A tendría la cuenta y esperaría el origen de B.
+    await base.admin.query('DELETE FROM labden.sesiones WHERE persona_id = $1', [ID.beto]);
+    let liberar: () => void = () => undefined;
+    const retenida = new Promise<void>((ok) => (liberar = ok));
+    const estado = { retenido: false };
+    const s = servicio({
+      cola: COLA,
+      antesDeVerificar: async () => {
+        if (!estado.retenido) {
+          estado.retenido = true;
+          await retenida;
+        }
+      },
+    });
+    const d = direccionNueva();
+    const acierto = entrar(s, 'beto@ejemplo.test', CLAVE_BETO, d);
+    while (!estado.retenido) await new Promise((ok) => setTimeout(ok, 10));
+    const candado = await base.clienteAdmin();
+    await candado.query('BEGIN');
+    await candado.query(
+      "SELECT 1 FROM labden.intentos WHERE accion = 'entrar' AND tipo_clave = 'identificador' AND clave_hash = $1 FOR UPDATE",
+      [claveDeCuenta('beto@ejemplo.test', LLAVE)],
+    );
+    const fallo = entrar(s, 'beto@ejemplo.test', MALA, d);
+    await base.esperarBloqueo();
+    liberar();
+    for (let i = 0; i < 250; i += 1) {
+      const r = await base.admin.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+      );
+      if ((r.rows[0]?.n ?? 0) >= 2) break;
+      await new Promise((ok) => setTimeout(ok, 20));
+    }
+    await candado.query('COMMIT');
+    const [b, a] = await Promise.all([acierto, fallo]);
+    expect(a.status).toBe(401);
+    expect(b.status).toBe(200);
+  });
+
   it('T6b una petición cancelada mientras duerme devuelve su intento (origen y cuenta quedan como estaban)', async () => {
     const s = servicio({ freno: { intervaloMs: 200, retrasoMaximoMs: 2000 }, cola: COLA });
     const d = direccionNueva();
