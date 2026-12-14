@@ -424,6 +424,10 @@ describe('prueba 54: renovar y elegir rechazan una fila retirada, también dentr
     expect(otra.status).toBe(401);
     expect(elegir.status).toBe(401);
     expect(tokenDeLaRespuesta(otra)).toBeNull();
+    // Dentro de la gracia no es reutilización (GEN-042): la sesión renovada sigue y no se cierra nada.
+    await auth.esperarTrabajoPendiente();
+    expect(await fila(tokenDeLaRespuesta(primero) ?? '')).toBeDefined();
+    expect(await fila(token ?? '')).toBeDefined();
   });
 
   it('F4 dos renovaciones simultáneas con el mismo identificador: una gana', async () => {
