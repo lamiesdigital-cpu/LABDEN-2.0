@@ -168,6 +168,12 @@
       }
     },
     "labden.intentos": {
+      "labden_auth": {
+        "tabla": ["DELETE", "INSERT", "SELECT"],
+        "columnas": {
+          "UPDATE": ["fallos", "espera_hasta", "vence", "turno_hasta"]
+        }
+      },
       "labden_respaldo": {
         "tabla": ["SELECT"],
         "columnas": {}
@@ -538,7 +544,7 @@
     },
     "labden.mis_laboratorios()": {
       "dueno": "labden_funciones",
-      "ejecutan": ["labden_app"],
+      "ejecutan": ["labden_app", "labden_auth"],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
