@@ -6,7 +6,8 @@
   contrató nada. Tampoco se tocó código.
 - **Riesgo del plan:** alto (`AGENTS.md` §1: despliegue, infraestructura y autenticación). Lleva las dos auditorías
   de `AGENTS.md` §2 (sección 12).
-- **Cumple o prepara:** GEN-132 (conexión cifrada y verificada), GEN-150 (secretos), GEN-170 a GEN-175 (respaldos),
+- **Cumple o prepara:** GEN-132 (conexión cifrada y verificada), GEN-150 (secretos), GEN-170 y GEN-172 a GEN-175 (respaldos; GEN-171, restaurar un solo laboratorio, sigue pendiente en ADR-0006 y
+  este plan no lo prueba),
   GEN-033 (freno de intentos); ADR-0001, ADR-0002, ADR-0006, ADR-0007 y ADR-0008; filas 4, 5 y 6 de
   `docs/LISTA-ARRANQUE.md`; defensa 3 de `docs/AMENAZAS.md`; decisiones D4, D7 y D8 del plan de cimientos.
 
@@ -23,7 +24,8 @@ Cada dato de un proveedor lleva una marca y un número de fuente entre corchetes
 
 **Sobre los precios:** son en USD, sin impuestos, con el mes de 730 horas. Las páginas de precios de Google no
 dejaron leer la tarifa específica de Querétaro (`northamerica-south1`) para Cloud SQL, Cloud Storage ni la bóveda de
-respaldos: esas cifras son de la tabla visible (probablemente `us-central1`) y **México suele costar algo más**.
+respaldos: esas cifras son de la tabla visible, **cuya región no se pudo identificar** (ADR-0001 partió de las de Phoenix,
+`us-west8`), y **México suele costar algo más**.
 Antes de crear cualquier recurso se confirman con la calculadora oficial (ADR-0001, pendiente).
 
 Todo lo que este plan llama «recomendación» es **propuesta del agente**. Decide David.
@@ -76,7 +78,8 @@ buscador; todos se confirman en staging):
    Con el conector oficial ese problema desaparece, porque verifica él.
 3. **La excepción de pgaudit es más angosta de lo que se pensaba, pero sigue abierta.** pgaudit sí tapa la contraseña
    cuando el `ALTER ROLE` va directo; no la tapa dentro de un bloque `DO`, que es justo lo que hace `db/roles.ts`
-   ✔ [C3] (leído en el código original de pgaudit; falta probar la versión de Cloud SQL).
+   (lectura) [C3]: se leyó en el código original de pgaudit, no en la versión que usa Cloud SQL. **No cuenta como
+   verificado** hasta probarlo en staging (medición 4).
 4. **Una cuenta de base creada desde la consola de Google nace con permisos de más** (`cloudsqlsuperuser`)
    (buscador) [B9]. Las cuentas de LABDEN se crean por SQL con `db/roles.ts`, nunca desde la consola.
 
@@ -350,7 +353,7 @@ Mismo costo en las tres. **Recomendación: (a).**
 | Secreto antifalsificación (`LABDEN_SECRETO_ANTIFALSIFICACION`) | Los servicios que lo usan hoy en el código |
 | Los secretos que defina P5 para el inicio de sesión, entre ellos el llavero que cifra los secretos de TOTP (ADR-0008 §1) | Solo `labden-auth` |
 | Llave del proveedor de correo | Solo `labden-auth` (y quien mande correos según la SPEC de NOT) |
-| Credencial de `labden_respaldo` | La tarea de respaldo (ADR-0006) y la tarea de instalación, que la fija |
+| Credencial de `labden_respaldo` | **Solo la tarea de respaldo** (ADR-0002: «credenciales solo en la tarea de respaldo»; ADR-0006). La tarea de instalación recibe solo su huella SCRAM, no la clave; si S1 no lo logra, el ADR declara la excepción a ADR-0002 |
 
 Con IAM **desaparecen** los secretos de `labden_app` y `labden_auth`.
 
@@ -362,6 +365,13 @@ crear y cambiar todas las demás. La guía de S5 lo escribe como dos pasos con s
 **Recomendación:** variables de entorno con **versión fija**; rotar es crear una versión nueva y publicar una
 revisión nueva del servicio. Permiso por secreto, nunca por proyecto. Registros de «acceso a datos» de Secret Manager
 encendidos. **Costo: menos de 1 USD al mes.**
+
+**Cómo entran los secretos** (lo señaló `revisor-seguridad`; la guía de S5 lo exige):
+- Contraseñas **generadas al azar**, de al menos 32 bytes, nunca elegidas: la huella SCRAM se puede atacar sin
+  conexión y solo vale lo que valga la contraseña.
+- Entran por la entrada estándar o por una variable, **nunca como argumento de un comando ni desde un archivo**
+  (quedarían en el historial, en la lista de procesos o en disco; D8).
+- Al rotar, la versión anterior se **desactiva o destruye**: una versión vieja sigue legible mientras exista.
 
 **Riesgo:** una variable de entorno la puede ver quien pueda ver la configuración o entrar al contenedor; por eso
 nadie más que David tiene Owner y nadie tiene Editor (sección 4.10). Quien pueda desplegar código en un servicio
@@ -395,6 +405,16 @@ demás a las pantallas. `/interno/*` nunca se enruta (ADR-0008 §5).
 | C. Sin balanceador: Next.js reenvía | 0 | **Contradice ADR-0008** (el inicio de sesión no pasa por Next.js). Se descarta |
 
 **Recomendación: A.**
+
+**Adaptación de ADR-0008 §5** (lo señalaron los dos revisores): el ADR dice que el balanceador «nunca enruta
+`/interno/*`». Con este mapa, `/interno` caería en «todo lo demás» y quien lo corta es Cloud Armor (sección 4.6). La
+guía de S5 agrega, si el balanceador lo permite, una regla propia que no lo mande a ningún servicio; si no, el ADR de
+S1 lo anota como adaptación. Como el balanceador no normaliza los caminos, la regla de rechazo se escribe sobre el
+camino en bruto y la medición 2 prueba variantes (`/auth/./interno`, `/auth//interno`, `/auth/%69nterno`).
+
+**Registros de peticiones** (lo señaló `revisor-seguridad`): el balanceador, Cloud Armor y Cloud Run guardan la
+dirección del cliente y el camino completo de cada petición. La guía de S5 dice qué se registra, cuánto se guarda y
+quién lo lee (pregunta P-STG-3), y ninguna ruta lleva correos ni datos personales en la URL (`AGENTS.md` §4).
 
 **Reglas del mapa de rutas (propuesta):**
 
@@ -627,6 +647,10 @@ acceso público a un servicio, y los tres servicios lo necesitan detrás del bal
 - **Qué puede hacer la identidad de despliegue** (condición 3 de `auditor-fable`): solo actuar como `labden-api`,
   `labden-auth` y `labden-web`. No lee secretos ni puede cambiar o ejecutar las tareas de base (migrar, instalar,
   respaldar). S8 lo prueba con un intento que debe fallar.
+- **Imágenes de las tareas de base** (lo señaló `revisor-seguridad`): si la identidad de despliegue puede subir
+  imágenes y las tareas las referencian por etiqueta, podría cambiar el código que corre con la clave de
+  `labden_dueno`. Las tareas de base referencian su imagen por huella (digest), que David aprueba en cada corrida, o
+  usan un registro aparte donde esa identidad no escribe. S8 lo prueba.
 - El despliegue desde GitHub, sin llaves guardadas. **Limitarlo al repositorio no basta** (lo señaló
   `auditor-de-plan`): un agente puede subir una rama propia con un flujo que pida esa identidad, y con ella publicar
   código y leer secretos sin el OK de David. La identidad de despliegue se limita además a **la rama `dev`** (la que
@@ -674,7 +698,8 @@ clientes. El CI completo se corre a mano antes de cada PR de `dev` a `main` (`AG
 
 **Recomendación: A.** No contradice lo decidido, lo adelanta; decide David. Reglas propuestas para `main` y `dev`:
 exigir PR (con 0 aprobaciones, por haber un solo colaborador), exigir el CI en verde, prohibir forzar y prohibir
-borrar. Los ajustes del repositorio los hace David (`AGENTS.md` §1).
+borrar, **también para administradores y sin lista de excepciones** (si no, un push con la cuenta dueña del
+repositorio las salta; lo señaló `revisor-seguridad`). Los ajustes del repositorio los hace David (`AGENTS.md` §1).
 
 **Cuándo corre el CI completo** (propuesta; cambiar `AGENTS.md` §7 es de la sesión principal, con el OK de David):
 - como hoy, antes de cada PR de `dev` a `main`;
@@ -869,7 +894,7 @@ Recomendaciones del mismo dictamen, que no bloquean:
 | # | Qué | Cómo | Qué cierra |
 |---|---|---|---|
 | 1 | Cuántas direcciones agrega la cadena hasta el contenedor | Servicio de eco; se manda un `X-Forwarded-For` falso por el balanceador | `LABDEN_SALTOS_CONFIABLES` (ADR-0008 §5); fila 5 |
-| 2 | `/interno/*` no responde | Por el dominio (también como `/auth/interno/*` y `/api/interno/*`), por `*.run.app` desde internet, y desde dentro con el token de otra cuenta | ADR-0008 §5 |
+| 2 | `/interno/*` no responde | Por el dominio (también como `/auth/interno/*` y `/api/interno/*`, y con variantes disfrazadas del camino), por `*.run.app` desde internet, y desde dentro con el token de otra cuenta | ADR-0008 §5 |
 | 3 | El token de identidad trae el correo de la cuenta | Leer un token real | Sección 4.7 |
 | 4 | Los registros no guardan tokens, contraseñas ni correos | Instalar, entrar, y buscar valores de ejemplo conocidos en los registros | Defensa 3 de `AMENAZAS.md`; fila 6 |
 | 5 | La cuenta de la API lee los ajustes de registro | La API arranca | Fila 4 |
@@ -920,7 +945,7 @@ Además de las decisiones D-STG-1 a D-STG-11 de la sección 3:
 |---|---|
 | P-STG-1 | ¿Ya tienes **dominio** para LABDEN 2.0? ¿Cuál será el de staging? |
 | P-STG-2 | ¿Ya tienes **cuenta de facturación** de Google Cloud, o se abre una nueva (con su crédito de 300 USD)? |
-| P-STG-3 | **¿Cuánto tiempo se guardan los registros de auditoría** de la base? La SPEC y `AMENAZAS.md` no lo dicen |
+| P-STG-3 | **¿Cuánto tiempo se guardan los registros de auditoría** de la base, y los de peticiones del balanceador, Cloud Armor y Cloud Run? ¿Quién puede leerlos? La SPEC y `AMENAZAS.md` no lo dicen |
 | P-STG-4 | **¿Quién recibe las alertas** (uso de la cuenta dueña, presupuesto, respaldo fallido) y por dónde? |
 | P-STG-5 | **¿Cómo se crea el primer operador en staging?** Hoy ese paso solo corre en local y deja el enlace en un archivo local (D-STG-11) |
 | P-STG-6 | ¿Staging se crea **después de P6**, como propone la sección 6, o antes? |
@@ -936,6 +961,8 @@ Además de las decisiones D-STG-1 a D-STG-11 de la sección 3:
 | `auditor-de-plan` | 2 (2026-12-13) | **APROBADO CON CONDICIONES**: nada bloqueante; 5 condiciones y 5 recomendaciones | Incorporadas: cuenta propia para la instalación y sus secretos (4.4); resumen de S8; cómo se rompe el ciclo S11 → S9 → S6; cómo se ejecuta SQL suelto (4.3); atribución de D8 corregida. Las condiciones se cumplen al implementar (`AGENTS.md` §2) |
 | `auditor-fable` | intentos 1 y 2 (2026-12-13) | **NO EJECUTADO** | Lanzado como compañero de equipo, respondió dos veces que no podía confirmar que corría en Fable y no auditó. Por `AGENTS.md` §2 no se sustituyó por otro modelo: se detuvo y se le avisó a David |
 | `auditor-fable` | 1 (2026-12-13) | **APROBADO CON CONDICIONES**: nada bloqueante; 8 condiciones y 6 recomendaciones | Lanzado como subagente normal por indicación de David, sin decirle su modelo; lo reportó por sí mismo. Auditó el commit `93d704b`. Condiciones y recomendaciones incorporadas (sección 7, «Condiciones de `auditor-fable` por paso», y secciones 4.2, 4.5–4.6, 4.10, 4.11, 8 y 9) |
+| `revisor-spec` | 1 (2026-12-13) | Sin hallazgos importantes; 4 menores | Corregidos: GEN-171, región de los precios, marca de [C3] y la adaptación de `/interno` |
+| `revisor-seguridad` | 1 (2026-12-13) | Sin hallazgos importantes; 5 menores | Corregidos: clave de `labden_respaldo`, reglas para administradores e imágenes por huella, cómo entran los secretos, variantes de `/interno`, registros de peticiones |
 
 Línea de modelo del dictamen de `auditor-fable`, copiada tal cual:
 
@@ -1070,6 +1097,7 @@ de S1.
 | Fecha | Qué cambió | Por qué |
 |---|---|---|
 | 2026-12-13 | Primera versión | Encargo de David al carril D |
+| 2026-12-13 | Nueve detalles menores de los revisores (lista en la sección 12) | `revisor-spec` y `revisor-seguridad`, ronda 1 |
 | 2026-12-13 | Ocho condiciones y seis recomendaciones: `/auth/interno*` y `/api/interno*` en el borde; Editor de las cuentas por defecto; permisos de la identidad de despliegue; prueba local de la instalación sin superusuario; mecanismo de la prueba de S2; evidencia de base en S2 y S7; rol común de IAM y GEN-132 en el ADR de S1; proyecto de respaldos por ambiente; fecha de la decisión de GitHub Pro | `auditor-fable`: APROBADO CON CONDICIONES |
 | 2026-12-13 | Cuenta de servicio propia para la instalación; ciclo S11–S9–S6; SQL suelto en una instancia privada; atribución de D8; resumen de S8 | `auditor-de-plan`, ronda 2: APROBADO CON CONDICIONES |
 | 2026-12-13 | Condiciones 2 a 8 y recomendaciones de la misma ronda: cifras de costo cuadradas; S3 depende de P5 para `apps/auth` y S5 de S1; paso S11 (primer operador); archivos que faltaban en S2 y S3; red de `/interno` y Cloud NAT; opciones en los puntos 3, 4 y 9; sospecha sobre `pg_stat_ssl`; prefijos de ruta; llavero TOTP; políticas de organización | `auditor-de-plan`, ronda 1 |
