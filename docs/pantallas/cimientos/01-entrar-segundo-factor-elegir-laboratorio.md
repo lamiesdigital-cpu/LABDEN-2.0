@@ -1,6 +1,8 @@
 # Guion 1 — Entrar, segundo factor y elegir laboratorio
 
-- **Estado:** borrador para aprobación de David · **Fecha:** 2026-12-13 · **Convenciones:** `README.md` de esta carpeta.
+- **Estado:** borrador. Lleva aplicadas las respuestas de David del 2026-12-14 al paquete P-PAN (tabla del `README.md`).
+  Los textos exactos de los mensajes (`M-…`) **no están aprobados**: David los ve en el prototipo.
+- **Fecha:** 2026-12-13; respuestas aplicadas el 2026-12-14 · **Convenciones:** `README.md` de esta carpeta.
 - **Para qué sirve:** es la puerta del sistema. La persona demuestra quién es (contraseña y, si lo tiene, segundo
   factor), elige con qué laboratorio trabaja y, cuando termina, sale.
 - **SPEC que cubre:** GEN-006, GEN-016, GEN-023, GEN-030, GEN-032, GEN-033, GEN-037, GEN-038, GEN-041, GEN-042,
@@ -19,7 +21,8 @@ Entrar ──► (¿tiene segundo factor?) ── no ──► Elegir laboratori
           Pedir el reinicio del segundo factor (espera a que alguien lo atienda)
 ```
 
-Con sesión abierta, desde «Mi cuenta»: **mi segundo factor** (1.5) y **mis sesiones** (1.6).
+Con sesión abierta, desde «Mi cuenta»: **mi segundo factor** (1.5) y **mis sesiones** (1.6). Lo primero que se ve al
+entrar al laboratorio es la **página de inicio mínima** (1.7).
 
 ---
 
@@ -46,9 +49,10 @@ Con sesión abierta, desde «Mi cuenta»: **mi segundo factor** (1.5) y **mis se
 - Después de 5 intentos fallidos seguidos, cada intento nuevo espera más, hasta 15 minutos; nunca hay bloqueo total
   (GEN-033 a). La pantalla no lo anuncia: usa el mismo mensaje.
 - Al entrar bien solo se regresa a una dirección de la propia aplicación (GEN-044).
-- **Pregunta P-PAN-35:** una persona con segundo factor que ya tiene demasiadas sesiones a medias (5 pendientes, o 10
-  por hora; propuestas de ADR-0008 2.4) es rechazada aunque su contraseña sea correcta. La SPEC no fija ese mensaje;
-  mientras tanto se usa el mismo M-1.03, para no confirmar que la contraseña era buena.
+- **Demasiadas sesiones a medias** (decidido por David, 2026-12-14, P-PAN-35; plan de P5, T6 y condición F9): una
+  persona con segundo factor que ya tiene 5 sesiones a medias es rechazada aunque su contraseña sea correcta. La
+  pantalla muestra **el mismo mensaje que un intento frenado** (hoy, M-1.03), nunca uno propio, para no confirmar que
+  la contraseña era buena. El tope de 10 por hora de ADR-0008 2.4 queda para P6 (plan de P5, F9).
 
 ### Estados y mensajes (redacción propuesta)
 
@@ -100,7 +104,7 @@ entrar, tenga o no permisos que lo exijan, también en el portal (ACC-036, D-ACC
 | M-1.12 | El paso venció o se acabaron los intentos | Regresa a «Entrar» con «Hay que empezar de nuevo: escribe otra vez tu correo y tu contraseña.» (la respuesta del servidor es la misma en los dos casos, ADR-0008 2.3) |
 | M-1.13 | Usó un código de respaldo | Al entrar: «Usaste un código de respaldo. Ese código ya no sirve.» |
 
-**Pregunta P-PAN-04:** ¿la pantalla puede decir cuánto falta de espera en este paso?
+**Decidido por David (2026-12-14, P-PAN-04):** un solo mensaje, **sin decir cuánto falta** de espera.
 
 ---
 
@@ -132,9 +136,10 @@ con contraseña). Sirve para pedirle a alguien que administra los accesos de uno
   en el laboratorio A se hace igual y responde lo mismo; el factor nuevo no le devuelve el permiso en B: ahí queda
   **suspendido**, hasta que otra persona que administre los accesos de B levante la marca o, si no hay, hasta el
   rescate de B (ACC-034).
-- **Pregunta P-PAN-33:** qué pasa cuando la persona administra los accesos del **mismo** laboratorio donde lo pide.
-  ACC-032 y ACC-034 dicen que el reinicio no le sirve; ADR-0008 2.8 (punto 4) sí lo aplica y deja el permiso
-  suspendido. Mientras David no lo aclare, la pantalla no promete nada sobre ese caso.
+- **Sin decidir (P-PAN-33):** qué pasa cuando la persona administra los accesos del **mismo** laboratorio donde lo
+  pide. ACC-032 y ACC-034 dicen que el reinicio no le sirve; ADR-0008 2.8 (punto 4) sí lo aplica y deja el permiso
+  suspendido. David la pasó el 2026-12-14 a la sesión principal, para resolverla en el plan de P6. Mientras tanto ese
+  caso **no se dibuja** y la pantalla no promete nada sobre él.
 
 ### Campos
 
@@ -149,14 +154,17 @@ con contraseña). Sirve para pedirle a alguien que administra los accesos de uno
 | Clave | Estado | Texto |
 |---|---|---|
 | M-1.20 | Explicación fija arriba | «Si perdiste tu segundo factor y tus códigos de respaldo, pide que te lo reinicien. Lo atiende una persona que administra los accesos del laboratorio que elijas. Mientras tanto no podrás trabajar en ningún laboratorio.» |
-| M-1.21 | Aviso fijo (propuesta, **P-PAN-06**) | «Si administras los accesos de algún laboratorio, este reinicio no te devuelve ese permiso.» |
+| M-1.21 | Aviso fijo, **a todos por igual** (decidido por David, 2026-12-14, P-PAN-06) | «Si administras los accesos de algún laboratorio, este reinicio no te devuelve ese permiso.» |
 | M-1.22 | Vacío: sin laboratorios activos | «No tienes ningún laboratorio activo donde pedirlo.» |
 | M-1.23 | Éxito (se creó, o ya había una) | «Solicitud enviada. Si nadie la atiende, vence a las 72 horas de haberla pedido.» |
 | M-1.24 | Canceló | «Solicitud cancelada.» |
 | M-1.25 | Demasiadas veces | «Ya pediste esto varias veces. Espera unos minutos antes de volver a intentar.» |
 | M-0.04 | Eligió un laboratorio que no es suyo | (mensaje común; ADR-0008 2.3: «no encontrado») |
 
-**Pregunta P-PAN-07:** ¿qué ve el operador que perdió su factor (ACC-035, pendiente)?
+**Decidido por David (2026-12-14, P-PAN-07):** a quien no tiene laboratorios, como el operador, **no se le muestra** la
+opción de pedir el reinicio, y no hay mensaje especial. Sigue sin camino para el operador que pierde su factor
+(ACC-035, pendiente): hay que decidirlo antes de staging. El mensaje M-1.22 queda para quien llegue aquí sin
+laboratorios activos por otra razón.
 
 ---
 
@@ -180,7 +188,7 @@ con contraseña). Sirve para pedirle a alguien que administra los accesos de uno
 
 | Elemento | Detalle |
 |---|---|
-| Lista de laboratorios | El nombre de cada uno, como botón. (**P-PAN-05:** ¿con logotipo?) |
+| Lista de laboratorios | El nombre de cada uno, como botón. **Solo el nombre, sin logotipo** (decidido por David, 2026-12-14, P-PAN-05) |
 | Botón «Salir» | — |
 
 ### Estados y mensajes (redacción propuesta)
@@ -246,8 +254,11 @@ para el operador y para quien tenga un permiso de dinero sensible; **opcional** 
 | M-1.49 | Antes de quitar el último | «Vas a quitar tu único segundo factor. Se borrarán tus códigos de respaldo y se cerrarán tus otras sesiones.» y, si tiene un permiso que lo exige: «Además, no podrás usar las funciones que lo necesitan hasta configurar otro.» |
 | M-1.50 | Tras cambiar un factor | «¿Quieres cerrar tus otras sesiones abiertas?» con «Sí, cerrarlas» y «No» |
 | M-1.51 | Generó códigos nuevos | «Tus códigos anteriores ya no sirven.» y la lista nueva (M-1.47) |
+| M-1.52 | Aviso al entrar, a quien le falta el factor y tiene un permiso que lo exige (1.7). Se puede cerrar | «Tu trabajo en este laboratorio necesita un segundo factor. Configúralo para usar todas tus funciones.» con «Configurar ahora» y «Cerrar» |
 
-**Pregunta P-PAN-08:** ¿se avisa al entrar a quien le falta el factor, o solo cuando intenta usar el permiso?
+**Decidido por David (2026-12-14, P-PAN-08): las dos cosas.** A quien tiene un permiso que exige segundo factor y no lo
+ha dado de alta se le **avisa al entrar**, con un aviso que **se puede cerrar** (M-1.52, en la página de inicio 1.7), y
+además se le **bloquea** cuando intenta usar ese permiso (M-0.07; ACC-030). Cerrar el aviso no quita el bloqueo.
 
 ---
 
@@ -268,7 +279,7 @@ para el operador y para quien tenga un permiso de dinero sensible; **opcional** 
 | Elemento | Detalle |
 |---|---|
 | Botón «Salir» (en toda pantalla) | Cierra esta sesión. Sin reconfirmar |
-| Lista «Mis sesiones» | Por fila: dispositivo aproximado, cuándo entró, laboratorio (**P-PAN-09**) y la marca «Esta sesión» |
+| Lista «Mis sesiones» | Por fila: dispositivo aproximado, cuándo entró, laboratorio y la marca «Esta sesión» (decidido por David, 2026-12-14, P-PAN-09) |
 | Botón «Cerrar» por fila | Pide reconfirmar |
 | Botón «Cerrar todas las sesiones» | Pide reconfirmar |
 
@@ -287,6 +298,33 @@ factor (por ejemplo, un dentista del portal) confirma con **su contraseña** (AD
 
 ---
 
+## 1.7 Página de inicio mínima
+
+**Decidido por David (2026-12-14, P-PAN-01):** justo después de entrar a su laboratorio, la persona ve una página
+mínima con el **nombre del laboratorio** y el **menú de lo que su permiso le deja ver**. Los módulos de trabajo
+(órdenes, clientes) llegan después de los cimientos.
+
+**Quién la ve:** cualquier persona con sesión en un laboratorio. El operador de la plataforma no entra a un
+laboratorio: su pantalla es la del guion 5.5.
+
+| Elemento | Detalle | Regla |
+|---|---|---|
+| Nombre del laboratorio | Arriba, a la vista | LAB-R04 |
+| Menú | Solo lo que el permiso de la persona le deja ver; lo demás no aparece | `AGENTS.md` §6 (3) |
+| «Mi cuenta» | Mi segundo factor (1.5), mis sesiones (1.6), mi contraseña (guion 3.3), mis permisos (guion 4.8) y el registro de mi cuenta (guion 6) | — (propuesta: agrupa lo que ya existe) |
+| Botón «Salir» | A la vista | ADR-0008 §9 |
+| Aviso de segundo factor | M-1.52, solo para quien le falta y lo necesita; se puede cerrar | P-PAN-08 |
+
+Entradas del menú en los cimientos (propuesta de nombres): «Equipo y accesos» (guion 4), «Dentistas del portal» (guion
+4.7), «Configuración» (guion 5) y «Bitácora» (guion 6), cada una solo para quien tiene su permiso.
+
+| Clave | Estado | Texto (redacción propuesta) |
+|---|---|---|
+| M-1.70 | Bienvenida | «{laboratorio}» como título y «Hola, {nombre en el laboratorio}.» |
+| M-1.71 | Sin ningún permiso todavía | «Todavía no tienes funciones asignadas en este laboratorio. Habla con quien administra los accesos.» |
+
+---
+
 ## Acciones que piden reconfirmación en este guion
 
 | Acción | ¿Reconfirma? | Regla |
@@ -298,7 +336,8 @@ factor (por ejemplo, un dentista del portal) confirma con **su contraseña** (AD
 
 ## Preguntas de este guion
 
-P-PAN-01, P-PAN-03 a P-PAN-09, P-PAN-33 y P-PAN-35 (tabla del `README.md`).
+Contestadas por David el 2026-12-14: P-PAN-01, P-PAN-03 a P-PAN-09 y P-PAN-35 (tabla del `README.md`). **Sigue
+abierta** la P-PAN-33, que pasa a la sesión principal.
 
 ---
 
@@ -368,6 +407,14 @@ ejemplo que doy aquí: son inventados.
    dos: «No pudimos confirmar que eres tú. Intenta de nuevo.»
    - Para quien tiene segundo factor: botón «Usar mi llave de acceso» y campo «Código de 6 dígitos».
    - Para quien no lo tiene: un solo campo, «Tu contraseña».
+   - En ninguna de las dos se ofrece «usar un código de respaldo».
+8. **Página de inicio mínima** (lo primero que se ve al entrar al laboratorio). Título «Laboratorio Dental Aurora» y
+   «Hola, Ana Ejemplo.» Menú con cuatro entradas: «Equipo y accesos», «Dentistas del portal», «Configuración» y
+   «Bitácora». Una entrada «Mi cuenta» y el botón «Salir».
+   - Variante con un aviso arriba, que se puede cerrar: «Tu trabajo en este laboratorio necesita un segundo factor.
+     Configúralo para usar todas tus funciones.» con los botones «Configurar ahora» y «Cerrar».
+   - Variante de una persona sin permisos: sin entradas de menú y el texto «Todavía no tienes funciones asignadas en
+     este laboratorio. Habla con quien administra los accesos.»
 
 **En todas las pantallas con sesión:** un botón «Salir» siempre a la vista.
 

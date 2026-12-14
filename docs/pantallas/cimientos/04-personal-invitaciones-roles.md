@@ -1,6 +1,8 @@
 # Guion 4 — Personal, invitaciones y roles
 
-- **Estado:** borrador para aprobación de David · **Fecha:** 2026-12-13 · **Convenciones:** `README.md` de esta carpeta.
+- **Estado:** borrador. Lleva aplicadas las respuestas de David del 2026-12-14 al paquete P-PAN (tabla del `README.md`).
+  Los textos exactos de los mensajes (`M-…`) **no están aprobados**: David los ve en el prototipo.
+- **Fecha:** 2026-12-13; respuestas aplicadas el 2026-12-14 · **Convenciones:** `README.md` de esta carpeta.
 - **Para qué sirve:** que el laboratorio vea a su gente, la invite, decida qué puede hacer cada quien y le corte el
   acceso cuando haga falta.
 - **SPEC que cubre:** GEN-006, GEN-009, GEN-012 a GEN-020, GEN-031, GEN-038 a GEN-040, GEN-050, GEN-052, GEN-120,
@@ -15,7 +17,7 @@ permiso se da persona por persona, nunca por un rol, y exige segundo factor (GEN
 |---|---|---|
 | Quien administra los accesos | Todo lo de las secciones 4.1 a 4.6. **Cada acción suya pide reconfirmar** | ACC-R02, GEN-052, ACC-048 |
 | Quien tiene «gestionar el equipo» (roles Administrador y Gerente de partida) | La lista del equipo **sin correos** y editar los datos de trabajo (4.1 y 4.2) | ACC-R03, ACC-060, ACC-061, ACC-044 |
-| Quien tiene «gestionar clientes del portal» (Administrador, Gerente, Recepción y Recepción y aprobación de partida) | Solo los usuarios del portal (4.7). Del personal no ve nada: para él no existe | ACC-R04, ACC-070 a ACC-073 |
+| Quien tiene «gestionar clientes del portal» (Administrador, Gerente, Recepción y Recepción y aprobación de partida) | Solo los usuarios del portal y sus invitaciones (4.7). Del personal no ve nada: para él no existe | ACC-R04, ACC-070 a ACC-073 |
 | Cualquier persona | Sus propios permisos (4.8) | ACC-R05 |
 | El resto | Nada de este guion: ni el menú | `AGENTS.md` §6 (3) |
 
@@ -37,7 +39,8 @@ puesto (D-ACC-9), ni con qué otros laboratorios trabaja (ACC-002).
 
 ## 4.1 El equipo (lista)
 
-**Quién la ve:** «gestionar el equipo» o quien administra los accesos (**P-PAN-15**).
+**Quién la ve:** «gestionar el equipo» o quien administra los accesos. Quien administra los accesos **la ve aunque no
+tenga «gestionar el equipo»** (decidido por David, 2026-12-14, P-PAN-15).
 
 | Columna | Quién la ve | Regla |
 |---|---|---|
@@ -49,7 +52,7 @@ puesto (D-ACC-9), ni con qué otros laboratorios trabaja (ACC-002).
 | Correo de la invitación | Solo quien administra los accesos. Es el correo al que se mandó la invitación, no «el correo de la cuenta» | ACC-061 |
 
 Arriba, para quien administra los accesos: botones «Invitar a alguien» (4.3), «Invitaciones» (4.4) y «Roles» (4.6), y
-el bloque «Solicitudes de reinicio de segundo factor» si hay alguna (4.5; **P-PAN-20**).
+el bloque «Solicitudes de reinicio de segundo factor» si hay alguna (4.5; decidido por David, 2026-12-14, P-PAN-20).
 
 | Clave | Estado | Texto (redacción propuesta) |
 |---|---|---|
@@ -57,7 +60,9 @@ el bloque «Solicitudes de reinicio de segundo factor» si hay alguna (4.5; **P-
 | M-4.01 | Vacío (no puede pasar con el dueño dentro; se dibuja por si el filtro no trae nada) | «Nadie coincide con este filtro.» |
 | M-0.03 | Sin permiso | (mensaje común) |
 
-Orden, buscador, páginas y si se muestran los dados de baja: **P-PAN-16**.
+**Decidido por David (2026-12-14, P-PAN-16):** se ven las personas **activas y suspendidas**; las **dadas de baja**
+aparecen solo con un filtro; el orden es **por nombre**; **no hay buscador**. De páginas no se decidió nada: el
+prototipo no las dibuja.
 
 ## 4.2 Datos de trabajo de una persona
 
@@ -66,7 +71,7 @@ Orden, buscador, páginas y si se muestran los dados de baja: **P-PAN-16**.
 | Campo | Obligatorio | Validación | Regla |
 |---|---|---|---|
 | Nombre en el laboratorio | Sí | Que no esté vacío | ACC-003: es el nombre con el que **este** laboratorio la conoce; cambiarlo aquí no cambia nada en otro laboratorio ni en su cuenta |
-| Contacto de trabajo | (**P-PAN-17**) | (**P-PAN-17**) | ACC-060 |
+| Contacto de trabajo | No | Texto libre, **como máximo 120 caracteres** (decidido por David, 2026-12-14, P-PAN-17) | ACC-060 |
 
 No hay más campos (D-ACC-9). Las asignaciones a estaciones las definen otros módulos (ACC-060).
 
@@ -75,6 +80,7 @@ No hay más campos (D-ACC-9). Las asignaciones a estaciones las definen otros m�
 | M-4.10 | Ayuda bajo el nombre | «Es el nombre con el que tu laboratorio conoce a esta persona. No cambia su cuenta.» |
 | M-4.11 | Falta el nombre | «Escribe el nombre.» |
 | M-4.12 | Éxito | «Datos guardados.» |
+| M-4.13 | El contacto pasa de 120 caracteres | «El contacto puede tener hasta 120 caracteres.» |
 
 No pide reconfirmación: no da acceso (GEN-009).
 
@@ -85,7 +91,7 @@ No pide reconfirmación: no da acceso (GEN-009).
 | Campo | Obligatorio | Validación | Regla |
 |---|---|---|---|
 | Correo | Sí | Que tenga forma de correo | ACC-050 |
-| Roles | (**P-PAN-18**) | Solo se ofrecen los roles cuyos permisos tiene quien invita | ACC-045 |
+| Roles | Sí, **al menos uno** (decidido por David, 2026-12-14, P-PAN-18) | Solo se ofrecen los roles cuyos permisos tiene quien invita | ACC-045 |
 
 ### Reglas
 
@@ -94,30 +100,34 @@ No pide reconfirmación: no da acceso (GEN-009).
   con el laboratorio en cualquier estado (en ese caso no se crea otra) (GEN-006, ACC-050, D-ACC-16). La pantalla no
   puede decir «ese correo ya tiene cuenta».
 - La invitación de personal no puede llevar el tipo «portal», y el tipo no cambia nunca (ACC-050).
+- La invitación **nunca trae el permiso de administrar los accesos**: ese se da después, en la ficha de la persona
+  (4.5) (decidido por David, 2026-12-14, P-PAN-18).
 - Si quien invitó pierde después el permiso, la invitación deja de poder aceptarse (D-ACC-14).
 
 | Clave | Estado | Texto (redacción propuesta) |
 |---|---|---|
 | M-4.20 | Falta el correo o está incompleto | «Escribe el correo.» / «Revisa el correo: parece incompleto.» |
-| M-4.21 | No eligió rol (si P-PAN-18 lo hace obligatorio) | «Elige al menos un rol.» |
+| M-4.21 | No eligió rol | «Elige al menos un rol.» |
 | M-4.22 | Respuesta única | «Listo. Si se puede invitar a ese correo, le llegará un enlace que vence en 72 horas. Las invitaciones enviadas aparecen en "Invitaciones".» |
 | M-4.23 | Intentó dar un rol con un permiso que no tiene | «No puedes dar un permiso que tú no tienes.» |
 
 ## 4.4 Invitaciones pendientes
 
-**Quién la ve:** quien administra los accesos.
+**Quién la ve:** quien administra los accesos ve las invitaciones **de personal**. Las **del portal** las ve y las
+maneja quien tiene «gestionar clientes del portal», en 4.7.
 
 | Columna | Detalle |
 |---|---|
 | Correo | Al que se mandó |
-| Tipo | Personal o portal |
-| Roles | Los propuestos (vacío en las del portal) |
+| Roles | Los propuestos |
 | Quién invitó | Nombre en el laboratorio |
 | Vence | Fecha y hora |
 | Acciones | «Reenviar» y «Revocar» |
 
 - **Revocar** la deja sin efecto. **Reenviar** manda una nueva e invalida la anterior (ACC-052).
-- ¿Piden reconfirmar?, ¿quién revoca y reenvía las del portal?: **P-PAN-19**.
+- **Decidido por David (2026-12-14, P-PAN-19):** revocar o reenviar una invitación **de personal pide reconfirmación**.
+  Las **del portal** las revoca o reenvía quien tenga «gestionar clientes del portal», **sin reconfirmación** y con una
+  pregunta de «¿seguro?» (David lo da por decidido ese día en D-CLI-18; esa decisión todavía no está en `dev`).
 
 | Clave | Estado | Texto (redacción propuesta) |
 |---|---|---|
@@ -125,6 +135,7 @@ No pide reconfirmación: no da acceso (GEN-009).
 | M-4.31 | Antes de revocar | «¿Revocar la invitación a {correo}? El enlace dejará de servir.» |
 | M-4.32 | Revocó | «Invitación revocada.» |
 | M-4.33 | Reenvió | «Mandamos una invitación nueva. La anterior ya no sirve.» |
+| M-4.34 | Antes de reenviar | «¿Mandar una invitación nueva a {correo}? La anterior dejará de servir.» |
 
 ## 4.5 Acciones de quien administra los accesos sobre una persona
 
@@ -164,15 +175,16 @@ nombre de la persona.
 | M-4.63 | Sería la última persona con un permiso | «No se puede: {Nombre} es la última persona con el permiso "{permiso}". Dáselo antes a alguien más.» | ACC-049 |
 | M-4.64 | El correo de su cuenta es el de rescate | «No se puede dar este permiso a esta persona: su correo es el correo de rescate del laboratorio. Cambia antes el correo de rescate.» | ACC-047, LAB-013 b |
 | M-4.65 | Tope diario de enlaces del laboratorio (20 al día) | «Tu laboratorio ya mandó hoy todos los enlaces de contraseña que puede. Intenta mañana.» | ACC-041, D-ACC-17, D-ACC-20 |
-| M-4.66 | Reinicio del segundo factor de alguien que administra los accesos de este laboratorio (**P-PAN-33**) | Pendiente: no se dibuja hasta que David lo aclare | ACC-032 («no sirve para quien es titular del permiso protegido»), ACC-034; ADR-0008 2.8 lo trata distinto |
+| M-4.66 | Reinicio del segundo factor de alguien que administra los accesos de este laboratorio (**P-PAN-33**, sin decidir) | No se dibuja: David la pasó el 2026-12-14 a la sesión principal, para el plan de P6 | ACC-032 («no sirve para quien es titular del permiso protegido»), ACC-034; ADR-0008 2.8 lo trata distinto |
 | M-0.04 | Reinicio sin solicitud abierta; persona suspendida, dada de baja o de otro laboratorio | (mensaje común: se ve igual que algo que no existe) | ACC-032, D-ACC-19 |
 | M-0.11 | Sin reconfirmar | (ventana de reconfirmar) | GEN-039 |
 
-**Volver después de una baja** (ACC-053): **P-PAN-22**, no se dibuja.
+**Volver después de una baja** (ACC-053): **no se dibuja** (decidido por David, 2026-12-14, P-PAN-22). El cómo lo fija P8.
 
-### Solicitudes de reinicio de segundo factor (**P-PAN-20**)
+### Solicitudes de reinicio de segundo factor
 
-Lista propuesta, para que quien administra los accesos sepa que hay algo que atender: nombre, cuándo la pidió, cuándo
+**Decidido por David (2026-12-14, P-PAN-20):** una lista en la pantalla del equipo, para que quien administra los
+accesos sepa que hay algo que atender. Columnas (propuesta): nombre, cuándo la pidió, cuándo
 vence, y el botón «Reiniciar su segundo factor». Vacío: no se muestra el bloque.
 
 ## 4.6 Roles
@@ -204,7 +216,7 @@ Producción, Ver finanzas y Contabilidad nacen sin permisos: los traerán los m�
 
 | Campo | Obligatorio | Validación |
 |---|---|---|
-| Nombre del rol | Sí | Que no esté vacío (**P-PAN-21:** ¿puede repetirse?, límites) |
+| Nombre del rol | Sí | Que no esté vacío, que **no se repita dentro del laboratorio** y que tenga **como máximo 120 caracteres** (decidido por David, 2026-12-14, P-PAN-21) |
 | Permisos | No | Casillas; las de permisos que quien edita no tiene salen apagadas con la nota «No lo tienes: no puedes darlo» |
 
 ### Estados y mensajes (redacción propuesta)
@@ -217,6 +229,8 @@ Producción, Ver finanzas y Contabilidad nacen sin permisos: los traerán los m�
 | M-4.73 | Éxito | «Rol guardado.» / «Rol borrado.» |
 | M-4.74 | Falta el nombre | «Escribe el nombre del rol.» |
 | M-4.75 | Vacío (borraron todos) | «No hay roles. Crea el primero.» |
+| M-4.76 | Ya hay un rol con ese nombre en el laboratorio | «Ya hay un rol con ese nombre. Usa otro.» |
+| M-4.77 | El nombre pasa de 120 caracteres | «El nombre puede tener hasta 120 caracteres.» |
 
 ## 4.7 Usuarios del portal (dentistas)
 
@@ -226,21 +240,33 @@ Producción, Ver finanzas y Contabilidad nacen sin permisos: los traerán los m�
 
 - Se invita por correo, **sin roles**: un usuario del portal nunca recibe permisos internos (ACC-070, ACC-071).
 - Mientras el laboratorio **no haya decidido** si sus dentistas independientes usan el portal, la invitación **se
-  rechaza** (ACC-070; fila 1 de `docs/LISTA-ARRANQUE.md`). Dónde se decide: **P-PAN-23**.
+  rechaza** (ACC-070; fila 1 de `docs/LISTA-ARRANQUE.md`). Se decide con el interruptor del guion 5.4 (decidido por
+  David, 2026-12-14, P-PAN-23): mientras esté apagado, invitar al portal se rechaza.
 - Misma respuesta única que en 4.3. Invitar al portal a quien ya tiene **cualquier** relación con el laboratorio
   (también de personal) se rechaza con esa misma respuesta (ACC-070).
 - Suspender, reactivar y dar de baja a un usuario del portal cierra sus sesiones en este laboratorio (ACC-073).
-- **Pregunta P-PAN-36:** ¿reconfirman estas acciones? GEN-039 limita la reconfirmación a las acciones del permiso
-  protegido, pero el plan de cimientos (P6 y condición A12) y ADR-0008 §6 piden un comprobante con sello para las
-  acciones sobre otra persona, incluido cerrar sus sesiones por una baja. Mientras tanto el guion dibuja solo una
-  pregunta de «¿seguro?», sin pedir contraseña.
+- **Decidido por David (2026-12-14, P-PAN-36): suspender, reactivar y dar de baja** a un usuario del portal **sí piden
+  reconfirmación**, porque el plan de cimientos (P6 y condición A12) exige un comprobante con sello para toda acción
+  sobre otra persona. **Invitar no** la pide. Quien no tiene segundo factor confirma con su contraseña (ventana común
+  del `README.md`). Falta poner de acuerdo con esto el texto de GEN-039, que hoy limita la reconfirmación a las
+  acciones del permiso protegido: va en «Para la sesión principal».
+- **Invitaciones al portal pendientes** (decidido por David, 2026-12-14, P-PAN-19): quien tiene «gestionar clientes
+  del portal» las ve aquí, con «Reenviar» y «Revocar», **sin reconfirmación** y con una pregunta de «¿seguro?»
+  (M-4.31 y M-4.34).
 - Cada invitación queda en la bitácora (GEN-050).
 
 | Columna de la lista | Detalle |
 |---|---|
 | Nombre en el laboratorio | ACC-003 |
 | Estado | Activa, Suspendida, Dada de baja |
-| Acciones | «Suspender», «Reactivar», «Dar de baja» |
+| Acciones | «Suspender», «Reactivar», «Dar de baja», las tres con reconfirmación |
+
+| Columna de «Invitaciones al portal» | Detalle |
+|---|---|
+| Correo | Al que se mandó |
+| Quién invitó | Nombre en el laboratorio |
+| Vence | Fecha y hora |
+| Acciones | «Reenviar» y «Revocar», con «¿seguro?» |
 
 | Clave | Estado | Texto (redacción propuesta) |
 |---|---|---|
@@ -269,7 +295,8 @@ laboratorio». No muestra nada de otros laboratorios (ACC-002). Solo lectura.
 |---|---|---|
 | Editar datos de trabajo (4.2) | No | GEN-009 |
 | Invitar personal y elegir sus roles (4.3) | **Sí** | GEN-052, ACC-R02 |
-| Revocar o reenviar una invitación (4.4) | **Pregunta P-PAN-19** | ACC-052 no lo dice |
+| Revocar o reenviar una invitación de personal (4.4) | **Sí** | Decidido por David, 2026-12-14, P-PAN-19 |
+| Revocar o reenviar una invitación al portal (4.7) | No: solo «¿seguro?» | Decidido por David, 2026-12-14, P-PAN-19 (D-CLI-18) |
 | Dar o quitar roles; dar o quitar el permiso de administrar los accesos | **Sí** | GEN-039, GEN-052 |
 | Suspender, reactivar, dar de baja al personal | **Sí** | GEN-052 |
 | Mandar a otra persona el enlace de su contraseña | **Sí** | GEN-039, ACC-041 |
@@ -277,11 +304,13 @@ laboratorio». No muestra nada de otros laboratorios (ACC-002). Solo lectura.
 | Cerrar las sesiones de otra persona | **Sí** | ACC-057 |
 | Reactivar el permiso en pausa de otra persona | **Sí** | ACC-034 (3) |
 | Crear, editar o borrar un rol | **Sí** | GEN-052, ACC-R02 |
-| Invitar, suspender, reactivar o dar de baja a un usuario del portal (4.7) | **Pregunta P-PAN-36** | GEN-039, GEN-050, ACC-073; plan de cimientos P6 y A12 |
+| Invitar a un usuario del portal (4.7) | No | Decidido por David, 2026-12-14, P-PAN-36; GEN-050 |
+| Suspender, reactivar o dar de baja a un usuario del portal (4.7) | **Sí** | Decidido por David, 2026-12-14, P-PAN-36; plan de cimientos P6 y A12; ACC-073. El texto de GEN-039 aún no lo dice |
 
 ## Preguntas de este guion
 
-P-PAN-15 a P-PAN-23, P-PAN-33 y P-PAN-36 (tabla del `README.md`).
+Contestadas por David el 2026-12-14: P-PAN-15 a P-PAN-23 y P-PAN-36 (tabla del `README.md`). **Sigue abierta** la
+P-PAN-33, que pasa a la sesión principal.
 
 ---
 
@@ -307,12 +336,13 @@ de invitar, invitaciones y roles.**
 
 **Pantallas (cada una con sus estados: normal, cargando, vacío, error y éxito):**
 
-1. **El equipo.** Tabla con: nombre, roles, estado (Activa, Suspendida, Dada de baja), marca «Administra los accesos»
-   y correo de la invitación. Botones arriba: «Invitar a alguien», «Invitaciones», «Roles». Un bloque «Solicitudes de
+1. **El equipo.** Tabla ordenada por nombre con: nombre, roles, estado (Activa, Suspendida), marca «Administra los
+   accesos» y correo de la invitación. Un filtro «Ver también las bajas» que agrega las personas dadas de baja. Sin
+   buscador. Botones arriba: «Invitar a alguien», «Invitaciones», «Roles». Un bloque «Solicitudes de
    reinicio de segundo factor» con una fila de ejemplo (Dora Prueba, pedida hoy, vence en 72 horas, botón «Reiniciar
    su segundo factor»). En la fila de Ana (ella misma) no hay acciones sobre sus accesos.
 2. **Ficha de una persona** (Bruno). Datos de trabajo editables: «Nombre en el laboratorio» (ayuda: «Es el nombre con
-   el que tu laboratorio conoce a esta persona. No cambia su cuenta.») y «Contacto de trabajo». Sus roles como
+   el que tu laboratorio conoce a esta persona. No cambia su cuenta.») y «Contacto de trabajo» (opcional). Sus roles como
    casillas. Menú de acciones: «Dar el permiso de administrar los accesos», «Suspender», «Dar de baja», «Mandarle el
    enlace para cambiar su contraseña», «Cerrar sus sesiones». En la ficha de Carla (suspendida): «Reactivar». En la
    ficha de Fabián: la etiqueta «Permiso de administrar los accesos en pausa» y la acción «Reactivar su permiso de
@@ -340,18 +370,27 @@ de invitar, invitaciones y roles.**
    · «Revisa el correo: parece incompleto.» · «Elige al menos un rol.» Después de enviar, siempre el mismo aviso, sin
    decir si ese correo ya tiene cuenta: «Listo. Si se puede invitar a ese correo, le llegará un enlace que vence en 72
    horas. Las invitaciones enviadas aparecen en "Invitaciones".»
-8. **Invitaciones.** Tabla: correo, tipo (personal o portal), roles, quién invitó, vence, y botones «Reenviar» y
-   «Revocar». Vacío: «No hay invitaciones pendientes.» Confirmación: «¿Revocar la invitación a dora@ejemplo.test? El
-   enlace dejará de servir.» Éxitos: «Invitación revocada.» · «Mandamos una invitación nueva. La anterior ya no sirve.»
+8. **Invitaciones** (de personal). Tabla: correo, roles, quién invitó, vence, y botones «Reenviar» y «Revocar». Vacío:
+   «No hay invitaciones pendientes.» Avisos: «¿Revocar la invitación a dora@ejemplo.test? El enlace dejará de servir.»
+   · «¿Mandar una invitación nueva a dora@ejemplo.test? La anterior dejará de servir.» Después del aviso aparece la
+   ventana «Confirma que eres tú». Éxitos: «Invitación revocada.» · «Mandamos una invitación nueva. La anterior ya no
+   sirve.»
 9. **Roles.** Lista de los 7 roles con cuántas personas tiene cada uno. Editar un rol: campo «Nombre del rol» y
-   casillas de los cuatro permisos de ejemplo; una casilla apagada con la nota «No lo tienes: no puedes darlo». Botones
+   casillas de los cuatro permisos de ejemplo; una casilla apagada con la nota «No lo tienes: no puedes darlo». Errores
+   del nombre: «Escribe el nombre del rol.» · «Ya hay un rol con ese nombre. Usa otro.» · «El nombre puede tener hasta
+   120 caracteres.» Botones
    «Guardar» y «Borrar rol». Aviso al borrar: «2 personas tienen este rol y perderán sus permisos: Bruno Muestra, Dora
    Prueba. ¿Borrarlo?» Rechazos: «No se puede borrar: nadie se quedaría con el permiso "Gestionar el equipo". Dáselo
    antes a alguien más.» · «No puedes cambiar un rol que tú tienes. Pídeselo a otra persona que administre los
    accesos.»
 10. **Dentistas del portal** (pestaña aparte). Tabla: nombre, estado, y «Suspender», «Reactivar», «Dar de baja». Botón
-    «Invitar a un dentista» (solo pide correo, sin roles). Vacío: «Todavía no hay dentistas en el portal.» Variante de
-    aviso: «Tu laboratorio todavía no decide si sus dentistas usan el portal. Hasta entonces no se puede invitar.»
+    «Invitar a un dentista» (solo pide correo, sin roles; no pide confirmar quién eres). Vacío: «Todavía no hay
+    dentistas en el portal.» Variante de aviso: «Tu laboratorio todavía no decide si sus dentistas usan el portal.
+    Hasta entonces no se puede invitar.»
+    - Suspender, reactivar y dar de baja abren la ventana «Confirma que eres tú». Dibuja la variante de quien no tiene
+      segundo factor: un solo campo «Tu contraseña».
+    - Debajo, la lista «Invitaciones al portal»: correo, quién invitó, vence, y «Reenviar» y «Revocar». Estas dos
+      solo preguntan «¿seguro?» con los mismos textos del punto 8, sin la ventana de confirmar.
 11. **Mis permisos** (dentro de «Mi cuenta»): mis roles, la lista de mis permisos y, para Ana, «Administras los accesos
     de este laboratorio». Pie: «Tus permisos los cambia quien administra los accesos de tu laboratorio.»
 

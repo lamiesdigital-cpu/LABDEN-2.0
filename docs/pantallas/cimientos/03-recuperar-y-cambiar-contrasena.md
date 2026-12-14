@@ -1,6 +1,8 @@
 # Guion 3 — Recuperar y cambiar la contraseña
 
-- **Estado:** borrador para aprobación de David · **Fecha:** 2026-12-13 · **Convenciones:** `README.md` de esta carpeta.
+- **Estado:** borrador. Lleva aplicadas las respuestas de David del 2026-12-14 al paquete P-PAN (tabla del `README.md`).
+  Los textos exactos de los mensajes (`M-…`) **no están aprobados**: David los ve en el prototipo.
+- **Fecha:** 2026-12-13; respuestas aplicadas el 2026-12-14 · **Convenciones:** `README.md` de esta carpeta.
 - **Para qué sirve:** que cada persona pueda volver a entrar si olvidó su contraseña, y cambiarla cuando quiera. Nadie
   más puede fijarla, cambiarla ni conocerla (GEN-040).
 - **SPEC que cubre:** GEN-014, GEN-032, GEN-033, GEN-034, GEN-036, GEN-040; ACC-011, ACC-012, ACC-040, ACC-081;
@@ -17,10 +19,9 @@ El caso en que **quien administra los accesos le manda el enlace a otra persona*
 lo recibe usa la pantalla 3.2 de aquí.
 
 La regla de la contraseña es **una sola** para el alta, el cambio y la recuperación (GEN-034): está escrita completa
-en el guion 2. **Pregunta P-PAN-34:** la lista de palabras prohibidas incluye «el nombre del laboratorio en el que se
-registra» (ADR-0008 §8). Al recuperar o cambiar la contraseña la persona no se registra en ningún laboratorio y puede
-trabajar con varios: ¿qué nombre se revisa ahí? Mientras David no conteste, los mensajes de este guion nombran el
-laboratorio igual que el guion 2 y la regla exacta queda pendiente.
+en el guion 2. **Ya decidido (D-P5-11, David, 2026-12-13; lo recordó el 2026-12-14 en P-PAN-34):** la parte de «el
+nombre del laboratorio en el que se registra» (ADR-0008 §8) queda fuera por ahora, también al recuperar o cambiar la
+contraseña. Los mensajes de este guion **no nombran al laboratorio**.
 
 ---
 
@@ -76,7 +77,7 @@ No hay estado de error que distinga casos: todo lo demás cae en M-3.02 o en los
 
 | Campo | Obligatorio | Validación |
 |---|---|---|
-| Contraseña nueva | Sí | GEN-034. Botón para ver lo escrito; se puede pegar (**P-PAN-13**) |
+| Contraseña nueva | Sí | GEN-034. **Un solo campo**, con botón para ver lo escrito; se puede pegar (decidido por David, 2026-12-14, P-PAN-13) |
 
 Texto de ayuda fijo: «Usa al menos 15 caracteres. Puede ser una frase fácil de recordar para ti. No hace falta mezclar
 símbolos.» Botón «Guardar mi contraseña nueva».
@@ -87,11 +88,11 @@ símbolos.» Botón «Guardar mi contraseña nueva».
 |---|---|---|
 | M-3.10 | El enlace no sirve (vencido, ya usado, o hay uno más nuevo) | «Este enlace ya no sirve. Los enlaces vencen a los 15 minutos y se usan una sola vez.» con el botón «Pedir otro enlace» |
 | M-2.11 a M-2.13 | Contraseña corta, larga, común o filtrada | (los del guion 2) |
-| M-3.11 | Contiene palabras del contexto | «No uses tu correo, el nombre de tu laboratorio ni las palabras "labden", "laboratorio" o "dental".» |
+| M-3.11 | Contiene palabras del contexto | «No uses tu correo ni las palabras "labden", "laboratorio" o "dental".» (el mismo texto de M-2.14) |
 | — | Cargando | «Guardando…» |
 | M-3.12 | Éxito | Va a «Entrar» con «Tu contraseña cambió. Cerramos todas tus sesiones: entra con la nueva.» |
 
-**Pregunta P-PAN-14:** tras guardar, ¿la persona queda dentro o vuelve a «Entrar»? El guion propone volver a «Entrar».
+**Decidido por David (2026-12-14, P-PAN-14):** tras guardar, la persona **vuelve a «Entrar»**; no queda dentro.
 
 ---
 
@@ -112,7 +113,7 @@ símbolos.» Botón «Guardar mi contraseña nueva».
 | Campo | Obligatorio | Validación |
 |---|---|---|
 | Contraseña actual | Sí | Que no esté vacía |
-| Contraseña nueva | Sí | GEN-034 (**P-PAN-13**) |
+| Contraseña nueva | Sí | GEN-034. Un solo campo, con botón para ver lo escrito (P-PAN-13) |
 
 Botón «Cambiar mi contraseña». Enlace «¿No recuerdas la actual?», que lleva a 3.1.
 
@@ -121,7 +122,7 @@ Botón «Cambiar mi contraseña». Enlace «¿No recuerdas la actual?», que lle
 | Clave | Estado | Texto |
 |---|---|---|
 | M-3.20 | La actual no es correcta | «La contraseña actual no es correcta.» |
-| M-3.21 | La nueva es igual a la actual | «La contraseña nueva tiene que ser distinta de la actual.» (**P-PAN-32:** la SPEC no lo pide; si David no la quiere, se quita) |
+| M-3.21 | La nueva es igual a la actual | «La contraseña nueva tiene que ser distinta de la actual.» (**se rechaza**: decidido por David, 2026-12-14, P-PAN-32; la SPEC no lo traía) |
 | M-2.11 a M-2.13, M-3.11 | La nueva no cumple la regla | (los de arriba) |
 | — | Cargando | «Cambiando…» |
 | M-3.22 | Éxito | «Tu contraseña cambió. Cerramos tus otras sesiones; esta sigue abierta.» |
@@ -133,7 +134,8 @@ enlace del correo.
 
 ## Preguntas de este guion
 
-P-PAN-02, P-PAN-13, P-PAN-14, P-PAN-32 y P-PAN-34 (tabla del `README.md`).
+Contestadas por David el 2026-12-14: P-PAN-02 (los correos van en el guion 7), P-PAN-13, P-PAN-14, P-PAN-32 y P-PAN-34
+(tabla del `README.md`). No queda ninguna abierta en este guion.
 
 ---
 
@@ -160,7 +162,7 @@ inventados.
    mezclar símbolos.» Contador discreto de caracteres. Botón «Guardar mi contraseña nueva».
    - Errores junto al campo: «Tu contraseña necesita al menos 15 caracteres. Te faltan 4.» · «Tu contraseña es
      demasiado larga. El máximo es 256 caracteres.» · «Esa contraseña es muy común o apareció en una filtración
-     conocida. Elige otra.» · «No uses tu correo, el nombre de tu laboratorio ni las palabras "labden", "laboratorio" o "dental".»
+     conocida. Elige otra.» · «No uses tu correo ni las palabras "labden", "laboratorio" o "dental".»
    - Variante de página completa cuando el enlace no sirve: «Este enlace ya no sirve. Los enlaces vencen a los 15
      minutos y se usan una sola vez.» con el botón «Pedir otro enlace».
    - Éxito: lleva a la pantalla de entrar con el aviso «Tu contraseña cambió. Cerramos todas tus sesiones: entra con
