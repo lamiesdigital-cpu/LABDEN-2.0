@@ -594,6 +594,12 @@ por dirección (D-P5-2). **Números nuevos de T6b y de esta sección, propuesta 
 2 s por dirección pasado el tope, cupo de espera de 5 por dirección y tope de 200 peticiones en espera por instancia, `UV_THREADPOOL_SIZE` de
 N + 4, largo mínimo de 32 bytes del secreto del freno y el 80 % de la memoria de la instancia como techo de la cola.
 
+**Nota (David, 2026-12-14).** David acepta esos seis números como **punto de partida para medir**, no como valores
+finales: turno de 2 s por dirección (30 intentos evaluados por minuto), cupo de espera de 5 por dirección, tope de 200
+peticiones en espera por instancia, `UV_THREADPOOL_SIZE` = N + 4, secreto del freno de al menos 32 bytes y techo del 80 %
+de la memoria para la cola. Quedan anotados como «propuesta del agente aceptada para medir». Los valores finales salen
+de la medición en staging y se le vuelven a presentar.
+
 **Memoria de la cola en el peor caso** (David, 2026-12-13): 50 cálculos simultáneos × 46 MiB = **2.300 MiB (unos
 2,25 GiB)** solo para Argon2id, más lo que usa el proceso de Node (sin medir; del orden de 100 a 200 MiB). Con menos
 memoria, el servidor se cae por falta de memoria justo cuando más se le pide. **El 50 se ajusta al tamaño del
@@ -693,6 +699,9 @@ los 10 s: el retraso no frenaría nada. Lo que sigue es **propuesta del agente**
 2 s, 30 por minuto, tope de 200 en espera) son punto de partida para medir y **no los ha visto David**: necesitan su OK
 como los de la sección 14. Solo cambia el camino de una dirección **pasada del tope**; por debajo del tope el orden de
 T4 queda igual.
+
+**Nota (David, 2026-12-14).** Los números de T6b (turno de 2 s, 30 evaluados por minuto, cupo de 5 y tope de 200 en
+espera) ya tienen su OK como punto de partida para medir (sección 14); los finales salen de staging y vuelven a David.
 
 1. **Turno en la base (global, entre instancias).** La fila de origen de `intentos` (acción `entrar`) guarda, pasado
    el tope, el siguiente turno libre. La petición lo toma en la **misma transacción de reserva** de T6 (orden origen,
