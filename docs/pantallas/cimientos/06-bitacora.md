@@ -1,6 +1,8 @@
 # Guion 6 — Bitácora
 
-- **Estado:** borrador para aprobación de David · **Fecha:** 2026-12-13 · **Convenciones:** `README.md` de esta carpeta.
+- **Estado:** borrador. Lleva aplicadas las respuestas de David del 2026-12-14 al paquete P-PAN (tabla del `README.md`).
+  Los textos exactos de los mensajes (`M-…`) **no están aprobados**: David los ve en el prototipo.
+- **Fecha:** 2026-12-13; respuestas aplicadas el 2026-12-14 · **Convenciones:** `README.md` de esta carpeta.
 - **Para qué sirve:** ver **quién hizo qué, cuándo y sobre qué** en el laboratorio, y que cada persona vea los
   movimientos de **su propia cuenta** para notar un uso que no reconoce.
 - **SPEC que cubre:** GEN-004, GEN-006, GEN-017, GEN-111, GEN-120, GEN-121, GEN-130; AUD-001 a AUD-006, AUD-030 a
@@ -40,7 +42,7 @@ Son **dos pantallas distintas**, con datos que no se mezclan:
 
 | Dato | Cómo se muestra | Regla |
 |---|---|---|
-| Cuándo | Fecha y hora (**P-PAN-28:** en la zona horaria del laboratorio) | AUD-001 (la hora la pone la base) |
+| Cuándo | Fecha y hora, **en la zona horaria del laboratorio**, y la pantalla dice qué zona es (decidido por David, 2026-12-14, P-PAN-28; LAB-014) | AUD-001 (la hora la pone la base) |
 | Quién | El **nombre de la persona en este laboratorio**. Nunca su correo. Si ya fue dada de baja, su nombre sigue apareciendo | AUD-033, AUD-006 |
 | Quién, si fue el operador | El texto fijo **«Operador de la plataforma»**, sin su nombre | AUD-033, D-AUD-7 |
 | Quién, si fue automático | El texto fijo **«Sistema»** (no se usa en los cimientos: llega cuando un módulo agregue un permiso) | AUD-001, D-ACC-27 |
@@ -58,11 +60,11 @@ Las entradas del modo acompañamiento **siempre aparecen** para quien consulta l
 oculta (AUD-036). Es la forma en que el laboratorio se entera de que el operador entró. En la ola 1a el operador
 todavía no tiene pantalla para entrar así (llega con ADM, ola 1b), pero la bitácora ya las muestra si existen.
 
-Cómo se dibuja «siempre aparecen» cuando hay filtros puestos: **P-PAN-29**. El guion propone un bloque fijo arriba,
+**Decidido por David (2026-12-14, P-PAN-29):** con filtros puestos se muestran en un bloque fijo arriba,
 «Accesos del operador de la plataforma», con el inicio, cada renovación (con su hora de vencimiento) y el fin
 (AUD-012).
 
-### Nombres de las acciones (redacción propuesta, **P-PAN-31**)
+### Nombres de las acciones (decidido por David, 2026-12-14, P-PAN-31: vale esta tabla)
 
 Hoy la base tiene estas acciones. P7 y P8 agregarán las suyas (cambios de roles, de estado, de configuración…), cada
 una con su nombre en su PR (AUD-023).
@@ -131,7 +133,7 @@ Por fila: **cuándo** y **qué**. Nada más.
 **No muestra ni guarda:** el dispositivo, el lugar aproximado ni la dirección de internet (AUD-041, D-AUD-9); tampoco
 contraseñas ni enlaces (AUD-005).
 
-Si lleva páginas o filtros: **P-PAN-30**. El guion propone páginas con «Ver más antiguos» y sin filtros.
+**Decidido por David (2026-12-14, P-PAN-30):** va **por páginas** («Ver más antiguos») y **sin filtros**.
 
 Los nombres en pantalla de cada movimiento se fijan cuando P5 y P6 agreguen sus eventos a la base; hasta entonces el
 prototipo usa los de la columna «Movimiento» de arriba.
@@ -151,7 +153,10 @@ Ninguna: las dos pantallas son de solo lectura.
 
 ## Preguntas de este guion
 
-P-PAN-28, P-PAN-29, P-PAN-30 y P-PAN-31 (tabla del `README.md`).
+Contestadas por David el 2026-12-14: P-PAN-28, P-PAN-29, P-PAN-30 y P-PAN-31 (tabla del `README.md`). No queda ninguna
+abierta en este guion. **Falta en la SPEC de AUD:** el cambio del interruptor del portal (guion 5.4) tiene que quedar
+en la bitácora y esa acción no está en la lista de AUD ni en la tabla de nombres de arriba; va en «Para la sesión
+principal».
 
 ---
 
