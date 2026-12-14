@@ -95,7 +95,7 @@ buscador; todos se confirman en staging):
 | D-STG-5 | **Proveedor de correo** (D7) | SES, Postmark, Resend, SendGrid, Mailgun | **SES** |
 | D-STG-6 | **Cifrado de la copia lógica diaria** (ADR-0006) | (a) el del almacén de Google, en otro proyecto; (b) con llave propia en Google; (c) cifrar el archivo antes de subirlo | **(a)** en staging; para producción, decidir con el asesor |
 | D-STG-7 | **Organización de Google Cloud** | (a) crearla ahora (pide un dominio verificado); (b) proyectos sueltos y migrar después | **(a)** si ya tienes el dominio |
-| D-STG-8 | **Cuándo pasar GitHub a Pro** | (a) al crear staging; (b) antes del primer pase real a `main` (lo decidido hoy) | **(a)** |
+| D-STG-8 | **Cuándo pasar GitHub a Pro** | (a) al crear staging; (b) antes del primer pase real a `main` (lo decidido el 2026-12-10) | **(a)** |
 | D-STG-9 | **Tamaño de la base de staging** | (a) `db-f1-micro`; (b) `db-g1-small`; (c) 1 vCPU dedicada | **(b)** |
 | D-STG-10 | **Cómo se crea la infraestructura** | (a) guía de comandos que se corre paso a paso con tu OK; (b) Terraform | **(a)** para staging; (b) pide una herramienta nueva |
 | D-STG-11 | **El primer operador en staging.** Hoy el paso que lo crea solo corre en local (`db/instalar.ts`, paso 3) | Sin opciones todavía: falta diseñarlo | **Pregunta abierta** (sección 11) |
@@ -190,7 +190,8 @@ Service Connect.
 4. **Lo que hoy exige contraseña:** `grupo.ts` pide usuario `labden_app` y contraseña en la URL, y `db/entorno.ts`
    pide las claves de `labden_app` y `labden_auth` para instalar. Con IAM, fuera de local dejan de existir.
 5. **Una segunda corrida de la instalación:** `db/roles.ts` hace `ALTER ROLE … NOSUPERUSER NOBYPASSRLS` en cada
-   corrida; con un administrador que no es superusuario (el `postgres` de Cloud SQL) puede fallar. Se prueba en staging.
+   corrida; con un administrador que no es superusuario (el `postgres` de Cloud SQL) puede fallar. Se prueba primero en local, en S2 (condición 4 de `auditor-fable`), y
+   después en staging.
 6. **Local no cambia:** Postgres local no tiene IAM; sigue con contraseñas (lo señaló `revisor-seguridad`).
 
 **La cuenta dueña (`labden_dueno`) y las migraciones siguen con contraseña.** Para D-STG-2:
@@ -444,7 +445,7 @@ dos capas (la API y el borde), y la dirección sale solo de la cabecera que fija
 
 | Regla | Qué hace |
 |---|---|
-| 1 | Rechaza `/interno` y `/interno/*` con 404 |
+| 1 | Rechaza con 404 `/interno` y `/interno/*`, y también `/auth/interno*` y `/api/interno*` (condición 1 de `auditor-fable`: si el balanceador quita el prefijo, esas rutas llegarían al servicio como `/interno/*`) |
 | 2 | Límite por dirección en `/auth/*`, más estricto |
 | 3 | Límite por dirección en `/api/*` |
 | 4 | Regla por defecto: deja pasar |
@@ -607,13 +608,25 @@ David, con el asesor para producción.
 
 **Recomendación: A.** Los nombres de proyecto son propuesta. Producción **no se crea** con este plan.
 
+**El proyecto de respaldos y registros, uno por ambiente** (condición 8 de `auditor-fable`; propuesta): si staging y
+producción lo compartieran, un permiso mal dado en staging alcanzaría los respaldos de producción, y staging ya no se
+podría deshacer borrando sus proyectos cuando la bóveda de producción tenga retención forzada. La guía de S5 lo crea
+separado o dice por qué no.
+
 **Por comprobar si se crea la organización (D-STG-7):** una organización nueva puede traer políticas que impidan dar
 acceso público a un servicio, y los tres servicios lo necesitan detrás del balanceador (sección 4.7). NV.
 
 **Permisos (propuesta):**
 - David es el único Owner. **Nadie tiene Editor** en ningún proyecto: Editor puede borrar registros ✔ [C5] y cambiar
   contraseñas de la base ✔ [B11].
+- **«Nadie tiene Editor» no se cumple sola** (condición 2 de `auditor-fable`): en un proyecto sin organización,
+  activar Compute Engine puede crear una cuenta de servicio por defecto con rol Editor (NV: lo dijo el auditor de
+  memoria). La guía de S5 quita ese rol o desactiva las cuentas por defecto, y comprueba con el listado de IAM de cada
+  proyecto que nadie tiene Editor ni Owner salvo David.
 - Cada cuenta de servicio, solo con lo suyo: conectar a la base, leer su secreto, y nada más.
+- **Qué puede hacer la identidad de despliegue** (condición 3 de `auditor-fable`): solo actuar como `labden-api`,
+  `labden-auth` y `labden-web`. No lee secretos ni puede cambiar o ejecutar las tareas de base (migrar, instalar,
+  respaldar). S8 lo prueba con un intento que debe fallar.
 - El despliegue desde GitHub, sin llaves guardadas. **Limitarlo al repositorio no basta** (lo señaló
   `auditor-de-plan`): un agente puede subir una rama propia con un flujo que pida esa identidad, y con ella publicar
   código y leer secretos sin el OK de David. La identidad de despliegue se limita además a **la rama `dev`** (la que
@@ -640,7 +653,7 @@ acceso público a un servicio, y los tres servicios lo necesitan detrás del bal
 
 ### 4.11 GitHub Pro y el CI completo
 
-**Lo decidido hoy:** seguir en Free y pasar a Pro antes del primer pase de código real a `main` o antes de migrar
+**Lo decidido el 2026-12-10** (`docs/CONTINUIDAD-IA.md`): seguir en Free y pasar a Pro antes del primer pase de código real a `main` o antes de migrar
 clientes. El CI completo se corre a mano antes de cada PR de `dev` a `main` (`AGENTS.md` §7).
 
 **Datos:**
@@ -824,12 +837,39 @@ instancia de prueba y recuperarla desde el proyecto de respaldos a un minuto ele
 copia lógica hecha con `labden_respaldo`. Si el registro de cambios no llegó a la bóveda, GEN-174: se detiene y decide
 David. Modelo: intermedio.
 
+### Condiciones de `auditor-fable` por paso
+
+Se cumplen al implementar (`AGENTS.md` §2). Lo que el auditor dijo de memoria va marcado **NV**: se confirma con
+documentación oficial en el paso que lo usa.
+
+| # | Paso | Condición |
+|---|---|---|
+| 1 | S5 y S7 | Sea cual sea la decisión de prefijos, el borde rechaza también `/auth/interno*` y `/api/interno*`, y la medición 2 de la sección 8 las prueba |
+| 2 | S5 | Quitar el rol Editor de las cuentas de servicio por defecto (NV) y comprobar el listado de IAM de cada proyecto |
+| 3 | S5 y S8 | La identidad de despliegue solo actúa como los tres servicios; sin secretos ni tareas de base; S8 lo prueba con un intento que falla |
+| 4 | S2 | Prueba con base que corre `instalar` dos veces con un administrador `CREATEROLE CREATEDB` sin superusuario, vista fallar primero. El auditor espera fallos en `ALTER ROLE … NOSUPERUSER`, `CREATE SCHEMA … AUTHORIZATION` y `ALTER DEFAULT PRIVILEGES FOR ROLE` (NV) |
+| 5 | S2 | El plan de S2 nombra con qué se observa la sentencia anidada en local (candidato NV: `pg_stat_statements` con `track = all`) y demuestra que la prueba falla con el código de hoy; si no se logra en local, se declara pendiente y se cubre en S6 |
+| 6 | S2 y S7 | Sus PR llevan la evidencia de `docs/plantillas/EVIDENCIA-BD.sql`, con atributos de cada cuenta y pertenencias, incluidos los usuarios IAM |
+| 7 | S1 | El ADR cubre el rol común que Cloud SQL da a los usuarios IAM de cuentas de servicio (`cloudsqliamserviceaccount`, NV): ese rol y `PUBLIC` no tienen ningún permiso, y la medición 6 de la sección 8 lo comprueba. El ADR dice además que ajusta la línea de GEN-132 de ADR-0006 («`verify-full`, con el certificado del proveedor»), no solo ADR-0002 |
+| 8 | S5 | Proyecto de respaldos y registros separado por ambiente, o la guía dice por qué no (sección 4.10) |
+
+Recomendaciones del mismo dictamen, que no bloquean:
+
+- Revisar `log_min_error_statement` junto a los ajustes de la sección 4.3 (NV).
+- Que la tarea de instalación reciba solo las huellas SCRAM y no las claves, para que la de `labden_respaldo` viva
+  solo en la tarea de respaldo.
+- Fijar en S5 el tope de conexiones del grupo de `apps/auth`: 3 instancias por 10 conexiones en dos servicios son 60,
+  más que las 50 de `db-g1-small`.
+- Restringir staging por lista de direcciones en Cloud Armor, salvo durante las mediciones.
+- Que S1 despeje la sospecha sobre `pg_stat_ssl` con una prueba mínima antes de escribir el resto del ADR.
+- Que una persona que conozca Cloud SQL revise el ADR de S1 y los permisos de la identidad de despliegue.
+
 ## 8. Lo que se mide en staging
 
 | # | Qué | Cómo | Qué cierra |
 |---|---|---|---|
 | 1 | Cuántas direcciones agrega la cadena hasta el contenedor | Servicio de eco; se manda un `X-Forwarded-For` falso por el balanceador | `LABDEN_SALTOS_CONFIABLES` (ADR-0008 §5); fila 5 |
-| 2 | `/interno/*` no responde | Por el dominio, por `*.run.app` desde internet, y desde dentro con el token de otra cuenta | ADR-0008 §5 |
+| 2 | `/interno/*` no responde | Por el dominio (también como `/auth/interno/*` y `/api/interno/*`), por `*.run.app` desde internet, y desde dentro con el token de otra cuenta | ADR-0008 §5 |
 | 3 | El token de identidad trae el correo de la cuenta | Leer un token real | Sección 4.7 |
 | 4 | Los registros no guardan tokens, contraseñas ni correos | Instalar, entrar, y buscar valores de ejemplo conocidos en los registros | Defensa 3 de `AMENAZAS.md`; fila 6 |
 | 5 | La cuenta de la API lee los ajustes de registro | La API arranca | Fila 4 |
@@ -853,7 +893,7 @@ David. Modelo: intermedio.
 | El primer operador no tiene camino en un ambiente real | Pregunta P-STG-5 y paso S11, que va antes de S6 |
 
 **Cómo se deshace:** este documento, con `git revert`. Staging entero, borrando sus proyectos (la retención forzada
-de la bóveda en 0 días lo permite); producción no existe. S2 y S3 son código con su propio PR y su propia reversión.
+de la bóveda en 0 días lo permite); producción no existe. Un identificador de proyecto borrado no se vuelve a usar. S2 y S3 son código con su propio PR y su propia reversión.
 Una instancia borrada deja un respaldo final 30 días ✔ [K3].
 
 ## 10. Lo que quedó sin verificar
@@ -894,10 +934,15 @@ Además de las decisiones D-STG-1 a D-STG-11 de la sección 3:
 |---|---|---|---|
 | `auditor-de-plan` | 1 (2026-12-13) | **RECHAZADO**, con 4 bloqueantes que se corrigen en el documento y 8 condiciones | Todo incorporado (sección 14). Lo que no se pudo resolver aquí quedó nombrado: la sospecha sobre `pg_stat_ssl` (4.2), la clase de `SET ROLE` (4.3, P-STG-9) y el primer operador (S11) |
 | `auditor-de-plan` | 2 (2026-12-13) | **APROBADO CON CONDICIONES**: nada bloqueante; 5 condiciones y 5 recomendaciones | Incorporadas: cuenta propia para la instalación y sus secretos (4.4); resumen de S8; cómo se rompe el ciclo S11 → S9 → S6; cómo se ejecuta SQL suelto (4.3); atribución de D8 corregida. Las condiciones se cumplen al implementar (`AGENTS.md` §2) |
-| `auditor-fable` | 1 (2026-12-13) | **NO EJECUTADO** | El subagente respondió que no podía confirmar que corría en Fable y no auditó. Por `AGENTS.md` §2 no se sustituyó por otro modelo: se detuvo y se le avisó a David |
+| `auditor-fable` | intentos 1 y 2 (2026-12-13) | **NO EJECUTADO** | Lanzado como compañero de equipo, respondió dos veces que no podía confirmar que corría en Fable y no auditó. Por `AGENTS.md` §2 no se sustituyó por otro modelo: se detuvo y se le avisó a David |
+| `auditor-fable` | 1 (2026-12-13) | **APROBADO CON CONDICIONES**: nada bloqueante; 8 condiciones y 6 recomendaciones | Lanzado como subagente normal por indicación de David, sin decirle su modelo; lo reportó por sí mismo. Auditó el commit `93d704b`. Condiciones y recomendaciones incorporadas (sección 7, «Condiciones de `auditor-fable` por paso», y secciones 4.2, 4.5–4.6, 4.10, 4.11, 8 y 9) |
 
-Este plan **no cuenta como auditado** hasta tener el dictamen de `auditor-fable`, con su línea «Modelo: …» copiada
-aquí tal cual. El auditor recomendó además que una persona que conozca Cloud SQL revise la conexión (sección 4.2).
+Línea de modelo del dictamen de `auditor-fable`, copiada tal cual:
+
+> Modelo: Fable 5.2 (claude-fable-5-2)
+
+Los dos auditores recomendaron además que una persona que conozca Cloud SQL revise la conexión (sección 4.2) y el ADR
+de S1.
 
 ## 13. Fuentes (todas consultadas el 2026-12-13)
 
@@ -1025,6 +1070,7 @@ aquí tal cual. El auditor recomendó además que una persona que conozca Cloud 
 | Fecha | Qué cambió | Por qué |
 |---|---|---|
 | 2026-12-13 | Primera versión | Encargo de David al carril D |
+| 2026-12-13 | Ocho condiciones y seis recomendaciones: `/auth/interno*` y `/api/interno*` en el borde; Editor de las cuentas por defecto; permisos de la identidad de despliegue; prueba local de la instalación sin superusuario; mecanismo de la prueba de S2; evidencia de base en S2 y S7; rol común de IAM y GEN-132 en el ADR de S1; proyecto de respaldos por ambiente; fecha de la decisión de GitHub Pro | `auditor-fable`: APROBADO CON CONDICIONES |
 | 2026-12-13 | Cuenta de servicio propia para la instalación; ciclo S11–S9–S6; SQL suelto en una instancia privada; atribución de D8; resumen de S8 | `auditor-de-plan`, ronda 2: APROBADO CON CONDICIONES |
 | 2026-12-13 | Condiciones 2 a 8 y recomendaciones de la misma ronda: cifras de costo cuadradas; S3 depende de P5 para `apps/auth` y S5 de S1; paso S11 (primer operador); archivos que faltaban en S2 y S3; red de `/interno` y Cloud NAT; opciones en los puntos 3, 4 y 9; sospecha sobre `pg_stat_ssl`; prefijos de ruta; llavero TOTP; políticas de organización | `auditor-de-plan`, ronda 1 |
 | 2026-12-13 | Se agrega cómo conectan la instalación, las migraciones y el respaldo; S8 pasa antes de S6; la prueba de S2 mira lo que ejecuta el servidor; aviso de `SET ROLE` y pregunta P-STG-9; la identidad de despliegue se limita a la rama y al flujo; dos lecturas del agente dejan de leerse como decisión de David | `auditor-de-plan`, ronda 1: RECHAZADO con 4 bloqueantes |
