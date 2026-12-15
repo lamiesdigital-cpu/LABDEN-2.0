@@ -64,7 +64,7 @@ Staging **nunca** lleva datos reales de laboratorios ni de pacientes (`AGENTS.md
 | 10 | Staging y producción | Un proyecto de Google por ambiente, más uno aparte para respaldos y registros | 0 |
 | 11 | GitHub y CI | Pasar a Pro **al crear staging**; CI completo sobre el commit que se despliega | ~4 (NV) |
 | 12 | Almacén de archivos de órdenes (dato para su ADR, que es el que elige proveedor) | **Si el ADR elige Google:** Cloud Storage en Querétaro, privado, con una cuenta que no puede borrar ni sobrescribir, versiones y borrado suave. Modelos de 80 MiB: **por trozos a través de la aplicación** | menos de 1 |
-| 13 | Lo que pide el plan de P5 | Trabajo de fondo con Cloud Scheduler en staging (y CPU siempre asignada en producción); inicio de sesión con 2 GiB y cola de 35 hasta medir; token de identidad pedido al servidor de metadatos | ~0 en el inicio de sesión y pocos USD en la API (NV) en staging; unos 58 más si se enciende la CPU siempre asignada con 2 GiB |
+| 13 | Lo que pide el plan de P5 | Trabajo de fondo con Cloud Scheduler en staging (y CPU siempre asignada en producción); inicio de sesión con 2 GiB y cola de 35 hasta medir; API con cobro por instancia sin instancia mínima; token de identidad pedido al servidor de metadatos | ~0 en el inicio de sesión y pocos USD en la API (NV) en staging; unos 58 más si se enciende la CPU siempre asignada con 2 GiB |
 
 **Costo total estimado de staging: de 40 a 65 USD al mes** (unos 65 con lo que recomiendo), y hasta unos 95 si se deja una instancia siempre
 encendida de cada servicio. Es más que los 30 a 40 que estimó ADR-0001, porque ese cálculo no contaba el balanceador,
@@ -108,7 +108,7 @@ buscador; todos se confirman en staging):
 | D-STG-10 | **Cómo se crea la infraestructura** | (a) guía de comandos que se corre paso a paso con tu OK; (b) Terraform | **(a)** para staging; (b) pide una herramienta nueva |
 | D-STG-11 | **El primer operador en staging.** Hoy el paso que lo crea solo corre en local (`db/instalar.ts`, paso 3) | Sin opciones todavía: falta diseñarlo | **Pregunta abierta** (sección 11) |
 | D-STG-12 | **Cómo se sube un modelo 3D de hasta 80 MiB** (sección 4.12). La decisión formal es del ADR del almacenamiento | (a) por trozos a través de la aplicación; (b) HTTP/2 de punta a punta; (c) subida directa al almacén con verificación posterior | **(a)**; (c) cambia ARC-004 y ARC-030 |
-| D-STG-13 | **Cómo se protege y se copia el almacén de archivos** (sección 4.12) | (a) versiones y borrado suave; (b) además, réplica en el proyecto de respaldos; (c) además, retención bloqueada; (d) copia fuera de México | **(a)** en staging, **(b)** en producción |
+| D-STG-13 | **Cómo se protege y se copia el almacén de archivos** (sección 4.12) | (a) versiones y borrado suave; (b) además, réplica en el proyecto de respaldos; (c) además, retención bloqueada; (d) copia fuera de México | **(a)** en staging, **(b)** en producción, **condicionada a P-STG-13** (no cumple tal cual D-ARC-12) |
 | D-STG-14 | **Cifrado en reposo del almacén de archivos** (sección 4.12) | (a) el de Google, que viene siempre; (b) llave propia en Google | **(a)** en staging; para producción, junto con D-STG-6 |
 | D-STG-15 | **Trabajo después de responder**, en el inicio de sesión y en la API (sección 4.13) | (A) CPU siempre asignada con una instancia mínima; (B) solo instancia mínima; (C) Cloud Scheduler cada minuto (pide nota tuya en ADR-0008); (E) CPU asignada sin instancia mínima más Cloud Scheduler; (D) hacerlo antes de responder | **(C)** en staging, **(A)** en producción; y en los dos, cobro por instancia con mínimo 0 en la API |
 | D-STG-16 | **Tamaño del servicio de inicio de sesión y de su cola de contraseñas** (sección 4.13) | (a) 1 GiB y cola de 17; (b) 2 GiB y cola de 35; (c) 3 GiB y cola de 50; (d) 2 vCPU, 4 GiB y cola de 50 | **(b)** en staging, y medir antes de fijar producción |
@@ -511,7 +511,7 @@ esté en una lista cerrada.
    desactiva**: la entrada «interno y balanceador» ya la cierra a internet.
 2. `labden-api` pide un token con la audiencia de `labden-auth`.
 3. `labden-auth` verifica firma, emisor, vencimiento, audiencia, **correo en la lista cerrada** (solo `labden-api`) y
-   correo verificado. La lista vive en la configuración, no en el código.
+   correo verificado. Desde el 2026-12-14 la lista se propone **por ruta** (sección 4.13). La lista vive en la configuración, no en el código.
 4. Con qué biblioteca se verifica el token es decisión de P5 (dependencias, D1).
 
 **Lo que falta para que esa llamada funcione** (`auditor-de-plan`): salir por la red privada no basta. Para que
@@ -970,8 +970,9 @@ que se citan son los suyos.
 
 **Recomendación para `labden-auth`: C en staging y A en producción**, y antes de producción una semana de staging con
 A para medirla (unos 12 USD). Para `labden-api`, el párrafo de abajo.
-**En staging, con C, se acepta que un correo de recuperación se pierda alguna vez** (la persona lo vuelve a pedir); en
-producción no, y por eso A. Una cola de correo en la base lo resolvería también con C, pero eso es diseño de P5, no
+**Con C, en staging, se propone aceptar** que alguna vez se pierdan un correo de recuperación (la persona lo vuelve a
+pedir), un evento de entrada fallida (T12) o un cierre por reutilización de las rutas con cookie (T8): **lo decide
+David** al elegir la opción. En producción no se propone, y por eso A. Una cola de correo en la base lo resolvería también con C, pero eso es diseño de P5, no
 de este plan. Con C, la ruta que llama Cloud Scheduler vive en `/interno/*` y se verifica **igual que las demás**:
 firma, emisor, vencimiento, audiencia y correo de la cuenta en la lista cerrada (ADR-0008 §6). **La lista cerrada es
 por ruta, no una sola para todo `/interno/*`:** la cuenta de Cloud Scheduler solo puede llamar a la ruta de vaciar y
@@ -1118,7 +1119,8 @@ USD, sin impuestos. **Estimación**: los precios de Querétaro están sin confir
 | Dominio | NV (pago anual) | NV | [P4] |
 
 - Con una instancia siempre encendida por servicio: unos 30 USD más.
-- Los dos renglones del 2026-12-14 no mueven el total: caben en el redondeo. Con **CPU siempre asignada** en el inicio
+- De los tres renglones del 2026-12-14, el almacén y Cloud Scheduler no mueven el total: caben en el redondeo. **El
+  tercero, el cobro por instancia de `labden-api`, no está en el total** (pocos USD al mes, sin verificar). Con **CPU siempre asignada** en el inicio
   de sesión (sección 4.13, opción A): unos 53 a 63 USD más al mes, según la memoria (buscador).
 - Las tareas programadas no existen en Querétaro (sección 4.13): se crean en otra región.
 - **Para gastar menos:** la base se puede detener cuando no se use; detenida solo cobra disco y dirección ✔ [D8].
@@ -1289,7 +1291,7 @@ Recomendaciones del mismo dictamen, que no bloquean:
 | # | Qué | Cómo | Qué cierra |
 |---|---|---|---|
 | 1 | Cuántas direcciones agrega la cadena hasta el contenedor | Servicio de eco; se manda un `X-Forwarded-For` falso por el balanceador | `LABDEN_SALTOS_CONFIABLES` (ADR-0008 §5); fila 5 |
-| 2 | `/interno/*` no responde | Por el dominio (también como `/auth/interno/*` y `/api/interno/*`, y con variantes disfrazadas del camino), por `*.run.app` desde internet, y desde dentro con el token de otra cuenta. **Además:** una llamada por dentro a una ruta pública de `labden-auth` con direcciones inventadas (desde la red privada y desde un trabajo programado), para saber qué ve el freno por origen | ADR-0008 §5; sección 4.13 |
+| 2 | `/interno/*` no responde | Por el dominio (también como `/auth/interno/*` y `/api/interno/*`, y con variantes disfrazadas del camino), por `*.run.app` desde internet, y desde dentro con el token de otra cuenta. **Además:** una llamada por dentro a una ruta pública de `labden-auth` con direcciones inventadas (desde la red privada y desde un trabajo programado), para saber qué ve el freno por origen, y si quien llama por dentro puede fijar el nombre de servidor (`Host`) y las cabeceras de reenvío | ADR-0008 §5; sección 4.13 |
 | 3 | El token de identidad trae el correo de la cuenta, y **su firma llega intacta** al contenedor, desde `labden-api` y desde Cloud Scheduler | Leer un token real y verificar su firma dentro de `labden-auth` | Secciones 4.7 y 4.13 |
 | 4 | Los registros no guardan tokens, contraseñas ni correos | Instalar, entrar, y buscar valores de ejemplo conocidos en los registros | Defensa 3 de `AMENAZAS.md`; fila 6 |
 | 5 | La cuenta de la API lee los ajustes de registro | La API arranca | Fila 4 |
@@ -1380,13 +1382,16 @@ Además de las decisiones D-STG-1 a D-STG-16 de la sección 3:
 | `revisor-spec` | 1 (2026-12-13) | Sin hallazgos importantes; 4 menores | Corregidos: GEN-171, región de los precios, marca de [C3] y la adaptación de `/interno` |
 | `revisor-seguridad` | 1 (2026-12-13) | Sin hallazgos importantes; 5 menores | Corregidos: clave de `labden_respaldo`, reglas para administradores e imágenes por huella, cómo entran los secretos, variantes de `/interno`, registros de peticiones |
 
-**Ampliación del 2026-12-14 (secciones 4.12 y 4.13).** Los tres revisaron el commit local `34e201f`:
+**Ampliación del 2026-12-14 (secciones 4.12 y 4.13).** La ronda 1 de los tres primeros vio el commit `34e201f`; la
+ronda 2 de `revisor-seguridad` y `revisor-spec` vieron `7d9f71b`, ya con las condiciones incorporadas:
 
 | Auditoría | Ronda | Dictamen | Qué se hizo |
 |---|---|---|---|
 | `auditor-de-plan` | 1 (2026-12-14) | **APROBADO CON CONDICIONES**: nada bloqueante; 7 condiciones y 11 recomendaciones | Incorporadas: cómo se comprueba el respaldo de los archivos; P-STG-13 (D-ARC-12 frente a GEN-170) y P-STG-14; lo que la opción C no cubre; lista cerrada por ruta; nada dicho como aceptado; el resumen no elige proveedor; tiempo de espera del balanceador; subidas a medias; aislamiento en el almacén; costo por 100 GiB |
 | `auditor-fable` | 1 (2026-12-14) | **APROBADO CON CONDICIONES**: nada bloqueante; 7 condiciones y 6 recomendaciones | Lanzado como subagente normal, sin decirle su modelo; lo reportó por sí mismo. Incorporadas: la API dentro de D-STG-15 y en el costo; opción E y medición 18; la ruta de Cloud Scheduler como adaptación de ADR-0008 §6 que pide nota de David, con su dueño y sus pruebas por ruta; el camino interno con direcciones inventadas; GEN-174; dos puntos más para el ADR; mediciones 3, 13 a 15 y 17 |
 | `revisor-seguridad` | 1 (2026-12-14) | Sin hallazgos importantes; 4 menores | Corregidos: la API en D-STG-15; la ruta de Cloud Scheduler frente a ADR-0008; el choque de la réplica con la purga; esta tabla |
+| `revisor-seguridad` | 2 (2026-12-14) | Sin hallazgos importantes; los 4 menores, corregidos; 3 menores nuevos | Corregidos: «se propone aceptar» en la opción C; el total dice que no incluye la API; la medición 2 prueba el nombre de servidor y las cabeceras de reenvío |
+| `revisor-spec` | 1 (2026-12-14) | Sin hallazgos importantes; 3 menores | Corregidos: D-STG-13 condicionada a P-STG-13 en la tabla de decisiones; la sección 4.7 remite a la 4.13; el conteo de renglones de costo |
 
 Los dos auditores no pudieron comprobar ningún dato de proveedor (no tienen red): las marcas ✔ del 2026-12-14 son del
 autor. `auditor-fable` sugiere que alguien con experiencia en permisos y redes de Google Cloud revise la ruta de Cloud
