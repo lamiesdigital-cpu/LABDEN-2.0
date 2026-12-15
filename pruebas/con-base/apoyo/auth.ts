@@ -1,0 +1,202 @@
+// Levanta el servicio de inicio de sesión contra la base de la prueba, con la cuenta real `labden_auth` (plan de P5,
+// sección 8). Pide el token antifalsificación antes de cada POST, como la página, atado a la cookie de sesión que manda.
+// Cuenta las sentencias que llegan a la base y los cálculos de Argon2id (prueba 11), y guarda todo lo que el servicio
+// escribe en su registro (prueba 27).
+import { randomBytes } from 'node:crypto';
+import type pg from 'pg';
+import { crearRegistro, NOMBRE_CABECERA_AF, NOMBRE_COOKIE_AF, NOMBRE_COOKIE_SESION } from '@labden/servidor';
+import {
+  cargarConfiguracionAuth,
+  crearAplicacionAuth,
+  type DependenciasAuth,
+} from '../../../apps/auth/src/aplicacion.ts';
+import { hashearContrasena, verificarContrasena } from '../../../apps/auth/src/contrasenas/contrasenas.logica.ts';
+import { crearGrupoAuth } from '../../../apps/auth/src/datos/grupo.ts';
+import type { BaseDePrueba } from './base.ts';
+import { urlDeCuenta } from './entorno.ts';
+
+export const ORIGEN_AUTH = 'http://localhost:3000';
+
+export interface OpcionesAuth {
+  freno?: { intervaloMs: number; retrasoMaximoMs: number };
+  cola?: { tamano?: number; esperaMaximaMs?: number; cupoPorOrigen?: number };
+  espera?: { porDireccion?: number; global?: number };
+  /** Corre antes de cada verificación de Argon2id, con la dirección de quien la pidió (pruebas 59). */
+  antesDeVerificar?: (origen: string) => Promise<void>;
+  secretoAntifalsificacion?: string;
+  secretoFreno?: string;
+  /** Guarda el trabajo de fuera de la respuesta sin correrlo hasta `esperarTrabajoPendiente` (prueba 25, D-P5-10). */
+  retenerTrabajo?: boolean;
+}
+
+export interface PeticionAuth {
+  metodo?: string;
+  cuerpo?: unknown;
+  /** Cuerpo por trozos, sin Content-Length (prueba del tope del cuerpo); manda sobre `cuerpo`. */
+  cuerpoPorTrozos?: ReadableStream<Uint8Array>;
+  /** Token de la cookie de sesión. */
+  token?: string | null;
+  /** Dirección real de quien llama (el último salto de X-Forwarded-For). */
+  direccion?: string;
+  /** X-Forwarded-For completo; manda sobre `direccion`. */
+  xff?: string;
+  signal?: AbortSignal;
+}
+
+export interface AuthDePrueba {
+  grupo: pg.Pool;
+  lineas: string[];
+  /** Sentencias enviadas a la base desde que se levantó (o desde el último `reiniciarCuentas`). */
+  consultas: { n: number };
+  argon2: { n: number };
+  secretoAntifalsificacion: string;
+  pedir(ruta: string, p?: PeticionAuth): Promise<Response>;
+  /** Corre trabajo pendiente de fuera de la respuesta (registro del fallo, cierre por reutilización). */
+  esperarTrabajoPendiente(): Promise<void>;
+  reiniciarCuentas(): void;
+  cerrar(): Promise<void>;
+}
+
+/** Token de la cookie de sesión de una respuesta (o `null` si la borró o no la puso). */
+export function tokenDeLaRespuesta(r: Response): string | null {
+  for (const linea of r.headers.getSetCookie()) {
+    const m = new RegExp(`^${NOMBRE_COOKIE_SESION}=([^;]*)`).exec(linea);
+    if (m) return m[1] ? m[1] : null;
+  }
+  return null;
+}
+
+export function cookieDeSesion(r: Response): string | undefined {
+  return r.headers.getSetCookie().find((l) => l.startsWith(`${NOMBRE_COOKIE_SESION}=`));
+}
+
+export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePrueba {
+  const secretoAntifalsificacion = o.secretoAntifalsificacion ?? randomBytes(32).toString('base64url');
+  const entorno: Record<string, string> = {
+    LABDEN_ENTORNO: 'local',
+    LABDEN_ORIGEN: ORIGEN_AUTH,
+    LABDEN_SECRETO_ANTIFALSIFICACION: secretoAntifalsificacion,
+    LABDEN_SECRETO_FRENO: o.secretoFreno ?? randomBytes(32).toString('base64url'),
+    LABDEN_BD_AUTH_URL: urlDeCuenta(base.entorno, 'labden_auth', base.nombre),
+    LABDEN_SALTOS_CONFIABLES: '1',
+  };
+  if (o.freno) {
+    entorno['LABDEN_FRENO_INTERVALO_MS'] = String(o.freno.intervaloMs);
+    entorno['LABDEN_FRENO_RETRASO_MAXIMO_MS'] = String(o.freno.retrasoMaximoMs);
+  }
+  if (o.cola?.tamano !== undefined) entorno['LABDEN_COLA_CALCULOS'] = String(o.cola.tamano);
+  const config = cargarConfiguracionAuth(entorno);
+  const lineas: string[] = [];
+  const guardar = (t: string) => {
+    lineas.push(t);
+  };
+  const salidaRegistro = { info: guardar, warn: guardar, error: guardar };
+  const grupo = crearGrupoAuth(
+    { url: entorno['LABDEN_BD_AUTH_URL'] ?? '', local: true },
+    crearRegistro('AUTH', salidaRegistro),
+  );
+  const consultas = { n: 0 };
+  const parchados = new WeakSet<object>();
+  grupo.on('connect', (cliente: pg.PoolClient) => {
+    if (parchados.has(cliente)) return;
+    parchados.add(cliente);
+    const original = cliente.query.bind(cliente) as (...a: unknown[]) => unknown;
+    (cliente as unknown as { query: (...a: unknown[]) => unknown }).query = (...a: unknown[]) => {
+      consultas.n += 1;
+      return original(...a);
+    };
+  });
+  const argon2 = { n: 0 };
+  const pendientes: Promise<unknown>[] = [];
+  const retenidos: (() => Promise<unknown>)[] = [];
+  const correrRetenidos = () => {
+    for (const t of retenidos.splice(0)) pendientes.push(t());
+  };
+  const dependencias: DependenciasAuth = {
+    grupo,
+    salidaRegistro,
+    contrasenas: {
+      hashear: hashearContrasena,
+      async verificar(texto, guardado, origen) {
+        await o.antesDeVerificar?.(origen);
+        argon2.n += 1;
+        return verificarContrasena(texto, guardado);
+      },
+    },
+    fueraDeLaRespuesta: (trabajo) => {
+      if (o.retenerTrabajo) retenidos.push(trabajo);
+      else pendientes.push(trabajo());
+    },
+    ...(o.cola?.esperaMaximaMs !== undefined || o.cola?.cupoPorOrigen !== undefined
+      ? {
+          cola: {
+            tamano: config.cola.tamano,
+            esperaMaximaMs: o.cola.esperaMaximaMs ?? config.cola.esperaMaximaMs,
+            cupoPorOrigen: o.cola.cupoPorOrigen ?? config.cola.cupoPorOrigen,
+          },
+        }
+      : {}),
+    ...(o.espera ? { espera: o.espera } : {}),
+  };
+  const app = crearAplicacionAuth(config, dependencias);
+
+  async function pedir(ruta: string, p: PeticionAuth = {}): Promise<Response> {
+    const metodo = p.metodo ?? (p.cuerpo === undefined && !p.cuerpoPorTrozos ? 'GET' : 'POST');
+    const cookies: string[] = [];
+    if (p.token) cookies.push(`${NOMBRE_COOKIE_SESION}=${p.token}`);
+    const cabeceras: Record<string, string> = { 'x-forwarded-for': p.xff ?? p.direccion ?? '203.0.113.10' };
+    if (metodo !== 'GET') {
+      const r = await app.request('/auth/antifalsificacion', {
+        headers: { cookie: cookies.join('; '), 'x-forwarded-for': cabeceras['x-forwarded-for'] ?? '' },
+      });
+      const { token } = (await r.json()) as { token: string };
+      cookies.push(`${NOMBRE_COOKIE_AF}=${token}`);
+      cabeceras[NOMBRE_CABECERA_AF] = token;
+      cabeceras['origin'] = ORIGEN_AUTH;
+      cabeceras['content-type'] = 'application/json';
+    }
+    if (cookies.length > 0) cabeceras['cookie'] = cookies.join('; ');
+    return app.request(ruta, {
+      method: metodo,
+      headers: cabeceras,
+      ...(p.cuerpoPorTrozos
+        ? { body: p.cuerpoPorTrozos, duplex: 'half' }
+        : p.cuerpo === undefined
+          ? {}
+          : { body: JSON.stringify(p.cuerpo) }),
+      ...(p.signal ? { signal: p.signal } : {}),
+    });
+  }
+
+  return {
+    grupo,
+    lineas,
+    consultas,
+    argon2,
+    secretoAntifalsificacion,
+    pedir,
+    async esperarTrabajoPendiente() {
+      correrRetenidos();
+      while (pendientes.length > 0) await Promise.allSettled(pendientes.splice(0));
+    },
+    reiniciarCuentas() {
+      consultas.n = 0;
+      argon2.n = 0;
+    },
+    async cerrar() {
+      correrRetenidos();
+      while (pendientes.length > 0) await Promise.allSettled(pendientes.splice(0));
+      await grupo.end();
+    },
+  };
+}
+
+/** Fija una contraseña real (Argon2id de verdad) a la persona, con el administrador del arnés. */
+export async function fijarContrasena(base: BaseDePrueba, persona: string, texto: string): Promise<void> {
+  const hash = await hashearContrasena(texto);
+  await base.admin.query(
+    `INSERT INTO labden.credenciales (persona_id, hash, origen) VALUES ($1, $2, 'nueva')
+     ON CONFLICT (persona_id) DO UPDATE SET hash = EXCLUDED.hash, origen = 'nueva'`,
+    [persona, hash],
+  );
+}

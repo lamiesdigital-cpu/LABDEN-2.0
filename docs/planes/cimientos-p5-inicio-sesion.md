@@ -594,6 +594,12 @@ por dirección (D-P5-2). **Números nuevos de T6b y de esta sección, propuesta 
 2 s por dirección pasado el tope, cupo de espera de 5 por dirección y tope de 200 peticiones en espera por instancia, `UV_THREADPOOL_SIZE` de
 N + 4, largo mínimo de 32 bytes del secreto del freno y el 80 % de la memoria de la instancia como techo de la cola.
 
+**Nota (David, 2026-12-14).** David acepta esos seis números como **punto de partida para medir**, no como valores
+finales: turno de 2 s por dirección (30 intentos evaluados por minuto), cupo de espera de 5 por dirección, tope de 200
+peticiones en espera por instancia, `UV_THREADPOOL_SIZE` = N + 4, secreto del freno de al menos 32 bytes y techo del 80 %
+de la memoria para la cola. Quedan anotados como «propuesta del agente aceptada para medir». Los valores finales salen
+de la medición en staging y se le vuelven a presentar.
+
 **Memoria de la cola en el peor caso** (David, 2026-12-13): 50 cálculos simultáneos × 46 MiB = **2.300 MiB (unos
 2,25 GiB)** solo para Argon2id, más lo que usa el proceso de Node (sin medir; del orden de 100 a 200 MiB). Con menos
 memoria, el servidor se cae por falta de memoria justo cuando más se le pide. **El 50 se ajusta al tamaño del
@@ -606,6 +612,32 @@ hasta entonces, 50 es el número de local.
 
 Los plazos de la SPEC (15 minutos, 72 horas, 30 minutos, 12 horas, 5 intentos, 60 por origen en
 15 minutos, 1 enlace cada 5 minutos) **no son propuesta**.
+
+**Nota posterior (2026-12-14, ronda 3 de P5a; David).** Aceptados como punto de partida para medir: la vigencia de
+24 h de la fila de cuenta del freno, el `Retry-After` de 600 s tras la sexta sesión pendiente, la purga cada 15 minutos
+en lotes de 500, los largos máximos del cuerpo (correo 320, contraseña 1.024, destino 2.048) y el rango de parámetros de
+Argon2id. Aceptado el tope de 16 KiB del cuerpo de `apps/auth`, **que se vuelve a medir en P6** por el tamaño de los
+mensajes de las llaves de acceso. Aceptado el umbral de 4 caracteres de las palabras del contexto (enmienda de D-0008-4).
+
+**Huecos de pruebas de P5a frente a la sección 8 (ronda 1 de `auditor-fable`)**, cada uno con el paso que lo cierra (confirmados por David el 2026-12-14):
+- **Prueba 4:** falta la parte con base del evento `contrasena_sin_revision_de_filtradas`; no hay flujo que fije
+  contraseñas hasta **P5b** (recuperar, cambiar la propia y aceptar invitación).
+- **Prueba 13:** cubre al operador con factor; «el operador sin factor no usa nada de GEN-038» se cierra en **P6**, donde
+  existen las funciones del operador que exigen `pasado`.
+- **Prueba 60:** falta el caso «en acompañamiento»; el modo acompañamiento llega en **P6**.
+
+**Para P5b (revisor-seguridad, ronda 3 de P5a; propuesta del agente):** entrar bloquea `credenciales` y después `cuentas`
+(`credencialSigue` y `validar_sesion`). Todo cambio de contraseña o desactivación de P5b y P6 toma los bloqueos en ese
+mismo orden, para no formar un ciclo.
+
+**Decisiones de David (2026-12-14), para P5b:**
+- «Entrar» sin ningún laboratorio: se queda como está (sesión sin laboratorio, sin datos; `siguiente: "sin_laboratorio"`).
+- Lista de contraseñas comunes: SecLists filtrada a 15 caracteres o más, más las variantes en español, construida en
+  P5b. Versión fija de la fuente con su huella; licencia y fuente en el encabezado; la genera un guion del repositorio;
+  nada se descarga en tiempo de ejecución. La licencia y el tamaño se confirman al descargar y se le presentan antes de
+  agregarla.
+- El 401 de una contraseña que cambió mientras se calculaba deja el evento `entrada_fallida` en el registro de la
+  cuenta. Se hace en P5b.
 
 ## 15. Decisiones abiertas para David
 
@@ -693,6 +725,9 @@ los 10 s: el retraso no frenaría nada. Lo que sigue es **propuesta del agente**
 2 s, 30 por minuto, tope de 200 en espera) son punto de partida para medir y **no los ha visto David**: necesitan su OK
 como los de la sección 14. Solo cambia el camino de una dirección **pasada del tope**; por debajo del tope el orden de
 T4 queda igual.
+
+**Nota (David, 2026-12-14).** Los números de T6b (turno de 2 s, 30 evaluados por minuto, cupo de 5 y tope de 200 en
+espera) ya tienen su OK como punto de partida para medir (sección 14); los finales salen de staging y vuelven a David.
 
 1. **Turno en la base (global, entre instancias).** La fila de origen de `intentos` (acción `entrar`) guarda, pasado
    el tope, el siguiente turno libre. La petición lo toma en la **misma transacción de reserva** de T6 (orden origen,

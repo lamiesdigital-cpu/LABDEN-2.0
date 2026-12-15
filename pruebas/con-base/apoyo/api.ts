@@ -192,7 +192,14 @@ export function levantarApi(base: BaseDePrueba, o: OpcionesApi = {}): ApiDePrueb
       if (p.cookieCruda !== undefined) cookies.push(p.cookieCruda);
       else if (p.token) cookies.push(`${NOMBRE_COOKIE_SESION}=${p.token}`);
       if (metodo !== 'GET') {
-        const af = emitirTokenAntifalsificacion(secreto);
+        // Atado a la cookie de sesión que viaja en la petición, como lo emite el servicio de inicio de sesión (T10).
+        const enCruda =
+          p.cookieCruda === undefined
+            ? undefined
+            : new RegExp(`${NOMBRE_COOKIE_SESION}=([^;]*)`).exec(p.cookieCruda)?.[1];
+        const af = emitirTokenAntifalsificacion(secreto, {
+          tokenDeSesion: p.cookieCruda === undefined ? p.token : enCruda,
+        });
         cookies.push(`${NOMBRE_COOKIE_AF}=${af}`);
         cabeceras[NOMBRE_CABECERA_AF] = af;
         cabeceras['origin'] = ORIGEN;

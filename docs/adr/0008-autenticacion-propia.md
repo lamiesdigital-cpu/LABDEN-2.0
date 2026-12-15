@@ -905,3 +905,25 @@ cambia de este ADR:
 - **Revisión experta (D-0008-11).** D-P5-2, D-P5-3, D-P5-4 y D-P5-13 entran al paquete
   (`docs/planes/revision-experta-postgres.md`, sección 11); quien revise debe saber de autenticación web además de
   PostgreSQL.
+
+## Nota posterior (2026-12-14): números de T6b y de la sección 14 del plan de P5
+Enmienda fechada; el texto de arriba no se reescribe. David aceptó el 2026-12-14, como **punto de partida para medir**
+y no como valores finales, los números que la nota del 2026-12-13 dejaba sin su OK: turno de 2 s por dirección (30
+intentos evaluados por minuto), cupo de espera de 5 por dirección, tope de 200 peticiones en espera por instancia,
+`UV_THREADPOOL_SIZE` = N + 4, secreto del freno de al menos 32 bytes y techo del 80 % de la memoria para la cola. Los
+valores finales se fijan con la medición en staging y se le vuelven a presentar.
+
+## Nota posterior (2026-12-14, ronda 3 de P5a): decisiones de David
+Enmienda fechada; el texto de arriba no se reescribe.
+- **D-0008-4, enmienda:** las palabras del contexto (la parte del correo antes de la arroba y el nombre del
+  laboratorio) solo se buscan dentro de la contraseña si tienen 4 caracteres o más (`docs/DECISIONES-DISCREPANCIAS-SPEC.md`,
+  fila del 2026-12-14).
+- **Tope del cuerpo de las rutas de `apps/auth`:** 16 KiB, aceptado. Se vuelve a medir en P6, por el tamaño de los
+  mensajes de las llaves de acceso (WebAuthn).
+- **Petición que esperó turno y recibe 503:** se devuelve el intento y la cuenta conserva su espera, como está.
+- **Consultar laboratorios con un identificador retirado:** fuera de los 30 s de gracia responde 401 y cierra todas las
+  sesiones de la persona (GEN-042); dentro de la gracia responde 401 sin cerrar nada.
+- **Punto de partida para medir** (no valores finales): vigencia de 24 h de la fila de cuenta del freno, `Retry-After`
+  de 600 s tras la sexta sesión pendiente, purga cada 15 minutos en lotes de 500, largos máximos del cuerpo (correo
+  320, contraseña 1.024, destino 2.048) y rango de parámetros de Argon2id (memoria de 19 a 256 MiB, 1 a 10 pasadas,
+  paralelismo de 1 a 4).

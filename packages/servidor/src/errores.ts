@@ -12,11 +12,19 @@ export class ErrorNegocio extends Error {
   override readonly name = 'ErrorNegocio';
   readonly codigo: string;
   readonly status: ContentfulStatusCode;
+  /** Cabeceras que acompañan la respuesta (por ejemplo `Retry-After` en 429 y 503; plan de P5, T4 y T6). */
+  readonly cabeceras: Readonly<Record<string, string>>;
 
-  constructor(codigo: string, mensaje: string, status: ContentfulStatusCode) {
+  constructor(
+    codigo: string,
+    mensaje: string,
+    status: ContentfulStatusCode,
+    cabeceras: Readonly<Record<string, string>> = {},
+  ) {
     super(mensaje);
     this.codigo = codigo;
     this.status = status;
+    this.cabeceras = cabeceras;
   }
 }
 
@@ -37,15 +45,21 @@ export const errorServicioNoDisponible = () =>
 /** Un recurso ajeno responde igual que uno que no existe (AGENTS.md §4): el repositorio no encuentra la fila. */
 export const errorNoEncontrado = () => new ErrorNegocio('NO_ENCONTRADO', MENSAJE_NO_ENCONTRADO, 404);
 
-function respuesta(c: Context, codigo: string, mensaje: string, status: ContentfulStatusCode) {
-  return c.json({ error: { codigo, mensaje } }, status);
+function respuesta(
+  c: Context,
+  codigo: string,
+  mensaje: string,
+  status: ContentfulStatusCode,
+  cabeceras: Readonly<Record<string, string>> = {},
+) {
+  return c.json({ error: { codigo, mensaje } }, status, { ...cabeceras });
 }
 
 export function crearManejadorErrores(registro: Registro) {
   return (err: Error, c: Context) => {
     if (err instanceof ErrorNegocio) {
       if (err.status >= 500) registro.error(`error de negocio ${err.codigo}`);
-      return respuesta(c, err.codigo, err.message, err.status);
+      return respuesta(c, err.codigo, err.message, err.status, err.cabeceras);
     }
     if (err instanceof HTTPException && err.status < 500) {
       return respuesta(c, 'SOLICITUD_INVALIDA', 'La solicitud no es válida.', err.status);
