@@ -739,7 +739,7 @@ Storage en Querétaro**. No se investigó otro proveedor.
 | Mismos objetivos de respaldo que la base y restaurar **un solo laboratorio** | D-ARC-12, GEN-170 a GEN-173 |
 | El lugar de cada archivo empieza por su laboratorio | ARC-003 |
 | Poder listar lo guardado sin registro | ARC-056 |
-| Modelos 3D de hasta 80 MB, que aquí se toman como 80 MiB (lectura por confirmar de ARC-013); la descarga pasa siempre por la aplicación | ARC-013, D-ARC-04 |
+| Modelos 3D de hasta 80 MiB (David confirmó el 2026-12-14 que «80 MB» es 80 MiB; SPEC de ARC 1.1); la descarga pasa siempre por la aplicación | ARC-013, D-ARC-04 |
 
 **Datos:**
 - Cloud Storage existe en Querétaro (`NORTHAMERICA-SOUTH1`) ✔ [ST1]. La misma tabla advierte, para esa región, que
