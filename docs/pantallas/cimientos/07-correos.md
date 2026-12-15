@@ -196,6 +196,14 @@ Lo que sigue es **propuesta del agente** para poder dibujarlos; David decidió q
 **Lecturas del agente, por confirmar:** el reinicio que hace otra persona ya tiene su propio correo (M-7.42), así que
 no manda además M-7.52; y el alta que sigue a ese reinicio sí manda M-7.51.
 
+**Lo que queda por definir al escribir el requisito** (lo señaló `revisor-spec`; no está decidido):
+- Si elegir la **primera** contraseña al aceptar una invitación manda M-7.50. Propuesta del agente: no, porque la
+  cuenta es nueva y no hay sesiones que cerrar.
+- Qué dicen estos avisos al **operador de la plataforma**, que no tiene laboratorio: «habla con tu laboratorio» no le
+  aplica (David aceptó esa frase «si aplica», P-PAN-41). Propuesta: para esa cuenta la frase se omite.
+- En M-7.31 y en estos avisos, «tu laboratorio» es ambiguo para quien trabaja con varios. En M-7.31 se puede leer como
+  el que el correo nombra; en los de 7.5 no se nombra ninguno. Se ve en el prototipo.
+
 ## Lo que no se manda en los cimientos
 
 - Aviso de entrada desde un dispositivo nuevo: la SPEC no lo pide y David no lo pidió.
