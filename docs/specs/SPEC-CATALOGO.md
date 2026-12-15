@@ -1,6 +1,6 @@
 # SPEC — Módulo Catálogo de servicios y precios (prefijo CAT)
 
-- **Versión:** 0.7 (decisiones de David aplicadas; falta una ronda de revisores) · **Fecha:** 2026-12-14 · **Depende de:** LAB y CLI (los segmentos de clientes). De él
+- **Versión:** 0.8 (decisiones de David aplicadas; ronda 5 de revisores autorizada por David) · **Fecha:** 2026-12-15 · **Depende de:** LAB y CLI (los segmentos de clientes). De él
   depende ORD (el precio de cada orden).
 - **Estado de CLI:** SPEC-CLIENTES está aprobada por David (2026-12-14) y en `dev` (PR #47), con D-CLI-13 (quien ve
   precios ve las condiciones de un cliente) y D-CLI-15 (los segmentos viven en CLI) decididas.
@@ -15,8 +15,11 @@
 **Estado de los requisitos (desde la versión 0.6).** David decidió el paquete D-CAT-01 a D-CAT-12 el 2026-12-14
 (sección 7) y confirmó **nueve** lecturas: CAT-006, CAT-007, CAT-008, CAT-010, CAT-025, CAT-031, CAT-050 y las dos de la sección 2. Por eso, en la columna «Fuente»: **«Propuesta (D-CAT-n)» se lee
 «decidido por David el 2026-12-14 (D-CAT-n)»**, con la opción que dice la sección 7, y **en esas nueve, «lectura por confirmar» se
-lee «lectura confirmada por David el 2026-12-14»**. Las demás (CAT-013, CAT-063 y las que digan «por confirmar
-todavía») siguen sin confirmar. Lo minado de WL sigue
+lee «lectura confirmada por David el 2026-12-14»**. El 2026-12-15 David decidió además qué se guarda en la carga
+masiva con filas malas (CAT-052) y confirmó las lecturas del agente que decían «por confirmar todavía»: las de
+CAT-052 (dónde se lee el archivo, cómo se identifica la fila, número limpio, topes), las condiciones de CAT-040,
+CAT-013 y CAT-063. **Donde diga «por confirmar todavía», se lee «confirmada por David el 2026-12-15».** Las demás
+lecturas por confirmar que queden siguen sin confirmar. Lo minado de WL sigue
 siendo evidencia por validar.
 
 ## 1. Objetivo
@@ -120,7 +123,7 @@ Decidido por David (D-CAT-07, 2026-12-14), a partir de lo que WL hace (MIN-CAT-0
 |---|---|---|---|
 | CAT-050 | Quedan en la bitácora: alta, edición, desactivación, reactivación y eliminación de un concepto, y **todo cambio de precio** (base o de segmento) con el valor anterior y el nuevo: también **quitar** un precio de segmento (CAT-022), los precios que se pierden al eliminar un concepto y cada precio que cambie la carga masiva (CAT-052). El valor anterior se lee en la misma operación que escribe el nuevo. Las cifras solo las ve quien tiene «ver precios». Si la entrada no se puede escribir, el cambio no ocurre. | Prueba: cada cambio deja su entrada; con la bitácora fallando no se guarda nada; la misma entrada sale con cifras a quien tiene «ver precios» y sin ellas a quien no. | GEN-120, GEN-122, AUD-011, AUD-035. WL no deja ningún rastro de los cambios de precio (riesgo R2). Que un cambio de precio cuente como «dinero» de GEN-120: lectura por confirmar |
 | CAT-051 | **Listas y tamaños.** La lista de conceptos se entrega por páginas, con un tamaño máximo de página, y nunca se corta sin avisar. Código, nombre y descripción tienen longitud máxima (valores: los fija el plan). El catálogo no se cambia en modo acompañamiento ni cuando el laboratorio esté en un estado de solo lectura (GEN-005, LAB-030: pendiente). | Prueba: un laboratorio con más conceptos que una página los recibe todos al paginar; un nombre demasiado largo, 422; un tamaño de página mayor que el máximo, 422; en modo acompañamiento, cualquier cambio, 403. | Corrige a WL, que corta en 500 sin avisar (error E2). Solo lectura: WL lo hace (MIN-CAT-025) |
-| CAT-052 | **Carga masiva de precios desde archivo:** agrega o cambia **precios base** de conceptos que ya existen, hasta 200 filas. Exige «gestionar catálogo» y «ver precios», y el permiso se comprueba antes de leer nada. No carga precios por segmento ni crea conceptos. **Cómo se lee el archivo:** lo lee el navegador; al servidor solo le llegan las filas (como mucho 200, con tope de tamaño de la petición) y **el servidor valida todo otra vez**, sin fiarse de la vista previa. Solo se acepta `.xlsx`; el servidor nunca abre el archivo. **Cada fila** se identifica por **tipo de trabajo y código**; si no coincide con exactamente un concepto activo del laboratorio, se rechaza (un código de otro laboratorio responde igual que uno inexistente). Dos filas del mismo concepto se rechazan las dos. **El precio** debe ser un número limpio: dígitos con hasta 2 decimales, dentro del rango de CAT-010; celda vacía, texto («800 a 900»), fórmula, fecha, notación científica o separadores de miles se rechazan, y nunca se juntan cifras ni se guarda un vacío como 0.00. Valen las mismas reglas que al guardar un precio a mano (CAT-007, CAT-008, CAT-010). **Qué se guarda si hay filas malas: pendiente de David** (como WL: se guardan las buenas y se informa de cada mala; o todo o nada); hasta entonces no se construye el guardado. Cada precio cambiado deja su entrada en la bitácora en la misma operación (CAT-050). Los mensajes de rechazo no repiten el texto de la celda en registros ni en la bitácora, y en pantalla se muestra escapado. Hay un tope de cargas por minuto. | Prueba: «800 a 900» rechaza la fila y no guarda 800900.00; celda vacía no guarda 0.00; el mismo código en dos tipos sin decir el tipo, fila rechazada; fila repetida, las dos rechazadas; la fila 201 o una petición más grande que el tope, 422 o 413 sin procesarla; solo «gestionar catálogo», 403; código de otro laboratorio, mismo rechazo que uno inexistente; con la bitácora fallando no se guarda nada; modo acompañamiento, 403. | Decidido por David (D-CAT-10, opción a: ola 1a, corrigiendo el fallo). WL la tiene: lee el archivo en el navegador, empareja por código y luego por nombre, y guarda las filas válidas (MIN-CAT-033, riesgo R9). Lo demás (dónde se lee, cómo se identifica la fila, qué es un número limpio, topes): lectura del agente tras los hallazgos de la ronda 4, **por confirmar todavía** |
+| CAT-052 | **Carga masiva de precios desde archivo:** agrega o cambia **precios base** de conceptos que ya existen, hasta 200 filas. Exige «gestionar catálogo» y «ver precios», y el permiso se comprueba antes de leer nada. No carga precios por segmento ni crea conceptos. **Cómo se lee el archivo:** lo lee el navegador; al servidor solo le llegan las filas (como mucho 200, con tope de tamaño de la petición) y **el servidor valida todo otra vez**, sin fiarse de la vista previa. Solo se acepta `.xlsx`; el servidor nunca abre el archivo. **Cada fila** se identifica por **tipo de trabajo y código**; si no coincide con exactamente un concepto activo del laboratorio, se rechaza (un código de otro laboratorio responde igual que uno inexistente). Dos filas del mismo concepto se rechazan las dos. **El precio** debe ser un número limpio: dígitos con hasta 2 decimales, dentro del rango de CAT-010; celda vacía, texto («800 a 900»), fórmula, fecha, notación científica o separadores de miles se rechazan, y nunca se juntan cifras ni se guarda un vacío como 0.00. Valen las mismas reglas que al guardar un precio a mano (CAT-007, CAT-008, CAT-010). **Qué se guarda si hay filas malas:** como WL, **se guardan las filas buenas y se informa de cada mala**, con su número de fila y el motivo (decidido por David el 2026-12-15). Las buenas se guardan juntas, en una sola operación con su bitácora: o entran todas las buenas o ninguna. Cada precio cambiado deja su entrada en la bitácora en la misma operación (CAT-050). Los mensajes de rechazo no repiten el texto de la celda en registros ni en la bitácora, y en pantalla se muestra escapado. Hay un tope de cargas por minuto. | Prueba: un archivo con dos filas buenas y una mala guarda las dos, informa la mala con su número de fila y deja dos entradas en la bitácora; «800 a 900» rechaza la fila y no guarda 800900.00; celda vacía no guarda 0.00; el mismo código en dos tipos sin decir el tipo, fila rechazada; fila repetida, las dos rechazadas; la fila 201 o una petición más grande que el tope, 422 o 413 sin procesarla; solo «gestionar catálogo», 403; código de otro laboratorio, mismo rechazo que uno inexistente; con la bitácora fallando no se guarda nada; modo acompañamiento, 403. | Decidido por David (D-CAT-10, opción a: ola 1a, corrigiendo el fallo). WL la tiene: lee el archivo en el navegador, empareja por código y luego por nombre, y guarda las filas válidas (MIN-CAT-033, riesgo R9). Lo demás (dónde se lee, cómo se identifica la fila, qué es un número limpio, topes): lectura del agente tras los hallazgos de la ronda 4, **por confirmar todavía** |
 
 ### 3.7 Pendiente o fuera de la ola 1a
 | ID | Requisito | Fuente |
@@ -183,8 +186,8 @@ recomendación del agente, que en la 09 **no** es lo decidido.
 
 ## 8. Para la sesión principal
 - **Fila de la tabla §5 de la SPEC general:** CAT, `SPEC-CATALOGO.md`, depende de LAB y CLI, ola 1a. Estado: David dio
-  su aprobación el 2026-12-14 condicionada a una ronda limpia y al CI; la ronda 4 no salió limpia, así que **todavía
-  no está aprobada**. La etapa la marca la sesión principal.
+  su aprobación el 2026-12-14 condicionada a una ronda limpia y al CI; la ronda 4 no salió limpia; el 2026-12-15
+  autorizó la ronda 5. **Todavía no está aprobada** hasta que esa ronda salga limpia y el CI quede en verde. La etapa la marca la sesión principal.
 - **Permisos nuevos para la plantilla de roles (ACC-044):** «gestionar catálogo» y «ver precios», con los roles de la
   sección 2. Regla de David del 2026-12-14: en la ola 1a basta con sumarlos a la plantilla; el mecanismo para
   laboratorios que ya existen, a más tardar al cierre de la ola 1b. Ese plazo falta escribirlo en ACC-044.
@@ -204,7 +207,8 @@ recomendación del agente, que en la 09 **no** es lo decidido.
   David, 2026-12-14). No es pregunta al cliente por ahora.
 - **`docs/PREGUNTAS-CLIENTE.md`, fila propuesta:** si el cliente necesita vigencia programada de precios (D-CAT-12,
   opción a: «preguntar al cliente»).
-- **Decisión pendiente de David:** en la carga masiva, si hay filas malas, ¿se guardan las buenas (como WL) o nada?
+- **Carga masiva con filas malas** (CAT-052): decidido por David el 2026-12-15: se guardan las buenas y se informa de
+  cada mala, como WL.
 
 ## 9. Registro de cambios
 - 0.1 (2026-12-13): borrador local del carril B, escrito mientras David decide el paquete D-CLI. Sin `revisor-spec`.
@@ -225,3 +229,6 @@ recomendación del agente, que en la 09 **no** es lo decidido.
   en el texto: carga masiva (cómo se lee el archivo, cómo se identifica la fila, número limpio, y «qué se guarda»
   como pendiente de David); la confirmación de David se acota a sus nueve lecturas; fila propuesta de
   LISTA-ARRANQUE; «sin importe» sin delatar precios. **Falta una ronda 5, que necesita el OK de David.**
+- 0.8 (2026-12-15): David decide la carga masiva con filas malas (se guardan las buenas y se informa de cada mala,
+  como WL: CAT-052) y confirma las lecturas que decían «por confirmar todavía» (CAT-013, CAT-040, CAT-052, CAT-063).
+  Ronda 5 de revisores autorizada por David sobre los cambios desde la 0.6.
