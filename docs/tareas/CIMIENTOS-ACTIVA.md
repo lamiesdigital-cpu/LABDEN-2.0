@@ -110,7 +110,7 @@
 
 ### P5a en revisión, ronda 3 · 2026-12-14
 - **Rama:** `agrega/auth-p5a` (worktree `p5a`), sin subir; espera el OK de David por acción.
-- **Huecos de pruebas frente al plan de P5 (sección 8)**, anotados en el plan, sección 14 (el paso de cada uno es propuesta del agente):
+- **Huecos de pruebas frente al plan de P5 (sección 8)**, anotados en el plan, sección 14 (pasos confirmados por David el 2026-12-14):
   - prueba 4 (parte con base del evento de filtradas sin respuesta): se cierra en **P5b**;
   - prueba 13 (operador sin factor y GEN-038): se cierra en **P6**;
   - prueba 60 (caso en acompañamiento): se cierra en **P6**.
