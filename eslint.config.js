@@ -48,6 +48,25 @@ const nombresDeApp = nombrar(
   ['LABDEN_BD_APP_URL', 'LABDEN_CLAVE_APP'],
   'El servicio de inicio de sesión no usa labden_app.',
 );
+// Hashes, tokens y firmas se comparan en tiempo constante, con `timingSafeEqual` (ronda 3 de revisión de P5a, David,
+// 2026-12-14): `Buffer#equals`, `Buffer.compare` y `===` sobre un nombre de hash, token, firma o secreto delatan por el
+// tiempo cuántos bytes coinciden. Un `===` entre un hash y un valor que no es secreto (nulo, un tipo) se reescribe o se
+// justifica con un comentario de desactivación en la línea.
+const SECRETO = '/^(hash|token|firma|secreto|huella|mac|digest)/i';
+const sinCompararSecretos = [
+  {
+    selector: "CallExpression[callee.property.name='equals']",
+    message: 'Compara hashes, tokens y firmas con timingSafeEqual (tiempo constante).',
+  },
+  {
+    selector: "CallExpression[callee.object.name='Buffer'][callee.property.name='compare']",
+    message: 'Compara hashes, tokens y firmas con timingSafeEqual (tiempo constante).',
+  },
+  {
+    selector: `BinaryExpression[operator=/^[!=]==?$/]:matches([left.name=${SECRETO}], [right.name=${SECRETO}], [left.property.name=${SECRETO}], [right.property.name=${SECRETO}]):not([left.type='Literal'], [right.type='Literal'], [left.name='undefined'], [right.name='undefined'])`,
+    message: 'Compara hashes, tokens y firmas con timingSafeEqual (tiempo constante), no con === ni !==.',
+  },
+];
 const importarPg = (quien) => ({
   'no-restricted-imports': [
     'error',
@@ -69,6 +88,7 @@ export const reglasDeCapaDeDatos = [
       ...importarPg('la carpeta datos/ de cada servicio'),
       'no-restricted-syntax': [
         'error',
+        ...sinCompararSecretos,
         ...restriccionesDeSesion('el envoltorio de la carpeta datos/'),
         ...sinPgDinamico,
       ],
@@ -80,6 +100,7 @@ export const reglasDeCapaDeDatos = [
     rules: {
       'no-restricted-syntax': [
         'error',
+        ...sinCompararSecretos,
         ...restriccionesDeSesion('el envoltorio de la carpeta datos/'),
         ...sinPgDinamico,
         ...nombresDeAuth,
@@ -89,11 +110,18 @@ export const reglasDeCapaDeDatos = [
   {
     files: ['apps/api/src/datos/**/*.ts'],
     ignores: ['apps/api/src/datos/con-sesion.ts', 'apps/api/src/datos/**/*.prueba.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...restriccionesDeSesion('con-sesion.ts'), ...nombresDeAuth] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...sinCompararSecretos,
+        ...restriccionesDeSesion('con-sesion.ts'),
+        ...nombresDeAuth,
+      ],
+    },
   },
   {
     files: ['apps/api/src/datos/con-sesion.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...nombresDeAuth] },
+    rules: { 'no-restricted-syntax': ['error', ...sinCompararSecretos, ...nombresDeAuth] },
   },
   {
     files: ['apps/auth/**/*.ts'],
@@ -101,6 +129,7 @@ export const reglasDeCapaDeDatos = [
     rules: {
       'no-restricted-syntax': [
         'error',
+        ...sinCompararSecretos,
         ...restriccionesDeSesion('el envoltorio de la carpeta datos/'),
         ...sinPgDinamico,
         ...nombresDeApp,
@@ -110,11 +139,18 @@ export const reglasDeCapaDeDatos = [
   {
     files: ['apps/auth/src/datos/**/*.ts'],
     ignores: ['apps/auth/src/datos/transaccion.ts', 'apps/auth/src/datos/**/*.prueba.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...restriccionesDeSesion('transaccion.ts'), ...nombresDeApp] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...sinCompararSecretos,
+        ...restriccionesDeSesion('transaccion.ts'),
+        ...nombresDeApp,
+      ],
+    },
   },
   {
     files: ['apps/auth/src/datos/transaccion.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...nombresDeApp] },
+    rules: { 'no-restricted-syntax': ['error', ...sinCompararSecretos, ...nombresDeApp] },
   },
 ];
 

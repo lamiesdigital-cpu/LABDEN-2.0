@@ -702,6 +702,77 @@ describe('ronda 1 de revisión: cuerpo, cuenta desactivada y hash rehecho (GEN-0
   });
 });
 
+describe('ronda 3: consultar laboratorios con un identificador retirado y rehacer el hash (GEN-042; ADR-0005; David, 2026-12-14)', () => {
+  const cierres = async () =>
+    Number(
+      (
+        await base.admin.query<{ n: string }>(
+          "SELECT count(*) AS n FROM labden.bitacora_cuentas WHERE persona_id = $1 AND evento = 'cierre_por_reutilizacion'",
+          [ID.dora],
+        )
+      ).rows[0]?.n,
+    );
+
+  it('GEN-042 dentro de los 30 s de gracia se rechaza con 401 y no se cierra nada', async () => {
+    const { token: viejo } = await entrar('dora@ejemplo.test', CLAVE.dora);
+    const renovada = await auth.pedir('/auth/sesion/renovar', { token: viejo, cuerpo: {} });
+    expect(renovada.status).toBe(200);
+    const nuevo = tokenDeLaRespuesta(renovada);
+    const antes = await cierres();
+    const r = await auth.pedir('/auth/sesion/laboratorios', { token: viejo });
+    const sinSesion = await auth.pedir('/auth/sesion/laboratorios', {});
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual(await sinSesion.json());
+    await auth.esperarTrabajoPendiente();
+    expect(await cierres()).toBe(antes);
+    expect((await auth.pedir('/auth/sesion/laboratorios', { token: nuevo })).status).toBe(200);
+  });
+
+  it('GEN-042 fuera de la gracia responde 401 igual y cierra todas las sesiones de la persona', async () => {
+    const otra = await entrar('dora@ejemplo.test', CLAVE.dora);
+    const { token: viejo } = await entrar('dora@ejemplo.test', CLAVE.dora);
+    expect((await auth.pedir('/auth/sesion/renovar', { token: viejo, cuerpo: {} })).status).toBe(200);
+    await mover(viejo, FUERA_DE_LA_GRACIA);
+    const antes = await cierres();
+    const r = await auth.pedir('/auth/sesion/laboratorios', { token: viejo });
+    const sinSesion = await auth.pedir('/auth/sesion/laboratorios', {});
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual(await sinSesion.json());
+    await auth.esperarTrabajoPendiente();
+    expect((await cierres()) - antes).toBe(1);
+    expect((await auth.pedir('/auth/sesion/laboratorios', { token: otra.token })).status).toBe(401);
+    expect(await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE persona_id = $1', [ID.dora])).toBe(0);
+  });
+
+  it('ADR-0005 con parámetros guardados menores, entrar guarda el hash nuevo y la persona sigue entrando', async () => {
+    const correo = `menores-${randomUUID()}@ejemplo.test`;
+    const id = randomUUID();
+    await base.admin.query('INSERT INTO labden.cuentas (id, correo, nombre, activa) VALUES ($1, $2, $3, true)', [
+      id,
+      correo,
+      'Parámetros menores',
+    ]);
+    const texto = 'una frase guardada con parámetros menores';
+    secretosVistos.push(texto);
+    const sal = randomBytes(LARGO_SAL);
+    const menores = { memoria: 19456, pasadas: 1, paralelismo: 1 };
+    const h = await calcularArgon2id({ mensaje: Buffer.from(texto, 'utf8'), sal, largo: LARGO_HASH, ...menores });
+    const viejo = escribirPhc({ ...menores, sal, hash: h });
+    await base.admin.query("INSERT INTO labden.credenciales (persona_id, hash, origen) VALUES ($1, $2, 'nueva')", [
+      id,
+      viejo,
+    ]);
+    const hashDe = () => valor<string>(base.admin, 'SELECT hash FROM labden.credenciales WHERE persona_id = $1', [id]);
+    expect((await auth.pedir('/auth/entrar', { cuerpo: { correo, contrasena: texto } })).status).toBe(200);
+    const rehecho = await hashDe();
+    expect(rehecho).not.toBe(viejo);
+    expect(rehecho).toMatch(/^\$argon2id\$v=19\$m=47104,t=1,p=1\$/);
+    expect(await verificarContrasena(texto, rehecho)).toEqual({ tipo: 'valida', rehacer: false });
+    expect((await auth.pedir('/auth/entrar', { cuerpo: { correo, contrasena: texto } })).status).toBe(200);
+    expect(await hashDe()).toBe(rehecho);
+  });
+});
+
 describe('prueba 27 (sesión): ningún secreto en el registro (estilo regla 9; AGENTS.md §4)', () => {
   it('AGENTS.md §4 ni contraseñas, ni tokens, ni hashes, ni correos, ni la cadena de conexión', async () => {
     await auth.esperarTrabajoPendiente();
