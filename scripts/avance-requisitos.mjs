@@ -17,7 +17,9 @@ const MODULOS = [
   ['LAB', 'docs/specs/SPEC-LABORATORIO.md'],
   ['ACC', 'docs/specs/SPEC-ACCESO.md'],
   ['AUD', 'docs/specs/SPEC-AUDITORIA.md'],
+  ['NOT', 'docs/specs/SPEC-NOTIFICACIONES.md'],
   ['ARC', 'docs/specs/SPEC-ARCHIVOS.md'],
+  ['CLI', 'docs/specs/SPEC-CLIENTES.md'],
 ];
 
 // Estado de cada módulo según la tabla §5 de la SPEC general: fila «| nombre | PREFIJO | SPEC | … | Estado |».

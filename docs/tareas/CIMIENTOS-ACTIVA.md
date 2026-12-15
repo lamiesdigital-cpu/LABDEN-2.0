@@ -134,5 +134,7 @@
   (minado del carril B, #46) y lista de pantallas de P10 (#54, punto 4); `docs/AMENAZAS.md` (#44 punto 2, #46);
   `docs/LISTA-ARRANQUE.md` (#44 punto 3; fila 1 por el interruptor del portal, #54 punto 3); `AGENTS.md` §7 (#44
   punto 4); `auditor-fable` (#44 punto 1); y las enmiendas de SPEC de #54 (puntos 3 y 5 a 8) y de #48 (ACC-044,
-  SPEC de LAB y ORD).
+  SPEC de LAB y ORD); de #49 (NOT), las notas a la SPEC de LAB, el plan de despliegue y ADR-0002, y comprobar en
+  P5b y P6 que los correos cumplen NOT-007, NOT-008, NOT-011 y NOT-017; de #47 (CLI), los cuatro permisos de la
+  plantilla de roles (ACC-044) y los cambios a ACC-070 y demás SPEC; de #59 (ARC 1.2), lo que queda para David.
 - **Relevo:** en curso por la sesión principal.
