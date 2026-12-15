@@ -1,6 +1,11 @@
 # Plan de despliegue de staging
 
 - **Estado:** borrador para decisión de David. **Nada de este plan está decidido ni ejecutado.**
+- **Decisiones y preguntas de las series D-STG y P-STG: todas SIN decidir** (David, 2026-12-14). Lo que el plan llama
+  «lo ya decidido» son decisiones anteriores de David, con su fuente, y no cambian. D-STG-1 a D-STG-16 y P-STG-1 a P-STG-12 siguen
+  abiertas: David las contesta cuando P6 esté cerca. Nadie las aplica ni las anota como decisiones suyas; las
+  «recomendaciones» de este plan son del agente. P-STG-13 y P-STG-14, agregadas después por las auditorías, están
+  igual de abiertas.
 - **Fecha:** 2026-12-13; ampliado el 2026-12-14 con las secciones 4.12 y 4.13 · **Autor:** carril D (documentos), por
   encargo de David (2026-12-13 y 2026-12-14).
 - **Qué es:** solo investigación y documento. No se ejecutó `gcloud`, no se creó ninguna cuenta ni recurso y no se
@@ -93,6 +98,8 @@ buscador; todos se confirman en staging):
 ---
 
 ## 3. Decisiones que necesita David
+
+**Estado (David, 2026-12-14): ninguna está decidida.** Las contesta cuando P6 esté cerca.
 
 | # | Decisión | Opciones | Recomendación del agente |
 |---|---|---|---|
@@ -1352,7 +1359,7 @@ Se confirma en S5 (con la calculadora o la documentación abierta en un navegado
 
 ## 11. Preguntas para David (un solo paquete)
 
-Además de las decisiones D-STG-1 a D-STG-16 de la sección 3:
+**Estado (David, 2026-12-14): ninguna está contestada.** Además de las decisiones D-STG-1 a D-STG-16 de la sección 3:
 
 | # | Pregunta |
 |---|---|
@@ -1569,6 +1576,7 @@ Cloud Run, tareas programadas e identidad:
 |---|---|---|
 | 2026-12-14 | Secciones 4.12 (almacén de archivos de órdenes y formas de subir 80 MiB) y 4.13 (trabajo después de responder, memoria del inicio de sesión, token de identidad de la API y saltos de confianza); decisiones D-STG-12 a D-STG-16; preguntas P-STG-10 a P-STG-14; mediciones 13 a 18 | Encargo de David del 2026-12-14; SPEC de ARC aprobada y plan de P5 |
 | 2026-12-14 | Condiciones y menores de las tres revisiones de la ampliación (lista en la sección 12) | `auditor-de-plan`, `auditor-fable` y `revisor-seguridad`, ronda 1 |
+| 2026-12-14 | Nota de estado: D-STG-1 a D-STG-16 y P-STG-1 a P-STG-12 (y también P-STG-13 y P-STG-14) siguen sin decidir hasta que P6 esté cerca | Instrucción de David del 2026-12-14 |
 | 2026-12-13 | Primera versión | Encargo de David al carril D |
 | 2026-12-13 | Nueve detalles menores de los revisores (lista en la sección 12) | `revisor-spec` y `revisor-seguridad`, ronda 1 |
 | 2026-12-13 | Ocho condiciones y seis recomendaciones: `/auth/interno*` y `/api/interno*` en el borde; Editor de las cuentas por defecto; permisos de la identidad de despliegue; prueba local de la instalación sin superusuario; mecanismo de la prueba de S2; evidencia de base en S2 y S7; rol común de IAM y GEN-132 en el ADR de S1; proyecto de respaldos por ambiente; fecha de la decisión de GitHub Pro | `auditor-fable`: APROBADO CON CONDICIONES |
