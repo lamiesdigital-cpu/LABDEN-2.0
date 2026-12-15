@@ -1,6 +1,7 @@
 # SPEC — Módulo Clientes del laboratorio (prefijo CLI)
 
-- **Versión:** 0.5 (borrador, sin aprobar) · **Fecha:** 2026-12-13 · **Depende de:** LAB (el laboratorio) y ACC (la
+- **Versión:** 0.6 · **Fecha:** 2026-12-14 · **Estado:** aprobada por David el 2026-12-14, con su condición: ronda 4
+  de revisores sin hallazgos importantes y CI en verde · **Depende de:** LAB (el laboratorio) y ACC (la
   invitación al portal y los permisos). De él dependen CAT (precios por segmento), ORD (de quién es cada orden), COB
   (ola 1b) y CLN (ola 2).
 - **Fuentes:**
@@ -20,9 +21,14 @@
     decidido, aunque WL lo haga así.
   - **«Lectura por confirmar»**: la fuente dice algo parecido y el agente lo interpreta; no es decisión de David.
   - **«Pendiente»**: no se construye hasta que haya respuesta.
-  - «Decidido por David» solo se cita en reglas de la SPEC general o de ACC que ya lo dicen así, y en D-CLI-01.
+  - «Decidido por David» solo se cita en reglas de la SPEC general o de ACC que ya lo dicen así, y en el paquete
+    D-CLI de la sección 7.
 
-**Estado de los requisitos:** todo este borrador está **por validar**. Nada aquí está aprobado.
+**Estado de los requisitos (desde la versión 0.6).** David decidió el paquete D-CLI-02 a D-CLI-19 el 2026-12-14
+(sección 7) y confirmó las seis «lecturas por confirmar». Por eso, en la columna «Fuente» de las tablas:
+**«Propuesta (D-CLI-n)» se lee «decidido por David el 2026-12-14 (D-CLI-n)»**, con la opción que dice la sección 7, y
+**«lectura por confirmar» se lee «lectura confirmada por David el 2026-12-14»**. Lo que el minado dice de WL sigue
+siendo evidencia por validar. Lo que sigue pendiente está marcado «pendiente».
 
 ## 1. Objetivo
 El módulo CLI lleva el **directorio de clientes de cada laboratorio**: quiénes le encargan trabajos, cómo se les
@@ -36,9 +42,9 @@ No maneja la cuenta con la que el dentista entra al portal ni su invitación (AC
 los datos del dentista, y el laboratorio le pone la contraseña (MIN-CLI-001, MIN-CLI-003). Eso ya no cabe en 2.0: la
 cuenta es de la persona, nadie fija la contraseña de otro y el laboratorio no se entera de los otros laboratorios del
 dentista (GEN-006, GEN-040; decididos por David). Por eso esta SPEC propone una **ficha de cliente** que es del
-laboratorio y existe sin cuenta (D-CLI-02).
+laboratorio y existe sin cuenta (D-CLI-02, decidida).
 
-**Qué entra en la ola 1a** (si David acepta las propuestas):
+**Qué entra en la ola 1a:**
 - la ficha del cliente: alta, edición, baja, lista y búsqueda (CLI-001 a CLI-012);
 - el lazo entre la ficha y el usuario del portal (CLI-020 a CLI-028);
 - las condiciones comerciales que WL ya tiene: descuento y segmento (CLI-030 a CLI-037);
@@ -46,14 +52,13 @@ laboratorio y existe sin cuenta (D-CLI-02).
 - la bitácora del módulo (CLI-050, CLI-051).
 
 **Qué no entra en la ola 1a:**
-- el **plazo de pago** del cliente (lo único que WL tiene de «crédito»): pendiente, se propone para la ola 1b con COB
-  (CLI-060);
+- el **plazo de pago** del cliente (lo único que WL tiene de «crédito»): va a la ola 1b, con COB (CLI-060);
 - límite de crédito y bloqueo por adeudo: el minado **no los encontró en WL** y no se inventan (CLI-061);
 - la importación masiva de clientes: WL no la tiene (CLI-070);
 - las clínicas y su personal: CLN, ola 2 (CLI-071).
 
 ## 2. Usuarios y permisos
-Los cuatro permisos nuevos y los roles que los traen son **propuesta (D-CLI-07)**. Parten de lo que WL hace
+Los cuatro permisos nuevos y los roles que los traen los decidió David (D-CLI-07, 2026-12-14). Parten de lo que WL hace
 (MIN-CLI-004, MIN-CLI-009, MIN-CLI-016, MIN-CLI-022, MIN-CLI-028) y de la tabla 7.2.1, como pide GEN-013.
 
 | ID | Rol | Puede | No puede |
@@ -62,12 +67,12 @@ Los cuatro permisos nuevos y los roles que los traen son **propuesta (D-CLI-07)*
 | CLI-R02 | Personal con **«crear clientes»** | Dar de alta una ficha, también desde la captura de una orden (CLI-004, CLI-005). | Editar o dar de baja fichas. Fijar condiciones comerciales (CLI-031). |
 | CLI-R03 | Personal con **«gestionar clientes»** | Lo de CLI-R02, más editar, dar de baja y reactivar fichas (CLI-004, CLI-007). | Fijar condiciones comerciales. Invitar al portal (eso es CLI-R05). |
 | CLI-R04 | Personal con **«fijar condiciones comerciales de clientes»** | Ver y cambiar el descuento y el segmento de un cliente (CLI-031); administrar la lista de segmentos (CLI-041). | Nada más por tener solo este permiso. |
-| CLI-R05 | Personal con **«gestionar clientes del portal»** (ya existe: GEN-050, ACC-R04) | Invitar al portal al dentista de una ficha (CLI-020); suspender, reactivar y dar de baja a ese usuario del portal (ACC-073). | Crear ni editar fichas por tener solo este permiso. Revocar una invitación pendiente: hoy ACC-052 lo deja al titular (D-CLI-18). Devolver el acceso a quien fue dado de baja (ACC-053). |
+| CLI-R05 | Personal con **«gestionar clientes del portal»** (ya existe: GEN-050, ACC-R04) | Invitar al portal al dentista de una ficha (CLI-020); **revocar una invitación al portal que sigue pendiente** (D-CLI-18); suspender, reactivar y dar de baja a ese usuario del portal (ACC-073). | Crear ni editar fichas por tener solo este permiso. Invitar a una ficha que ya tuvo usuario del portal (CLI-028: solo un titular). Devolver el acceso a quien fue dado de baja (ACC-053). |
 | CLI-R06 | Resto del personal | Nada de CLI. El nombre del cliente que aparece en una orden lo fija la SPEC de ORD. | Ver la lista, las fichas ni los datos de contacto. |
-| CLI-R07 | Dentista independiente (portal) | Ver los datos de **su propia** ficha que fije D-CLI-10 (CLI-025). | Ver otras fichas ni las notas internas (GEN-022). Cambiar su ficha. |
+| CLI-R07 | Dentista independiente (portal) | Ver los datos de **su propia** ficha: nombre, contacto y descuento (CLI-025). | Ver otras fichas ni las notas internas (GEN-022). Cambiar su ficha. |
 | CLI-R08 | Operador de la plataforma | Nada fuera del modo acompañamiento (GEN-011). | Cómo lee un módulo en acompañamiento es un hueco abierto de la SPEC general (§7); esta SPEC no lo resuelve. |
 
-**Roles de partida que traen cada permiso (propuesta, D-CLI-07), junto a lo que hace WL:**
+**Roles de partida que traen cada permiso (D-CLI-07), junto a lo que hace WL:**
 
 | Permiso | Roles de partida propuestos | Qué hace WL hoy |
 |---|---|---|
@@ -78,9 +83,10 @@ Los cuatro permisos nuevos y los roles que los traen son **propuesta (D-CLI-07)*
 
 - Estos son **los primeros permisos que un módulo agrega después de los cimientos**. ACC-044 dice qué pasa entonces
   (entran en la plantilla; en laboratorios que ya existen el Administrador los recibe solo y los demás roles por
-  sugerencia) y que eso «no se construye hasta que un módulo agregue el primer permiso». CLI lo dispara: va a «Para
-  la sesión principal» (sección 8).
-- Si alguno de estos permisos exige segundo factor: D-CLI-14.
+  sugerencia) y que eso «no se construye hasta que un módulo agregue el primer permiso». **David, 2026-12-14:** en la
+  ola 1a basta con sumar los permisos nuevos a la plantilla de roles; el mecanismo para laboratorios que ya existen
+  se construye antes de que haya laboratorios reales, a más tardar al cierre de la ola 1b (sección 8).
+- Ninguno de estos permisos exige segundo factor ni reconfirmación (D-CLI-14).
 
 ## 3. Requisitos
 
@@ -89,14 +95,14 @@ Los cuatro permisos nuevos y los roles que los traen son **propuesta (D-CLI-07)*
 |---|---|---|---|
 | CLI-001 | Cada laboratorio lleva el **directorio de sus clientes**. Cada cliente tiene una **ficha**, que es un dato de ese laboratorio. La ficha **existe aunque el cliente no tenga usuario en el portal**: no lleva correo de acceso ni contraseña. | Prueba de API: crear una ficha sin invitar a nadie funciona; con la opción del portal sin configurar (LISTA-ARRANQUE, fila 1), también. | GEN-002, GEN-006, GEN-007, GEN-040. WL no lo hace así: ahí el dentista es siempre un usuario, y para capturar a uno sin correo **el navegador inventa** un correo de marcador y una contraseña (MIN-CLI-001, MIN-CLI-005, error X-09). **Propuesta (D-CLI-02)** |
 | CLI-002 | La ficha guarda su **tipo de cliente**. En la ola 1a el único tipo es **dentista independiente**; «clínica» llega con CLN. El tipo no cambia después de crear la ficha. | Prueba: una ficha nueva nace como «dentista independiente»; pedir otro tipo se rechaza (422). | GEN-007. WL no distingue clínica de dentista (error X-10). Guardar el tipo desde ahora y que sea fijo: **propuesta (D-CLI-03)** |
-| CLI-003 | **Datos de la ficha.** Obligatorio: el **nombre** del cliente (2 caracteres o más). Opcionales: **teléfono** y **correo de contacto**. Ningún campo fiscal (WL no tiene ninguno; CFDI está pendiente, GEN §5). Si la ficha lleva además notas internas o dirección: D-CLI-04. | Prueba: sin nombre o con un nombre de un carácter, 422 con el campo; teléfono y correo son opcionales; un correo mal formado, 422. | WL lo hace (MIN-CLI-003): nombre obligatorio de 2 o más caracteres y teléfono opcional. En WL el correo es obligatorio porque es el de la cuenta; aquí es solo de contacto. **Propuesta (D-CLI-04)** |
+| CLI-003 | **Datos de la ficha.** Obligatorio: el **nombre** del cliente (2 caracteres o más). Opcionales: **teléfono** y **correo de contacto**. Ningún campo fiscal (WL no tiene ninguno; CFDI está pendiente, GEN §5). La ficha **no lleva** notas internas ni dirección (D-CLI-04, opción a); se agregarán cuando un laboratorio lo pida. | Prueba: sin nombre o con un nombre de un carácter, 422 con el campo; teléfono y correo son opcionales; un correo mal formado, 422. | WL lo hace (MIN-CLI-003): nombre obligatorio de 2 o más caracteres y teléfono opcional. En WL el correo es obligatorio porque es el de la cuenta; aquí es solo de contacto. **Propuesta (D-CLI-04)** |
 | CLI-004 | **Crear** una ficha exige «crear clientes» o «gestionar clientes». **Editarla, darla de baja o reactivarla** exige «gestionar clientes». | Prueba de API por operación: éxito con el permiso; 403 sin él; con solo «crear clientes», editar responde 403. | Crear: WL lo hace (MIN-CLI-004). Editar y dar de baja: en WL exige un permiso que Recepción no tiene (MIN-CLI-009, MIN-CLI-022). Nombres y reparto de permisos: **propuesta (D-CLI-07)** |
 | CLI-005 | **Alta rápida desde una orden:** quien captura una orden puede dar de alta al cliente sin salir de la captura, **solo con el nombre**. Es la misma operación de CLI-004, con el mismo permiso y las mismas validaciones, y crea solo la ficha: no invita al portal. La pantalla la define la SPEC de ORD. | Prueba: el alta desde la captura sin «crear clientes» responde 403 y no crea nada; con el permiso y solo el nombre, crea la ficha sin usuario del portal. | WL lo hace (MIN-CLI-005): solo el nombre es obligatorio y exige `dentists.manage` o `dentists.create`. Heredarlo: **lectura por confirmar**. Que no invite al portal sale de D-CLI-02 |
 | CLI-006 | **Clientes repetidos.** El sistema **nunca** compara una ficha con las de otro laboratorio ni dice si un correo o un nombre «ya existe» fuera del laboratorio. Dentro del mismo laboratorio, si al crear o editar coincide el nombre (sin distinguir mayúsculas, acentos ni espacios de más), el teléfono o el correo de contacto con otra ficha, **avisa y deja seguir** (no rechaza). A quien no tiene «ver clientes», el aviso solo dice **qué campo coincide**, sin datos de la otra ficha. | Prueba: el mismo correo de contacto en una ficha de A y en una de B se guarda sin aviso; repetido dentro de A, la respuesta trae el aviso y la ficha se guarda al confirmar; con solo «crear clientes», el aviso no trae nombre ni contacto de la ficha que coincide. | GEN-004, GEN-006, ACC-002. Corrige a WL, donde el correo es único en todo el sistema y el mensaje revela que el dentista está en otro laboratorio o que lo dieron de baja (MIN-CLI-006, riesgo R-CLI-2); WL no revisa nombre ni teléfono (MIN-CLI-008). Avisar sin impedir: **propuesta (D-CLI-05)** |
 | CLI-007 | La ficha tiene **dos estados: activa y dada de baja**. Una ficha dada de baja no se borra: sus órdenes, mensajes, archivos y saldos no se tocan, y sigue apareciendo donde ya aparecía. Deja de salir en la lista normal y **no admite órdenes nuevas** (lo impone ORD, también por la API). Se puede **reactivar**. No existe borrar una ficha. | Prueba: tras la baja, la ficha no sale en la lista por omisión, sí con el filtro «dadas de baja», y sus datos siguen leyéndose; reactivarla la devuelve a la lista. | WL lo hace en parte (MIN-CLI-021): la baja no borra ni toca órdenes y saldos. No se hereda: que el laboratorio no tenga botón para reactivar (error X-01), que un dentista de baja aún reciba órdenes por la API (MIN-CLI-025, riesgo R-CLI-6), el tercer estado «inactivo» sin uso claro y el borrado definitivo (MIN-CLI-023, MIN-CLI-024). **Propuesta (D-CLI-06)** |
 | CLI-008 | Con **«ver clientes»** se ve la **lista** de clientes del laboratorio, por páginas, con búsqueda por nombre, teléfono o correo de contacto y filtro por estado, y la ficha de cada uno. La lista no trae las condiciones comerciales (CLI-035). **Sin ese permiso, ninguna operación entrega al personal del laboratorio datos de contacto de los clientes.** (El dentista ve los suyos: CLI-025.) | Prueba de API: sin el permiso, 403; con él, solo fichas de su laboratorio; la búsqueda y el filtro devuelven solo lo que corresponde. | GEN-015. Corrige a WL, donde cualquier colaborador lee los contactos por la API (MIN-CLI-017, riesgo R-CLI-3). En WL la búsqueda es por nombre o correo, y el directorio no tiene buscador ni páginas (MIN-CLI-016). Quién ve la lista: propuesta (D-CLI-07) |
 | CLI-009 | **Separación entre laboratorios.** El laboratorio de cada operación sale de la sesión, nunca de la petición (GEN-003). Una ficha de otro laboratorio responde **«no encontrado»**, igual que una que no existe, al leerla, editarla, darla de baja o usarla en cualquier operación de este módulo. | Prueba de aislamiento contra base real (plantilla de `pruebas/plantillas/`): desde A, cero fichas de B en la base; toda ruta con identificador responde 404 para una ficha de B. | GEN-003, GEN-004, GEN-100, GEN-104; `AGENTS.md` §4. WL responde «no autorizado» a lo ajeno y «no encontrado» a lo inexistente (MIN-CLI-019): no se hereda |
-| CLI-010 | **Solo si D-CLI-04 incluye notas internas:** las notas de la ficha solo las ve el personal del laboratorio con «ver clientes» y **nunca** salen al portal. | Prueba: la respuesta que recibe un usuario del portal sobre su ficha no trae las notas. | GEN-022. WL no tiene notas en la ficha. Depende de D-CLI-04 |
+| CLI-010 | **No se construye:** la ficha no lleva notas internas (D-CLI-04, opción a). Si algún día se agregan, solo las verá el personal con «ver clientes» y nunca saldrán al portal. | — | GEN-022. WL no tiene notas en la ficha. David, 2026-12-14 (D-CLI-04) |
 | CLI-011 | Si dos personas editan la misma ficha a la vez, la segunda que guarda recibe un **conflicto** y no pisa el cambio de la primera. | Prueba: guardar con una versión vieja de la ficha responde 409 y no cambia nada. | WL lo hace para algunos campos del usuario (MIN-CLI-009: 409 si cambiaron rol, laboratorio, estado o permisos). Extenderlo a toda la ficha con un número de versión: **lectura por confirmar** (práctica genérica de LID) |
 | CLI-012 | Una ficha de cliente **nunca se convierte** en personal del laboratorio ni al revés, y no se «traslada» a otro laboratorio. | Prueba: no existe operación que cambie el tipo de una relación ni que mueva una ficha de laboratorio. | ACC-050 (el tipo de relación no cambia), GEN-002. En WL sí se puede y al hacerlo se borran sus condiciones (MIN-CLI-011, MIN-CLI-012, riesgo R-CLI-7): no se hereda |
 
@@ -108,15 +114,15 @@ R-CLI-1 y R-CLI-9). GEN-040 y ACC-070 ya decidieron lo contrario.
 
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
 |---|---|---|---|
-| CLI-020 | La invitación al portal de ACC-070 se hace **siempre desde una ficha activa** de tipo dentista independiente, y el usuario del portal que nace al aceptarla queda **ligado a esa ficha**. Así el servidor sabe cuáles son «sus propias órdenes» (GEN-024): las de su ficha. La ficha sale de la invitación guardada en el servidor, nunca de lo que mande el navegador al aceptar. La ficha debe estar activa **también al reenviar y al aceptar** la invitación (CLI-026). | Prueba: invitar sin ficha, con una ficha dada de baja o con una ficha de otro laboratorio se rechaza (404 para la ajena); tras aceptar, el usuario queda ligado a esa ficha y a ninguna otra. | GEN-003, GEN-024; ACC-070. **Propuesta (D-CLI-08)**; cambia ACC-070 (sección 8) |
+| CLI-020 | La invitación al portal de ACC-070 se hace **siempre desde una ficha activa** de tipo dentista independiente, y el usuario del portal que nace al aceptarla queda **ligado a esa ficha**. Así el servidor sabe cuáles son «sus propias órdenes» (GEN-024): las de su ficha. La ficha sale de la invitación guardada en el servidor, nunca de lo que mande el navegador al aceptar. La ficha debe estar activa **también al reenviar y al aceptar** la invitación (CLI-026). **Si la ficha ya tiene órdenes**, invitar (también la primera vez) muestra el aviso **«quien acepte verá todo el historial de esta ficha»** y pide confirmarlo: el riesgo de un correo mal escrito es el mismo que en CLI-028. El servidor no crea la invitación sin esa confirmación (lectura del agente sobre cómo se cumple el aviso). | Prueba: invitar sobre una ficha con órdenes sin la confirmación responde 422 y no crea invitación; con ella, la crea. Prueba: invitar sin ficha, con una ficha dada de baja o con una ficha de otro laboratorio se rechaza (404 para la ajena); tras aceptar, el usuario queda ligado a esa ficha y a ninguna otra. | GEN-003, GEN-024; ACC-070. **Propuesta (D-CLI-08)**; cambia ACC-070 (sección 8). El aviso en la primera invitación: condición de David, 2026-12-14 (D-CLI-19) |
 | CLI-021 | En la ola 1a, una ficha tiene **como máximo un usuario del portal**, y un usuario del portal está ligado a **una sola ficha** de ese laboratorio. | Prueba: una segunda invitación sobre una ficha que ya tiene usuario del portal o invitación pendiente se rechaza (409). | ACC-050. En WL es uno a uno por construcción: la ficha y el usuario son la misma fila (MIN-CLI-001). **Propuesta (D-CLI-08)** |
-| CLI-022 | El lazo entre ficha y usuario del portal **no se cambia**. Si se invitó a la persona equivocada: **antes de que acepte**, se revoca la invitación (ACC-052; quién puede revocarla es D-CLI-18); **después de que aceptó**, se da de baja a ese usuario del portal (ACC-073); si después se puede invitar a **otra persona** a esa misma ficha, y con qué condiciones, es CLI-028. Esa baja **no se deshace**: la misma persona no puede volver a ser invitada a ese laboratorio sin un titular (ACC-050, ACC-053). | Prueba: no existe operación para mover un usuario del portal a otra ficha; tras revocar una invitación que nadie aceptó, la ficha admite una invitación a otro correo; reinvitar a la persona dada de baja se rechaza con la respuesta uniforme de ACC-050. | ACC-050, ACC-052, ACC-053, ACC-073. Que el lazo sea fijo: propuesta (D-CLI-08) |
+| CLI-022 | El lazo entre ficha y usuario del portal **no se cambia**. Si se invitó a la persona equivocada: **antes de que acepte**, se revoca la invitación (ACC-052; la revoca un titular o quien tiene «gestionar clientes del portal», D-CLI-18); **después de que aceptó**, se da de baja a ese usuario del portal (ACC-073); invitar después a **otra persona** a esa misma ficha solo lo hace un titular, con las condiciones de CLI-028. Esa baja **no se deshace**: la misma persona no puede volver a ser invitada a ese laboratorio sin un titular (ACC-050, ACC-053). | Prueba: no existe operación para mover un usuario del portal a otra ficha; tras revocar una invitación que nadie aceptó, la ficha admite una invitación a otro correo; reinvitar a la persona dada de baja se rechaza con la respuesta uniforme de ACC-050. | ACC-050, ACC-052, ACC-053, ACC-073. Que el lazo sea fijo: propuesta (D-CLI-08) |
 | CLI-023 | El **correo de contacto** de la ficha y el **correo de la invitación** son datos distintos del laboratorio; ninguno es el correo de la cuenta, que la aplicación no lee (ACC-061). Cambiar el correo de contacto **no cambia** la cuenta ni la invitación. La respuesta de invitar es la misma exista o no una cuenta con ese correo (GEN-006). | Prueba: editar el correo de contacto no altera la invitación pendiente ni el acceso del usuario; invitar un correo con cuenta y uno sin cuenta responde igual. | GEN-006; ACC-002, ACC-061, ACC-070. En WL cambiar el correo del dentista cambia su acceso (riesgo R-CLI-1): no se hereda |
 | CLI-024 | **Qué nombre ve el laboratorio.** En las pantallas del laboratorio, el cliente aparece con el **nombre de su ficha**. El nombre que ACC guarda en la relación del portal (ACC-003, copiado de la cuenta al aceptar) no lo sustituye. | Prueba: el dentista acepta con una cuenta que se llama distinto; la lista de clientes sigue mostrando el nombre de la ficha. | ACC-003 no previó que hubiera ficha. En WL el nombre lo escribe el laboratorio (MIN-CLI-003). **Propuesta (D-CLI-09)** |
 | CLI-025 | **Qué ve el dentista de su ficha** en el portal: su nombre, sus datos de contacto y **su descuento**, solo de lectura. No ve las notas internas (GEN-022) ni su segmento, y no puede cambiar su ficha. La pantalla es de POR. | Prueba: la respuesta del portal trae solo esos campos; pedir la ficha de otro cliente responde 404; no existe operación de edición para el portal. | WL lo hace (MIN-CLI-015): el dentista recibe sus datos y su descuento, y su pantalla lo usa para mostrarle precios. En WL la API le deja cambiar nombre y teléfono, pero el portal no tiene esa pantalla (MIN-CLI-013). **Propuesta (D-CLI-10)** |
-| CLI-026 | **Dar de baja una ficha que tiene usuario del portal activo, o una invitación pendiente, se rechaza.** Antes hay que **suspender** a ese usuario (ACC-073; se puede deshacer) y revocar la invitación o dejarla vencer (ACC-052; D-CLI-18). Con el usuario suspendido o dado de baja, la baja de la ficha procede. **Mientras la ficha esté dada de baja, se rechaza** reactivar a su usuario del portal, **reabrir** una relación dada de baja (ACC-053) y reenviar o aceptar una invitación ligada a ella: primero se reactiva la ficha. Reactivar y reenviar, que hace el personal, responden conflicto; **aceptar** responde el mismo rechazo uniforme que ACC da a toda invitación que no se puede usar, sin revelar nada de la ficha. La comprobación y el cambio van en la misma transacción, con la ficha bloqueada, para que una baja y una aceptación a la vez no se crucen. Así no queda nadie entrando al portal a nombre de un cliente dado de baja, cada paso lo hace quien tiene su permiso y **no se obliga a una baja del usuario que no tiene vuelta** (ACC-053). Reactivar la ficha no reactiva al usuario: es otro paso. | Prueba: la baja con usuario del portal activo o con invitación pendiente responde 409 y no cambia nada; tras suspender al usuario, la baja de la ficha funciona; con la ficha de baja, reactivar al usuario o reenviar una invitación vencida de esa ficha responde 409, y aceptarla responde el rechazo uniforme de ACC; tras reactivar la ficha, el usuario sigue suspendido hasta que se le reactive. | ACC-050 (vencimiento a las 72 horas), ACC-052, ACC-053, ACC-073. En WL es un solo paso porque ficha y usuario son lo mismo: la baja cierra sus sesiones y se puede revertir (MIN-CLI-021, MIN-CLI-023). **Propuesta (D-CLI-11)** |
+| CLI-026 | **Dar de baja una ficha que tiene usuario del portal activo, o una invitación pendiente, se rechaza.** Antes hay que **suspender** a ese usuario (ACC-073; se puede deshacer) y revocar la invitación (ACC-052; la revoca también quien tiene «gestionar clientes del portal», D-CLI-18) o dejarla vencer. Con el usuario suspendido o dado de baja, la baja de la ficha procede. **Mientras la ficha esté dada de baja, se rechaza** reactivar a su usuario del portal, **reabrir** una relación dada de baja (ACC-053) y reenviar o aceptar una invitación ligada a ella: primero se reactiva la ficha. Reactivar y reenviar, que hace el personal, responden conflicto; **aceptar** responde el mismo rechazo uniforme que ACC da a toda invitación que no se puede usar, sin revelar nada de la ficha. La comprobación y el cambio van en la misma transacción, con la ficha bloqueada, para que una baja y una aceptación a la vez no se crucen. Así no queda nadie entrando al portal a nombre de un cliente dado de baja, cada paso lo hace quien tiene su permiso y **no se obliga a una baja del usuario que no tiene vuelta** (ACC-053). Reactivar la ficha no reactiva al usuario: es otro paso. | Prueba: la baja con usuario del portal activo o con invitación pendiente responde 409 y no cambia nada; tras suspender al usuario, la baja de la ficha funciona; con la ficha de baja, reactivar al usuario o reenviar una invitación vencida de esa ficha responde 409, y aceptarla responde el rechazo uniforme de ACC; tras reactivar la ficha, el usuario sigue suspendido hasta que se le reactive. | ACC-050 (vencimiento a las 72 horas), ACC-052, ACC-053, ACC-073. En WL es un solo paso porque ficha y usuario son lo mismo: la baja cierra sus sesiones y se puede revertir (MIN-CLI-021, MIN-CLI-023). **Propuesta (D-CLI-11)** |
 | CLI-027 | Suspender o reactivar al usuario del portal (ACC-073) **no cambia** la ficha. (Con la ficha dada de baja, reactivarlo se rechaza: CLI-026.) | Prueba: tras suspender al usuario, la ficha sigue activa y editable. | ACC-073 |
-| CLI-028 | **Segundo usuario del portal sobre una ficha que ya tuvo uno: pendiente (D-CLI-19).** Como «sus propias órdenes» son las de la ficha (CLI-020), quien acepte una invitación nueva sobre una ficha que ya tuvo usuario del portal vería **todo el historial** de esa ficha: órdenes, pacientes e importes. Sirve si es el mismo dentista con otra cuenta; es una fuga si es otra persona. **Mientras David no decida, esa segunda invitación se rechaza**, y lo mismo vale para **reenviar o aceptar** una invitación anterior de esa ficha: las dos operaciones vuelven a comprobar CLI-021 y esta regla, con la ficha bloqueada. | Prueba (mientras esté pendiente): invitar sobre una ficha cuyo usuario del portal fue dado de baja responde 409 y no crea invitación; reenviar una invitación vencida de esa ficha, también; aceptarla responde el rechazo uniforme de ACC. | GEN-004, GEN-024, GEN-130. Hallazgo de `revisor-seguridad` (ronda 1). **Pendiente (D-CLI-19)** |
+| CLI-028 | **Invitar a otra cuenta a una ficha que ya tuvo usuario del portal** (D-CLI-19, opción b). Como «sus propias órdenes» son las de la ficha (CLI-020), quien acepte vería **todo el historial** de esa ficha: órdenes, pacientes e importes. Por eso: **solo la hace un titular del permiso protegido**; cuenta como **acción del permiso protegido sobre otra persona** (GEN-052) y **pide reconfirmar la identidad** (GEN-039); la pantalla muestra el aviso «quien acepte verá todo el historial de esta ficha» y el servidor no crea la invitación sin esa confirmación; y queda en la bitácora como acción crítica: si no se puede escribir, no ocurre (GEN-122, AUD-010). A quien no es titular, tenga o no «gestionar clientes del portal», la operación le responde 403. **Reenviar** esa invitación exige lo mismo; **aceptarla** vuelve a comprobar CLI-021 y CLI-026 con la ficha bloqueada. | Prueba: con «gestionar clientes del portal» y sin el permiso protegido, invitar sobre una ficha cuyo usuario del portal fue dado de baja responde 403 y no crea invitación; un titular sin reconfirmar, rechazo de GEN-039; un titular con reconfirmación y confirmación del aviso, crea la invitación y deja su entrada; con la bitácora fallando, no la crea; reenviarla sin ser titular, 403. | GEN-004, GEN-024, GEN-039, GEN-052, GEN-122, GEN-130. Hallazgo de `revisor-seguridad` (ronda 1). **Decidido por David, 2026-12-14 (D-CLI-19, opción b, con sus dos condiciones: permiso protegido con reconfirmación, y el mismo aviso en la primera invitación, CLI-020)** |
 
 ### 3.3 Condiciones comerciales: descuento y segmento (ola 1a)
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
@@ -126,9 +132,9 @@ R-CLI-1 y R-CLI-9). GEN-040 y ACC-070 ya decidieron lo contrario.
 | CLI-032 | Una ficha nueva nace **con descuento cero y sin segmento, si quien la crea no manda otra cosa** (CLI-031). | Prueba: una ficha creada sin esos campos tiene descuento 0 y ningún segmento. | WL lo hace (MIN-CLI-003): el alta pone 0 si no se manda descuento. Heredarlo: **lectura por confirmar** |
 | CLI-033 | **Qué es el descuento.** Es un **porcentaje entero**. CLI lo guarda y lo valida; **cómo entra en el precio de una orden lo fijan CAT y ORD**. Los valores permitidos son **propuesta (D-CLI-12)**: de 0 a 30, en pasos de 5, como en WL. El rango lo impone también la base de datos, no solo la validación. | Prueba: 15 se guarda; 12, 35, −5 y 7.5 responden 422; una escritura directa a la base fuera de rango falla. | WL lo hace (MIN-CLI-032): porcentaje entero de 0 a 30, de 5 en 5. En WL el rango solo lo cuida la API y la base admitiría 500 o un negativo (riesgo R-CLI-8): no se hereda. GEN-140. **Propuesta (D-CLI-12)** |
 | CLI-034 | Una ficha pertenece a **un segmento como máximo**, de los que definió su laboratorio y que esté **activo** (CLI-040). Si el segmento que ya tenía se desactiva después, lo conserva (CLI-043). La base impide ligar un segmento de otro laboratorio. | Prueba: asignar un segmento de otro laboratorio responde 404; asignar uno desactivado, 422; no existe forma de asignar dos. | WL lo hace (MIN-CLI-029). En WL la base sí admitiría un segmento de otro laboratorio (riesgo R-CLI-8): no se hereda; GEN-101 |
-| CLI-035 | **Quién ve las condiciones comerciales** de un cliente: quien tiene «fijar condiciones comerciales de clientes». La lista y la ficha que ve el resto no las traen (llegan vacías, no en cero). Si además las ve quien tenga el permiso de ver precios, se decide en D-CLI-13 y se cierra cuando CAT u ORD definan ese permiso. | Prueba: la misma ficha sale con condiciones a quien tiene el permiso y sin ellas a quien solo tiene «ver clientes». | GEN-017. En WL las ve todo el que puede ver precios (Administrador, Gerente, Ver finanzas, Recepción, Recepción y aprobación, Contabilidad) y llegan vacías a los demás (MIN-CLI-018, MIN-CLI-033). **Propuesta (D-CLI-13)** |
+| CLI-035 | **Quién ve las condiciones comerciales** de un cliente: quien tiene «fijar condiciones comerciales de clientes». La lista y la ficha que ve el resto no las traen (llegan vacías, no en cero). **También las ve quien tenga el permiso de ver precios** (D-CLI-13, opción b); mientras ese permiso no exista (lo definen CAT u ORD), solo las ve quien las fija. | Prueba: la misma ficha sale con condiciones a quien tiene el permiso y sin ellas a quien solo tiene «ver clientes»; cuando exista «ver precios», también a quien lo tenga. | GEN-017. En WL las ve todo el que puede ver precios (Administrador, Gerente, Ver finanzas, Recepción, Recepción y aprobación, Contabilidad) y llegan vacías a los demás (MIN-CLI-018, MIN-CLI-033). **Propuesta (D-CLI-13)** |
 | CLI-036 | Cambiar el descuento o el segmento de un cliente **no cambia por sí solo** las órdenes que ya existen. Cuándo una orden vuelve a calcular su precio lo fija la SPEC de ORD. | — (criterio en ORD) | WL lo hace (MIN-CLI-036): las órdenes guardadas no se recotizan; se recalculan cuando cambia su trabajo. Heredarlo: **lectura por confirmar**; la regla es de ORD |
-| CLI-037 | Si fijar condiciones comerciales pide una comprobación extra (segundo factor, reconfirmación o cuatro ojos): **pendiente (D-CLI-14)**. Hoy GEN-038 no lo incluye en su lista. | — | GEN-021, GEN-038, GEN-039. WL no pide nada extra |
+| CLI-037 | Fijar condiciones comerciales **no pide comprobación extra**: basta el permiso y queda en la bitácora (D-CLI-14, opción a). Cuando exista cuatro ojos (GEN-021), cada laboratorio podrá exigirlo para esta acción (opción d); hasta entonces no se construye. | Prueba: con el permiso, el cambio se guarda sin segundo factor ni reconfirmación y deja su entrada (CLI-050). | GEN-021, GEN-038, GEN-039. WL no pide nada extra |
 
 ### 3.4 Segmentos de clientes (ola 1a)
 | ID | Requisito | Criterio de aceptación (cómo se comprueba) | Fuente |
@@ -149,20 +155,20 @@ R-CLI-1 y R-CLI-9). GEN-040 y ACC-070 ya decidieron lo contrario.
 ### 3.6 Crédito del cliente (pendiente)
 | ID | Requisito | Criterio de aceptación | Fuente |
 |---|---|---|---|
-| CLI-060 | **Plazo de pago del cliente: pendiente (D-CLI-16).** Lo único que WL tiene de «crédito» es un **plazo en días** para pagar, que se usa al entregar una orden para calcular su fecha de vencimiento: primero el plazo de la orden, luego el del cliente, luego el del laboratorio y, si no hay ninguno, 30 días. **En WL el plazo del cliente y el del laboratorio no se pueden capturar desde la aplicación**, así que en la práctica rige el de la orden o los 30 días. No se construye hasta que David decida dónde y cuándo. | — | WL (MIN-CLI-037, errores X-02 y X-03). El vencimiento y la cobranza son de ORD y COB |
+| CLI-060 | **Plazo de pago del cliente: ola 1b, con COB (D-CLI-16, opción a).** Lo único que WL tiene de «crédito» es un **plazo en días** para pagar, que se usa al entregar una orden para calcular su fecha de vencimiento: primero el plazo de la orden, luego el del cliente, luego el del laboratorio y, si no hay ninguno, 30 días. **En WL el plazo del cliente y el del laboratorio no se pueden capturar desde la aplicación**, así que en la práctica rige el de la orden o los 30 días. En la ola 1a no se construye; ahí se decidirá el plazo por cliente y qué pasa si falta. | — | WL (MIN-CLI-037, errores X-02 y X-03). El vencimiento y la cobranza son de ORD y COB |
 | CLI-061 | **Límite de crédito y bloqueo por adeudo: no se construyen.** El minado no encontró en WL límite de importe ni bloqueo de órdenes de un cliente por deber o por atrasarse (no se minó a fondo el módulo de finanzas; si aparece ahí, se trae a David). El «bloqueo por dentista» de WL es otra cosa: impide cambiar el dentista de una orden, y es de ORD. | — | WL (MIN-CLI-027, MIN-CLI-037). `AGENTS.md` §3: no se inventan reglas comerciales |
 
 ### 3.7 Lo que llega después o no entra
 | ID | Requisito | Criterio de aceptación | Fuente |
 |---|---|---|---|
-| CLI-070 | **Importación masiva de clientes** (cargar muchos desde un archivo): **pendiente (D-CLI-17)**; no entra en la ola 1a. Los clientes que vienen de WL los trae la migración (SPEC de MIG), no esta función. | — | WL no la tiene (MIN-CLI-038) |
+| CLI-070 | **Importación masiva de clientes** (cargar muchos desde un archivo): **no por ahora (D-CLI-17, opción a)**; se revisa antes de dar de alta laboratorios que no vengan de WL. Los clientes que vienen de WL los trae la migración (SPEC de MIG), no esta función. | — | WL no la tiene (MIN-CLI-038) |
 | CLI-071 | **Clínicas** como cliente, con su personal y sus sucursales: módulo CLN, ola 2. Esta SPEC solo deja el tipo de cliente preparado (CLI-002). | — | GEN-007, GEN-025 a GEN-029 |
 | CLI-072 | Varios contactos por cliente, estados comerciales configurables y seguimiento comercial: **no entran**. Son ideas vistas en LID como práctica genérica; nadie las ha pedido para 2.0. | — | Minado de clientes, §9 (LID, anonimizado) |
 
 ## 4. Datos
 - **Ficha de cliente** (con `laboratorio_id`; seguridad por filas en la misma migración, `AGENTS.md` §4): identificador,
   tipo de cliente (CLI-002), nombre, teléfono, correo de contacto, estado (CLI-007), versión para detectar ediciones a
-  la vez (CLI-011), fecha de alta y quién la creó. Según D-CLI-04: notas internas, consultorio y dirección.
+  la vez (CLI-011), fecha de alta y quién la creó. Sin notas internas, consultorio ni dirección (D-CLI-04).
 - **Lazo con el portal:** a qué ficha pertenece cada relación de tipo portal de ACC y cada invitación al portal
   (CLI-020). Dónde se guarda (en la ficha, en la relación o en una tabla propia) lo fija el plan del módulo; lleva
   `laboratorio_id` propio (GEN-101). **La base impone el lazo**, no solo la aplicación: mismo laboratorio, relación
@@ -175,8 +181,7 @@ R-CLI-1 y R-CLI-9). GEN-040 y ACC-070 ya decidieron lo contrario.
   rango impuesto por la base, CLI-033) y segmento (llave que incluye el laboratorio, CLI-034).
 - **Segmento** (con `laboratorio_id`): identificador, nombre, orden, estado.
 - **Dinero:** el descuento es un entero, nunca flotante (GEN-140). No hay importes en este módulo.
-- **Datos personales:** nombre, teléfono y correo de contacto de la ficha (y notas o dirección si D-CLI-04 las
-  incluye). No van en registros técnicos, direcciones web ni mensajes de error (GEN-130); en la bitácora, solo
+- **Datos personales:** nombre, teléfono y correo de contacto de la ficha. No van en registros técnicos, direcciones web ni mensajes de error (GEN-130); en la bitácora, solo
   «cambió» (CLI-051). No hay datos de pacientes en este módulo.
 
 **De dónde vendrán los datos de WL** (para la SPEC de MIG; tablas y campos completos en el minado, §8):
@@ -201,10 +206,12 @@ exactos los fija la implementación y se anotan aquí en su PR.
 | Ficha o segmento de otro laboratorio o inexistente | 404 |
 | Datos inválidos (falta el nombre, tipo de cliente no admitido, correo mal formado, descuento fuera de los valores permitidos, segmento desactivado) | 422 con el campo |
 | La ficha cambió mientras se editaba | 409 con su código propio |
-| Segunda invitación al portal sobre una ficha que tiene usuario del portal o invitación pendiente, o que ya tuvo un usuario (CLI-021, CLI-028) | 409 con su código propio |
+| Segunda invitación al portal sobre una ficha que tiene usuario del portal o invitación pendiente (CLI-021) | 409 con su código propio |
+| Invitar, o reenviar la invitación, sobre una ficha que ya tuvo usuario del portal, sin ser titular del permiso protegido (CLI-028) | 403 |
+| Invitar sobre una ficha con órdenes, o que ya tuvo usuario, sin confirmar el aviso del historial (CLI-020, CLI-028) | 422 con su código propio |
 | Baja de una ficha con usuario del portal activo o invitación pendiente | 409 con su código propio |
-| Reactivar al usuario del portal o reenviar una invitación de una ficha dada de baja; reenviar una invitación de una ficha que ya tuvo usuario (CLI-028) | 409 con su código propio |
-| Aceptar una invitación de una ficha dada de baja o que ya tuvo usuario | El rechazo uniforme de ACC para toda invitación que no se puede usar (SPEC de ACC, §5) |
+| Reactivar al usuario del portal o reenviar una invitación de una ficha dada de baja | 409 con su código propio |
+| Aceptar una invitación de una ficha dada de baja, o que ya tiene otro usuario del portal | El rechazo uniforme de ACC para toda invitación que no se puede usar (SPEC de ACC, §5) |
 | Nombre de segmento repetido entre los activos; eliminar un segmento con clientes | 409 con su código propio |
 | Posible cliente repetido dentro del laboratorio | No es error: aviso, y se guarda al confirmar (D-CLI-05) |
 | La bitácora no se puede escribir | 500 sin detalles; la acción no ocurre (AUD-011) |
@@ -237,7 +244,17 @@ no una decisión.
 - **D-CLI-01** (David, 2026-12-13): sí al minado de Web-LABDEN (y de LID solo en lo genérico) para clientes, catálogo
   y órdenes, con `minero-spec`. Hecho: informes en `docs/specs/minado/` con fecha 2026-12-13.
 
-**Sin decidir (D-CLI-02 a D-CLI-19):**
+**Decididas por David el 2026-12-14 (D-CLI-02 a D-CLI-19):** aceptó la recomendación del agente en todas.
+02 (a) · 03 (a) · 04 (a) · 05 (a) · 06 (a) · 07 (a) · 08 (a) · 09 (a) · 10 (a) · 11 (a) · 12 (a) · 13 (b), y mientras
+el permiso de ver precios no exista rige (a) · 14 (a) ahora y (d) cuando exista cuatro ojos · 15 (a) · 16 (a) ·
+17 (a) · 18 (b) · 19 (b).
+
+Condiciones de David en D-CLI-19: (1) es una acción del permiso protegido sobre otra persona y pide reconfirmación
+(GEN-039, GEN-052); (2) el mismo aviso («quien acepte verá todo el historial de esta ficha») sale también en la
+**primera** invitación cuando la ficha ya tiene órdenes (CLI-020, CLI-028).
+
+La tabla se conserva como registro de las opciones y los riesgos que David tuvo a la vista. La columna
+«Recomendación del agente» coincide con lo decidido.
 
 | ID | Decisión | Qué hace WL hoy | Opciones | Riesgo | Recomendación del agente | Afecta |
 |---|---|---|---|---|---|---|
@@ -260,7 +277,7 @@ no una decisión.
 | D-CLI-18 | **Quién revoca una invitación al portal pendiente** (por ejemplo, si se mandó al correo equivocado) | No hay invitaciones: el laboratorio crea la cuenta directamente (MIN-CLI-003) | (a) Solo un titular, como dice hoy ACC-052; (b) también quien tiene «gestionar clientes del portal», solo para invitaciones al portal; una invitación de personal le responde «no encontrado», como en ACC-071 (cambia ACC-052) | Con (a), Recepción puede invitar pero no corregir su propio error: espera a un titular o a que la invitación venza (72 horas), y mientras tanto no puede dar de baja la ficha (CLI-026). Con (b) se toca una regla que David ya decidió (D-ACC-7), aunque quien ya puede suspender y dar de baja a un usuario del portal (D-ACC-6) hace cosas más fuertes que revocar | **(b)** | CLI-022, CLI-026; ACC-052 |
 | D-CLI-19 | **Invitar a otra cuenta a una ficha que ya tuvo usuario del portal** | No aplica: ficha y usuario son la misma fila; si el dentista cambia de correo, el laboratorio se lo cambia (MIN-CLI-009) | (a) No se permite nunca: se crea otra ficha; (b) solo un titular puede hacerlo, con aviso en pantalla de que el nuevo usuario verá todo el historial de la ficha, y queda en bitácora; (c) se permite a quien tiene «gestionar clientes del portal», pero el nuevo usuario solo ve las órdenes creadas desde que entró | Sin regla, quien tiene «gestionar clientes del portal» puede dar de baja al usuario de un dentista e invitar otro correo (incluso el suyo) y leer órdenes y pacientes de ese dentista. Con (a), un dentista que pierde su cuenta se queda sin su historial en el portal. Con (c), ese mismo dentista tampoco lo recupera | **(b)**. Mientras no se decida, rige (a) sin crear otra ficha: la invitación se rechaza | CLI-022, CLI-028; ACC-070 |
 
-**Lecturas por confirmar** (interpretaciones del agente; no son decisiones):
+**Lecturas confirmadas por David el 2026-12-14** (eran interpretaciones del agente):
 1. El conflicto al editar a la vez, que WL tiene para algunos campos del usuario, aplica a toda la ficha (CLI-011).
 2. Los cambios de condiciones se guardan en la bitácora con sus valores, ocultos a quien no puede verlas (CLI-051);
    y cuentan como «dinero» de GEN-120, igual que van a la bitácora las altas y ediciones de fichas (CLI-050).
@@ -279,32 +296,36 @@ no una decisión.
 ## 8. Para la sesión principal
 Este carril no edita otros documentos. Lo que sigue lo aplica la sesión principal.
 
-**Fila de la tabla §5 de la SPEC general** (cuando David apruebe):
+**Fila de la tabla §5 de la SPEC general:**
 
 | Módulo | Prefijo de ID | SPEC | Depende de | Ola | Estado |
 |---|---|---|---|---|---|
-| Clientes del laboratorio (dentistas, crédito, condiciones) | CLI | `SPEC-CLIENTES.md` | LAB, ACC | 1a (plazo de pago e importación, pendientes) | borrador / aprobada (David, fecha) |
+| Clientes del laboratorio (dentistas, crédito, condiciones) | CLI | `SPEC-CLIENTES.md` | LAB, ACC | 1a (plazo de pago: ola 1b; importación: no por ahora) | aprobada (David, 2026-12-14) |
 
 - La fila actual dice «Depende de: LAB». Esta SPEC depende también de **ACC** (la invitación al portal y los
   permisos).
 
-**Otros cambios que harían falta** (cada uno solo si David acepta la decisión que cita):
+**Cambios a otras SPEC que salen de las decisiones de David del 2026-12-14:**
 - **ACC-070** (D-CLI-08): la invitación al portal se hace desde una ficha de cliente y queda ligada a ella.
 - **ACC-003** (D-CLI-09): aclarar que, para un usuario del portal, el nombre que ve el laboratorio es el de la ficha.
-- **ACC-044:** CLI agrega los primeros permisos nuevos después de los cimientos. Hay que construir lo que ACC-044
-  dejó «hasta que un módulo agregue el primer permiso», o que David diga si en la ola 1a (sin laboratorios reales)
-  basta con sumarlos a la plantilla de roles.
-- **ACC-070** (D-CLI-19): qué pasa al invitar sobre una ficha que ya tuvo usuario del portal; y la SPEC de ORD
-  debe filtrar «sus propias órdenes» de acuerdo con lo que se decida.
-- **ACC-052** (D-CLI-18): solo si David elige (b), que «gestionar clientes del portal» pueda revocar invitaciones
-  al portal.
+- **ACC-044** (David, 2026-12-14): en la ola 1a basta con **sumar los permisos nuevos a la plantilla de roles**. El
+  mecanismo para laboratorios que ya existen (el Administrador los recibe solo; los demás roles, por sugerencia) se
+  construye **antes de que haya laboratorios reales, a más tardar al cierre de la ola 1b**.
+- **ACC-070, GEN-052 y GEN-039** (D-CLI-19): invitar o reenviar la invitación sobre una ficha que ya tuvo usuario del
+  portal es una acción del permiso protegido sobre otra persona, con reconfirmación; entra en la lista de GEN-052 y
+  en la de acciones críticas de GEN-039 (y con ello en AUD-010). ACC-070 gana además el aviso del historial en toda
+  invitación sobre una ficha con órdenes (CLI-020). La SPEC de ORD filtra «sus propias órdenes» por la ficha.
+- **ACC-052** (D-CLI-18): «gestionar clientes del portal» también revoca invitaciones **al portal** pendientes; una
+  invitación de personal le responde «no encontrado». Cambia lo que fijó D-ACC-7.
 - **ACC-073 y ACC-052** (D-CLI-11): reactivar a un usuario del portal, y reenviar o aceptar una invitación al
   portal, se rechazan si la ficha ligada está dada de baja (CLI-026).
 - **ACC-053 / P8:** cómo vuelve al portal un dentista dado de baja sigue sin definirse; cuando P8 lo defina, reabrir
   la relación debe rechazarse si la ficha está dada de baja (CLI-026). CLI-026 lo evita pidiendo
   solo la suspensión; CLI-022 sí pide la baja cuando la persona equivocada ya aceptó, y el caso «se dio de baja al
   usuario por error» depende de eso.
-- **GEN-038 o GEN-039** (D-CLI-14): solo si David elige (b) o (c).
+- **GEN-021** (D-CLI-14): cuando exista cuatro ojos, «fijar condiciones comerciales» es una de las acciones que un
+  laboratorio puede poner bajo esa regla.
+- **CAT u ORD** (D-CLI-13): quien tenga «ver precios» ve también las condiciones comerciales de un cliente.
 - **Glosario de la SPEC general:** agregar «Ficha de cliente», «Segmento» y «Condiciones comerciales».
 - **SPEC de AUD (AUD-023):** los tipos de acción de CLI-050 entran en el PR que construya el módulo.
 - **Hueco de la SPEC general §7** (cómo lee el operador un módulo en acompañamiento): CLI no lo resuelve; sus rutas
@@ -313,15 +334,14 @@ Este carril no edita otros documentos. Lo que sigue lo aplica la sesión princip
   navegador), impedir órdenes a un cliente dado de baja (CLI-007) y el filtro de «sus propias órdenes» (CLI-020,
   CLI-028).
 - **SPEC de MIG (cuando se escriba):** la tabla «De dónde vendrán los datos de WL» de la sección 4.
-- **Orden de fusión:** esta SPEC cita `docs/specs/minado/clientes-web-labden-2026-12-13.md`, que llega en el PR de la
-  rama `documenta/carril-b-minado`. Ese PR se fusiona antes que este.
 
 **Filas de `docs/LISTA-ARRANQUE.md`:** ninguna nueva por ahora. La fila 1 (portal para dentistas independientes) ya
-existe y esta SPEC la usa. Segmentos y descuentos son opcionales: un laboratorio opera sin ellos. Habría fila nueva
-si David elige D-CLI-12 (c) (tope del descuento) o D-CLI-16 (b) (plazo de pago por omisión).
+existe y esta SPEC la usa. Segmentos y descuentos son opcionales: un laboratorio opera sin ellos.
 
-**Preguntas al cliente (`docs/PREGUNTAS-CLIENTE.md`):** ninguna fila nueva. Candidatas, solo si David dice que van al
-cliente: valores permitidos del descuento (D-CLI-12) y plazo de pago (D-CLI-16).
+**Preguntas al cliente (`docs/PREGUNTAS-CLIENTE.md`):** ninguna fila nueva.
+
+**`docs/DECISIONES-DISCREPANCIAS-SPEC.md`:** si la sesión principal lleva ahí las decisiones de David, las de esta
+SPEC son D-CLI-01 (2026-12-13) y D-CLI-02 a D-CLI-19 con sus dos condiciones y la de ACC-044 (2026-12-14).
 
 **Lecciones (propuesta para `docs/LESSONS.md`):**
 - 2026-12-13: al repartir las SPEC de la ola 1a se vio que los informes de minado solo cubrían lo transversal
@@ -330,8 +350,16 @@ cliente: valores permitidos del descuento (D-CLI-12) y plazo de pago (D-CLI-16).
 - 2026-12-13: los informes de minado omitían la ruta local de los repos leídos, y hubo que preguntarla. Cómo
   aplicarla: dejar la ruta de cada repo de origen en un lugar que no se versione (el corte de sesión) para el
   siguiente minado.
+- 2026-12-14 (pedida por David): los encargos a subagentes y revisores deben llevar **las mismas prohibiciones de
+  lectura que el carril**: qué repos, qué rama y solo desde git. Un revisor abrió por su cuenta la carpeta de trabajo
+  de Web-LABDEN porque su encargo no lo prohibía.
 
 ## 9. Registro de cambios
+- 0.6 (2026-12-14): David decide D-CLI-02 a D-CLI-19 (acepta las recomendaciones) y confirma las seis lecturas.
+  Cambios de fondo: CLI-028 pasa de «se rechaza» a «solo un titular, con reconfirmación, aviso y bitácora»; aviso
+  del historial también en la primera invitación a una ficha con órdenes (CLI-020); «gestionar clientes del portal»
+  revoca invitaciones al portal (D-CLI-18); quien ve precios ve las condiciones (CLI-035); CLI-010 no se construye;
+  ACC-044 según David. Ronda 4 de revisores autorizada por David, solo sobre estos cambios.
 - 0.5 (2026-12-13): tres precisiones menores de la ronda 3 de `revisor-spec` (reenviar y aceptar en CLI-026 y
   CLI-028; rechazo uniforme al aceptar; nota en D-CLI-08) y dos de la ronda 2 de `revisor-seguridad` (el lazo no se
   borra; reabrir una relación con la ficha de baja se rechaza).
