@@ -120,7 +120,7 @@ Es una ventana que aparece encima de la pantalla cuando la acción es crítica. 
 
 Cada una está explicada en su guion. «Mientras tanto» dice qué hacía el guion antes de la respuesta. La última columna
 es la respuesta de David del 2026-12-14; «Se acepta» quiere decir que el «mientras tanto» quedó como decisión. Las
-P-PAN-37 a P-PAN-41 son nuevas (guion 7) y siguen abiertas, igual que la P-PAN-33.
+P-PAN-37 a P-PAN-41 (guion 7) las contestó ese mismo día, después del primer paquete. Solo sigue abierta la P-PAN-33.
 
 | ID | Guion | Pregunta | Mientras tanto | Respuesta de David (2026-12-14) |
 |---|---|---|---|---|
@@ -160,11 +160,11 @@ P-PAN-37 a P-PAN-41 son nuevas (guion 7) y siguen abiertas, igual que la P-PAN-3
 | P-PAN-35 | 1 | **Entrar con la contraseña correcta pero con demasiadas sesiones a medias** (5 pendientes, o 10 por hora; propuestas de ADR-0008 2.4): ¿qué mensaje ve? Si es distinto del de «no pudimos iniciar tu sesión», confirma que la contraseña era buena. | El mismo mensaje M-1.03 | Alineado con el plan de P5 (T6 y condición F9): se ve el mismo mensaje que un intento frenado, no uno propio |
 | P-PAN-36 | 4 | **Acciones sobre usuarios del portal** (invitar, suspender, reactivar, dar de baja): GEN-039 limita la reconfirmación a las acciones del permiso protegido, pero el plan de cimientos (P6 y condición A12) y ADR-0008 §6 piden un comprobante con sello para las acciones sobre otra persona, incluido cerrar sus sesiones por una baja. ¿Reconfirman? | Sin reconfirmar; solo una pregunta de «¿seguro?» | **Distinto:** suspender, reactivar y dar de baja a un usuario del portal **sí** piden reconfirmación (plan de cimientos, P6 y condición A12: comprobante con sello para toda acción sobre otra persona). Invitar, no. Falta poner de acuerdo el texto de GEN-039 |
 | P-PAN-32 | 3 | Al cambiar la propia contraseña, **¿se rechaza una nueva igual a la actual?** La SPEC no lo pide; el guion lo propone. | Se rechaza, marcado como propuesta | Se acepta |
-| P-PAN-37 | 7 | **¿Con qué nombre y desde qué dirección salen los correos?** Depende del dominio, que todavía no está decidido (pregunta P-STG-1 del plan de staging). | «LABDEN» como nombre; la dirección queda en blanco | Abierta |
-| P-PAN-38 | 7 | **¿Se avisa por correo cuando cambia la contraseña de una cuenta, o cuando se da de alta o se quita un segundo factor?** La SPEC no lo pide: esos movimientos solo quedan en el registro de la cuenta (ACC-081). | No se mandan | Abierta |
-| P-PAN-39 | 7 | El enlace de contraseña que manda quien administra los accesos (ACC-041): **¿el correo dice que lo pidió su laboratorio**, o es idéntico al que pide la propia persona? | Idéntico; no dice quién lo pidió | Abierta |
-| P-PAN-40 | 7 | **¿El correo de invitación nombra a la persona que invita**, además del laboratorio? | Solo el laboratorio | Abierta |
-| P-PAN-41 | 7 | En los avisos de seguridad, **¿a quién se le dice a la persona que acuda** si no reconoce el movimiento? No hay canal de ayuda definido. | «Cambia tu contraseña» y, si aplica, «habla con tu laboratorio»; sin correo ni teléfono de ayuda | Abierta |
+| P-PAN-37 | 7 | **¿Con qué nombre y desde qué dirección salen los correos?** Depende del dominio, que todavía no está decidido (pregunta P-STG-1 del plan de staging). | «LABDEN» como nombre; la dirección queda en blanco | **Opción (a):** «LABDEN» y una dirección de «no responder» del dominio (el dominio sigue sin decidir) |
+| P-PAN-38 | 7 | **¿Se avisa por correo cuando cambia la contraseña de una cuenta, o cuando se da de alta o se quita un segundo factor?** La SPEC no lo pide: esos movimientos solo quedan en el registro de la cuenta (ACC-081). | No se mandan | **Opción (c):** sí se avisa por correo al cambiar la contraseña y al dar de alta o quitar un segundo factor (guion 7, sección 7.5). La SPEC todavía no lo pide |
+| P-PAN-39 | 7 | El enlace de contraseña que manda quien administra los accesos (ACC-041): **¿el correo dice que lo pidió su laboratorio**, o es idéntico al que pide la propia persona? | Idéntico; no dice quién lo pidió | **Opción (b):** el correo dice que lo pidió su laboratorio, con el nombre del laboratorio (M-7.31) |
+| P-PAN-40 | 7 | **¿El correo de invitación nombra a la persona que invita**, además del laboratorio? | Solo el laboratorio | **Opción (a):** se acepta |
+| P-PAN-41 | 7 | En los avisos de seguridad, **¿a quién se le dice a la persona que acuda** si no reconoce el movimiento? No hay canal de ayuda definido. | «Cambia tu contraseña» y, si aplica, «habla con tu laboratorio»; sin correo ni teléfono de ayuda | **Opción (a):** se acepta |
 
 ## Lo que estos guiones no cubren
 

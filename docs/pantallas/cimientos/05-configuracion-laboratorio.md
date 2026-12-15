@@ -124,7 +124,7 @@ laboratorio»: es el permiso de LAB-015). Para los demás el bloque no aparece (
 | Interruptor «Nuestros dentistas independientes usan el portal» | Apagado al nacer el laboratorio. Encendido: se puede invitar al portal |
 | Botón «Guardar» | — |
 
-No pide reconfirmación: David no la pidió y no está en la lista de GEN-052 (lectura del agente).
+No pide reconfirmación: no está en la lista de GEN-052 (lectura del agente, **confirmada por David el 2026-12-14**).
 
 | Clave | Estado | Texto (redacción propuesta) |
 |---|---|---|
@@ -141,10 +141,10 @@ de P10 del plan de cimientos: va en «Para la sesión principal».
 
 **Quién la ve:** solo el operador de la plataforma, con su segundo factor pasado en esa sesión (LAB-001, LAB-002).
 
-**Por confirmar (lectura del agente):** el operador recién activado todavía no tiene segundo factor (plan de P5,
-prueba 35) y lo necesita para usar esta pantalla. Tiene que poder llegar a «Mi segundo factor» (guion 1.5) aunque su
-menú solo traiga «Laboratorios» y «Salir». El guion lo dibuja como el aviso M-0.07 con el botón «Configurar mi segundo
-factor».
+**Lectura del agente, confirmada por David el 2026-12-14:** el operador recién activado todavía no tiene segundo
+factor (plan de P5, prueba 35) y lo necesita para usar esta pantalla. Llega a «Mi segundo factor» (guion 1.5) aunque
+su menú solo traiga «Laboratorios» y «Salir»: el guion lo dibuja como el aviso M-0.07 con el botón «Configurar mi
+segundo factor».
 
 ### La lista
 
@@ -193,7 +193,7 @@ La lista no muestra datos de dentro de ningún laboratorio, ni deja entrar a uno
 | Cambiar nombre, logotipo o zona horaria | No | LAB-015 |
 | Cambiar los contactos de rescate | **Sí** | LAB-015, GEN-039, GEN-052 |
 | Cambiar el límite de sesión | **Sí** | LAB-023, GEN-039, GEN-052 |
-| Cambiar el interruptor del portal (5.4) | No (lectura del agente) | P-PAN-23; no está en GEN-052 |
+| Cambiar el interruptor del portal (5.4) | No (lectura confirmada por David, 2026-12-14) | P-PAN-23; no está en GEN-052 |
 | Crear un laboratorio; mandar otra vez la invitación del dueño; corregir su correo (5.5) | **Sí** | LAB-002, LAB-006 |
 
 ## Lo que no está en esta pantalla
@@ -205,9 +205,10 @@ La lista no muestra datos de dentro de ningún laboratorio, ni deja entrar a uno
 
 ## Preguntas de este guion
 
-Contestadas por David el 2026-12-14: P-PAN-23 a P-PAN-27 (tabla del `README.md`). Quedan **por confirmar** dos lecturas
-del agente: que el interruptor del portal no pide reconfirmación (5.4) y cómo llega el operador recién activado a
-configurar su segundo factor (5.5).
+Contestadas por David el 2026-12-14: P-PAN-23 a P-PAN-27 (tabla del `README.md`). David confirmó el 2026-12-14 las dos
+lecturas del agente que quedaban: el interruptor del portal no pide reconfirmación (5.4), y el operador recién
+activado llega a configurar su segundo factor por el aviso con su botón (5.5). Sigue por confirmar la lectura de las
+horas enteras del límite de sesión (5.3).
 
 ---
 
