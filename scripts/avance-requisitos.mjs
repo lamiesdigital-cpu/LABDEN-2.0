@@ -5,8 +5,9 @@
 // No se usa la lista «sinPrueba» del manifiesto porque deja fuera los ID que alguna línea marca «pendiente», y eso
 // los haría pasar por probados.
 // Requisitos de un módulo = los ID de su prefijo que abren una fila de tabla en su propia SPEC (la primera celda), sin
-// los marcados «pendiente» o «fuera de alcance» (mismo criterio que el manifiesto). Una SPEC cuenta solo si su línea
-// de versión dice «(aprobada…»; si no, sus requisitos no entran en el total aprobado.
+// los marcados «pendiente» o «fuera de alcance» (mismo criterio que el manifiesto). Una SPEC cuenta solo si su fila de
+// la tabla de módulos de la SPEC general (§5) dice «aprobada…» en la columna «Estado»; si no, sus requisitos no entran
+// en el total aprobado. Esa tabla la mantiene la sesión principal (AGENTS.md §1, carriles de documentos).
 // Uso, desde la raíz: node scripts/avance-requisitos.mjs   (imprime una tabla en Markdown)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,7 +17,15 @@ const MODULOS = [
   ['LAB', 'docs/specs/SPEC-LABORATORIO.md'],
   ['ACC', 'docs/specs/SPEC-ACCESO.md'],
   ['AUD', 'docs/specs/SPEC-AUDITORIA.md'],
+  ['ARC', 'docs/specs/SPEC-ARCHIVOS.md'],
 ];
+
+// Estado de cada módulo según la tabla §5 de la SPEC general: fila «| nombre | PREFIJO | SPEC | … | Estado |».
+const estados = new Map();
+for (const linea of readFileSync('docs/specs/SPEC-GENERAL.md', 'utf8').split('\n')) {
+  const celdas = linea.split('|').map((c) => c.trim());
+  if (celdas.length >= 8 && /^[A-Z]{2,5}$/.test(celdas[2] ?? '')) estados.set(celdas[2], celdas[6] ?? '');
+}
 
 const config = JSON.parse(readFileSync('kit.config.json', 'utf8')).spec ?? {};
 const patron = new RegExp(config.patronId ?? '\\b[A-Z]{2,5}-\\d{3}\\b', 'g');
@@ -44,7 +53,7 @@ let totalProbados = 0;
 for (const [prefijo, archivo] of MODULOS) {
   if (!existsSync(archivo)) continue;
   const texto = readFileSync(archivo, 'utf8');
-  const aprobada = /\*\*Versión:\*\*[^\n]*\(aprobada/i.test(texto);
+  const aprobada = /^aprobada/i.test(estados.get(prefijo) ?? '');
   const ids = new Set();
   for (const linea of texto.split('\n')) {
     const m = linea.match(new RegExp(`^\\|\\s*\\**(${prefijo}-\\d{3})\\**\\s*\\|`));

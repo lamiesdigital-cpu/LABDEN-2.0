@@ -215,7 +215,7 @@ un solo sistema en línea que da servicio a muchos laboratorios a la vez, y cada
 | GEN-170 | Si hay que restaurar, se pierden como máximo **15 minutos** de datos, y el sistema completo vuelve a funcionar en **4 horas** como máximo. | David 2026-12-10 | Decidido por David; por validar en el borrador |
 | GEN-171 | Se puede **restaurar un solo laboratorio sin afectar a los demás**. | David 2026-12-10 | Decidido por David; por validar en el borrador |
 | GEN-172 | Los respaldos van **cifrados** y se guardan **aparte del sistema principal**. | David 2026-12-10 | Decidido por David; por validar en el borrador |
-| GEN-173 | **Cada día** se revisa de forma automática que cada respaldo se hizo bien, y **se avisa si falla**. Además, **una vez al mes** se hace una **prueba real de restauración** en un ambiente aislado, alternando entre restaurar todo y restaurar un solo laboratorio. Cada prueba queda registrada con su resultado y su duración. | David 2026-12-10 | Decidido por David; por validar en el borrador |
+| GEN-173 | **Cada día** se revisa de forma automática que cada respaldo se hizo bien, y **se avisa si falla**. Además, **una vez al mes** se hace una **prueba real de restauración** en un ambiente aislado, alternando entre restaurar todo y restaurar un solo laboratorio. Cada prueba queda registrada con su resultado y su duración. Los archivos (SPEC de ARC) entran en GEN-170 a GEN-173, también en la restauración de un solo laboratorio de GEN-171 (D-ARC-12, David 2026-12-14). | David 2026-12-10 | Decidido por David; por validar en el borrador |
 | GEN-175 | **Antes de migrar a los clientes de WL** se hace una prueba completa de respaldo y restauración, y su resultado se registra. | David 2026-12-10 | Decidido por David; por validar en el borrador |
 | GEN-174 | Si el proveedor que se elija (ADR-T5) no puede cumplir GEN-170 a GEN-173 o GEN-175, **se detiene y se le consulta a David**. No se rebaja el requisito en silencio. | David 2026-12-10 | Decidido por David; por validar en el borrador |
 
@@ -232,9 +232,10 @@ deben lograr.
 | ADR-T4 | Cómo se guardan contraseñas y sesiones | GEN-035, GEN-037, GEN-042, GEN-203 | WL MIN-AUT-005, MIN-AUT-015; LID MIN-AUT-005. Decisión de David (2026-12-10): las contraseñas débiles de WL se **envuelven con el método fuerte** desde la migración |
 | ADR-T5 | Proveedor de base de datos y de respaldo | GEN-170 a GEN-175 | Si el proveedor no puede cumplir esos requisitos, se le consulta a David (GEN-174) |
 | ADR-T6 | Aplicación web: política de contenido y protecciones del navegador | GEN-133 | LID MIN-AUT-019 |
+| ADR del almacenamiento | Proveedor del almacén de archivos y forma de subir modelos de hasta 80 MiB (D-ARC-02, D-ARC-06) | ARC-001 a ARC-006, ARC-013 | Se escribe antes de construir ARC, con el dato del carril D (SPEC de ARC, PR #48) |
 
 ## 5. Módulos
-Olas decididas por David el 2026-12-10. Ninguna SPEC de módulo está escrita.
+Olas decididas por David el 2026-12-10. El estado de cada SPEC está en la tabla.
 
 - **Ola 1a, núcleo.** Se prueba en staging con un laboratorio de prueba, **sin clientes reales**.
 - **Ola 1b, para migrar.** Al cerrarla se migran los clientes de WL.
@@ -248,7 +249,7 @@ Olas decididas por David el 2026-12-10. Ninguna SPEC de módulo está escrita.
 | Laboratorio: configuración, alta, baja y exportación | LAB | `SPEC-LABORATORIO.md` | — | 1a (baja, exportación y estados en 1b) | aprobada (David, 2026-12-10) |
 | Auditoría y bitácora | AUD | `SPEC-AUDITORIA.md` | ACC, LAB | 1a (consulta del operador en 1b) | aprobada (David, 2026-12-10) |
 | Notificaciones | NOT | `SPEC-NOTIFICACIONES.md` | ACC | 1a | por escribir |
-| Archivos | ARC | `SPEC-ARCHIVOS.md` | LAB | 1a | por escribir |
+| Archivos | ARC | `SPEC-ARCHIVOS.md` | LAB, ACC, AUD | 1a | aprobada (David, 2026-12-14) |
 | Clientes del laboratorio (dentistas, crédito, condiciones) | CLI | `SPEC-CLIENTES.md` | LAB | 1a | por escribir |
 | Catálogo y precios | CAT | `SPEC-CATALOGO.md` | LAB, CLI | 1a | por escribir |
 | Órdenes de trabajo | ORD | `SPEC-ORDENES.md` | CLI, CAT, ARC | 1a | por escribir |

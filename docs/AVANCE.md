@@ -1,8 +1,8 @@
 # Avance de LABDEN 2.0
 
-**Cimientos 41.7 % · Ola 1a 15.0 % · Requisitos probados 0.0 %** (citados 49.4 %: pasan en local, falta el CI completo)
+**Cimientos 41.7 % · Ola 1a 20.0 % · Requisitos probados 0.0 %** (citados 34.7 %: pasan en local, falta el CI completo)
 
-Corte: 2026-12-13, sobre `dev` eade54c (P4 fusionado en #38). Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
+Corte: 2026-12-14, sobre `dev` 124a7ec (P5a fusionado en #57). Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
 sesión (`guardar-sesion`). Pedido por David el 2026-12-10. El estado real sale de Git y de las pruebas; este archivo
 solo lo resume. Por ahora lo actualiza la sesión principal a mano. Agregar el recordatorio a la skill `guardar-sesion`
 o al plan es un cambio de nivel alto (`.claude/`) que va aparte.
@@ -17,7 +17,7 @@ Plan: `docs/planes/cimientos-ola-1a-2026-12-10.md`. Un paso está terminado cuan
 | P2 | Investigación de Better Auth | ✅ terminado (#17; salida 1: autenticación propia, ADR-0008 aceptado en #20) |
 | P3 | Base, permisos e instalación | ✅ terminado: P3a (#23: migraciones 0001 a 0003), P3b (#27: 0004 a 0008) y P3c (#32: 0009 y 0010) |
 | P4 | Capa de datos de la API | ✅ terminado (plan en #36, código en #38: migración 0011) |
-| P5 | Servicio de inicio de sesión | ⬜ pendiente (sobre ADR-0008) |
+| P5 | Servicio de inicio de sesión | 🟨 parcial: P5-0 (#51) y P5a (#57: entrar, freno, sesión y purga; migración 0012) fusionados; faltan P5b y P5c |
 | P6 | Segundo factor, reconfirmación y operaciones con comprobante | ⬜ pendiente |
 | P7 | LAB (API) | ⬜ pendiente |
 | P8 | ACC: personal, invitaciones, roles y permisos | ⬜ pendiente |
@@ -34,14 +34,14 @@ Cada módulo tiene cuatro etapas, cada una vale 25 %:
 
 El porcentaje de la ola es el promedio de sus módulos. Los módulos y sus olas salen de `docs/specs/SPEC-GENERAL.md` §5.
 
-### Ola 1a: 15.0 % (6 de 40 etapas)
+### Ola 1a: 20.0 % (8 de 40 etapas)
 | Módulo | Escrita | Aprobada | Construida | Probada | % |
 |---|---|---|---|---|---|
 | LAB Laboratorio | ✅ | ✅ | ⬜ | ⬜ | 50 |
 | ACC Acceso | ✅ | ✅ | ⬜ | ⬜ | 50 |
 | AUD Auditoría | ✅ | ✅ | ⬜ | ⬜ | 50 |
 | NOT Notificaciones | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
-| ARC Archivos | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| ARC Archivos | ✅ | ✅ (David, 2026-12-14; #48) | ⬜ | ⬜ | 50 |
 | CLI Clientes del laboratorio | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | CAT Catálogo y precios | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | ORD Órdenes de trabajo | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
@@ -61,7 +61,7 @@ estados de LAB; el rescate de ACC; y la consulta del operador de AUD.
 | SUS Suscripción y cobro (Stripe) | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | MIG Migración de clientes de WL | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 
-## 3. Avance real: requisitos probados (0.0 %; citados 49.4 %)
+## 3. Avance real: requisitos probados (0.0 %; citados 34.7 %)
 Salida de `node scripts/avance-requisitos.mjs`. Un requisito cuenta como **probado** si una prueba lo cita y el CI del
 mismo commit sale en verde: el script mide la cita y el «pasa» sale del CI. El total cuenta solo las SPEC aprobadas.
 
@@ -73,20 +73,25 @@ prueba que los cite. Corregir el manifiesto es un cambio de nivel alto (`scripts
 
 | Módulo | SPEC | Citados por una prueba / requisitos | % |
 |---|---|---|---|
-| GEN | no aprobada | 29 / 72 | — % |
+| GEN | no aprobada | 35 / 72 | — % |
 | LAB | aprobada | 13 / 23 | 56.5 % |
 | ACC | aprobada | 20 / 40 | 50.0 % |
 | AUD | aprobada | 10 / 24 | 41.7 % |
-| **Total (solo SPEC aprobadas)** | | **43 / 87** | **49.4 %** |
+| ARC | aprobada | 0 / 37 | 0.0 % |
+| **Total (solo SPEC aprobadas)** | | **43 / 124** | **34.7 %** |
 
 Notas:
-- **Citados no es probados (P3a #23, P3b #27, P3c #32, P4 #38):** las 43 citas de LAB, ACC y AUD vienen de las pruebas
-  contra base de `pruebas/con-base/`. Pasaron en local con el arnés aislado: 409 aprobadas y ninguna omitida, en una
-  corrida sobre el commit 278be40 de P4. El árbol de 278be40 es idéntico al de `dev` eade54c, el squash de #38. El CI de cada PR corre solo el job barato, que no incluye las
-  pruebas con base (`AGENTS.md` §7). Con la regla de esta sección, ninguna cuenta como probada todavía. Pasarán a
-  probadas cuando la corrida completa del CI salga en verde; esa corrida se lanza antes del pase de `dev` a `main`.
+- **Citados no es probados (P3a #23, P3b #27, P3c #32, P4 #38, P5a #57):** las 43 citas de LAB, ACC y AUD vienen de
+  las pruebas contra base de `pruebas/con-base/`. Pasaron en local con el arnés aislado: 496 aprobadas y ninguna
+  omitida, en el pre-push del commit 1866a69 de P5a. Entre 1866a69 y `dev` 124a7ec (el squash de #57) solo
+  cambió `docs/planes/despliegue-staging.md` (#56, carril D). El CI de cada PR corre solo el job barato, que no incluye las pruebas con base (`AGENTS.md` §7). Con la regla de
+  esta sección, ninguna cuenta como probada todavía. Pasarán a probadas cuando la corrida completa del CI salga en
+  verde; esa corrida se lanza antes del pase de `dev` a `main`.
+- **ARC:** su SPEC la aprobó David el 2026-12-14 (#48) y sus 37 requisitos entran en el total, sin código todavía; por
+  eso el porcentaje de citados bajó de 49.4 % a 34.7 %. Desde este corte, el script toma el estado de cada SPEC de la
+  columna «Estado» de la tabla §5 de la SPEC general, no de la línea de versión de cada SPEC.
 - **Requisitos GEN:** la SPEC general sigue en «borrador» en su tabla de módulos, así que no entra en el total. Las
-  pruebas de `pruebas/` citan 29 ID de GEN que cuentan, de las pruebas de concepto de `pruebas/poc/`, de
+  pruebas de `pruebas/` citan 35 ID de GEN que cuentan, de las pruebas de concepto de `pruebas/poc/`, de
   `pruebas/con-base/` y de `pruebas/sin-base/` (GEN-006 no cuenta porque su fila está marcada «pendiente»).
 - **Pruebas de P1 que no se cuentan:** citan GEN-015, GEN-043, GEN-130 y GEN-133, pero viven en `apps/` y `packages/`
   (GEN-150 ya cuenta, porque desde P3a también lo citan pruebas de `pruebas/`). El manifiesto (`kit.config.json`, `spec.carpetasDePruebas`) solo revisa `pruebas/`, `tests/` y
