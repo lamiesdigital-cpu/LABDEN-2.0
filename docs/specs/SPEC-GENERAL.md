@@ -232,7 +232,7 @@ deben lograr.
 | ADR-T4 | Cómo se guardan contraseñas y sesiones | GEN-035, GEN-037, GEN-042, GEN-203 | WL MIN-AUT-005, MIN-AUT-015; LID MIN-AUT-005. Decisión de David (2026-12-10): las contraseñas débiles de WL se **envuelven con el método fuerte** desde la migración |
 | ADR-T5 | Proveedor de base de datos y de respaldo | GEN-170 a GEN-175 | Si el proveedor no puede cumplir esos requisitos, se le consulta a David (GEN-174) |
 | ADR-T6 | Aplicación web: política de contenido y protecciones del navegador | GEN-133 | LID MIN-AUT-019 |
-| ADR del almacenamiento | Proveedor del almacén de archivos y forma de subir modelos de hasta 80 MiB (D-ARC-02, D-ARC-06) | ARC-001 a ARC-006, ARC-013 | Se escribe antes de construir ARC, con el dato del carril D (SPEC de ARC, PR #48) |
+| ADR del almacenamiento | Proveedor del almacén de archivos y forma de subir modelos de hasta 80 MiB (D-ARC-02, D-ARC-06) | ARC-004 a ARC-006, ARC-013 (y ARC-030 si la subida es directa) | Se escribe antes de construir ARC, con el dato del carril D (SPEC de ARC, PR #48) |
 
 ## 5. Módulos
 Olas decididas por David el 2026-12-10. El estado de cada SPEC está en la tabla.
