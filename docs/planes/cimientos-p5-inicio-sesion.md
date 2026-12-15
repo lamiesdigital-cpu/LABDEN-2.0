@@ -613,6 +613,19 @@ hasta entonces, 50 es el número de local.
 Los plazos de la SPEC (15 minutos, 72 horas, 30 minutos, 12 horas, 5 intentos, 60 por origen en
 15 minutos, 1 enlace cada 5 minutos) **no son propuesta**.
 
+**Nota posterior (2026-12-14, ronda 3 de P5a; David).** Aceptados como punto de partida para medir: la vigencia de
+24 h de la fila de cuenta del freno, el `Retry-After` de 600 s tras la sexta sesión pendiente, la purga cada 15 minutos
+en lotes de 500, los largos máximos del cuerpo (correo 320, contraseña 1.024, destino 2.048) y el rango de parámetros de
+Argon2id. Aceptado el tope de 16 KiB del cuerpo de `apps/auth`, **que se vuelve a medir en P6** por el tamaño de los
+mensajes de las llaves de acceso. Aceptado el umbral de 4 caracteres de las palabras del contexto (enmienda de D-0008-4).
+
+**Huecos de pruebas de P5a frente a la sección 8 (ronda 1 de `auditor-fable`)**, cada uno con el paso que lo cierra:
+- **Prueba 4:** falta la parte con base del evento `contrasena_sin_revision_de_filtradas`; no hay flujo que fije
+  contraseñas hasta **P5b** (recuperar, cambiar la propia y aceptar invitación).
+- **Prueba 13:** cubre al operador con factor; «el operador sin factor no usa nada de GEN-038» se cierra en **P6**, donde
+  existen las funciones del operador que exigen `pasado`.
+- **Prueba 60:** falta el caso «en acompañamiento»; el modo acompañamiento llega en **P6**.
+
 ## 15. Decisiones abiertas para David
 
 **Así llegaron a David, como propuesta del agente. Ya están resueltas: manda la sección 15b.** En particular, el
