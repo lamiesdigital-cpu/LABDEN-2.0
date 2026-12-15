@@ -1,8 +1,9 @@
 # Guion 7 — Correos de los cimientos
 
 - **Estado:** borrador para aprobación de David. Lo pidió David el 2026-12-14 (respuesta a P-PAN-02): los correos de
-  los cimientos con el mismo formato de los guiones (regla, redacción propuesta y pregunta). Los textos (`M-7.…`) **no
-  están aprobados**: son propuesta del agente.
+  los cimientos con el mismo formato de los guiones (regla, redacción propuesta y pregunta). David contestó P-PAN-37 a
+  P-PAN-41 ese mismo día y sus respuestas ya están aplicadas. Los textos (`M-7.…`) **no están aprobados**: son
+  propuesta del agente.
 - **Fecha:** 2026-12-14 · **Convenciones:** `README.md` de esta carpeta.
 - **Para qué sirve:** fijar qué correos manda el sistema en los cimientos, a quién, cuándo y qué dicen. El paso P5b
   (enlaces, correo e invitaciones) los necesita.
@@ -22,8 +23,12 @@
 | 7.4 b | Enlace para configurar tu segundo factor | La persona dueña de la cuenta | Al empezar la primera alta, o cuando otra persona le reinició el factor (ese correo es también el aviso de que la solicitud se atendió) | 15 minutos, un solo uso | ACC-032, ACC-033, ACC-036, D-ACC-18 |
 | 7.4 c | Aviso: cerraron tus sesiones en un laboratorio | La persona afectada | Cuando quien administra los accesos cierra sus sesiones | Sin enlace | ACC-057 |
 | 7.4 d | Aviso: cambiaron los contactos de rescate | Quienes administran los accesos y los contactos anteriores | Al cambiar los contactos | Sin enlace | LAB-016 |
+| 7.5 a | Aviso: tu contraseña cambió | La persona dueña de la cuenta | Cuando la contraseña ya cambió | Sin enlace | Decidido por David (2026-12-14, P-PAN-38); la SPEC todavía no lo pide |
+| 7.5 b | Aviso: se dio de alta un segundo factor | La persona dueña de la cuenta | Al quedar dado de alta | Sin enlace | Igual |
+| 7.5 c | Aviso: se quitó un segundo factor | La persona dueña de la cuenta | Al quitarlo | Sin enlace | Igual |
 
-Los correos 7.1 a 7.3 y 7.4 b son de P5b. Los avisos 7.4 a, c y d salen con el paso que construye su acción.
+Los correos 7.1 a 7.3 y 7.4 b son de P5b. Los avisos 7.4 a, c y d y los de 7.5 salen con el paso que construye su
+acción.
 
 ## Reglas comunes a todos los correos
 
@@ -52,6 +57,13 @@ Los correos 7.1 a 7.3 y 7.4 b son de P5b. Los avisos 7.4 a, c y d salen con el p
 Todos terminan con el mismo pie (M-7.00): «Este correo lo manda LABDEN de forma automática. No respondas a este
 mensaje.»
 
+**Remitente (decidido por David, 2026-12-14, P-PAN-37):** los correos salen con el nombre **«LABDEN»** y desde una
+**dirección de «no responder» del dominio**. Cuál es esa dirección depende del dominio, que sigue sin decidir (P-STG-1
+del plan de staging); la forma exacta (por ejemplo `no-responder@…`) es propuesta del agente.
+
+**A quién acudir (decidido por David, 2026-12-14, P-PAN-41):** los avisos dicen «cambia tu contraseña» y, si aplica,
+«habla con tu laboratorio». No llevan correo ni teléfono de ayuda.
+
 ---
 
 ## 7.1 Invitación
@@ -68,7 +80,8 @@ Tres variantes, que solo cambian una frase:
 | M-7.11 | Dentista del portal (ACC-070) | «Te invitaron a LABDEN» | Igual que M-7.10, con la primera frase: «**{laboratorio}** te invitó a su portal para dentistas en LABDEN.» |
 | M-7.12 | Dueño de un laboratorio nuevo (LAB-004) | «Tu laboratorio en LABDEN está listo» | Igual que M-7.10, con la primera frase: «Tu laboratorio **{laboratorio}** ya está dado de alta en LABDEN. Acepta esta invitación para empezar a administrarlo.» |
 
-El correo **no** dice qué roles tendrá la persona ni quién la invitó (**pregunta P-PAN-40**).
+El correo **no** dice qué roles tendrá la persona. **Tampoco nombra a quien la invitó: solo al laboratorio** (decidido
+por David, 2026-12-14, P-PAN-40).
 
 ## 7.2 Activación del primer operador
 
@@ -96,9 +109,15 @@ enlace, con un tope de 20 al día por laboratorio.
 |---|---|---|
 | M-7.30 | «Elige una contraseña nueva para LABDEN» | «Hola: alguien pidió cambiar la contraseña de tu cuenta de LABDEN. Para elegir una nueva, abre este enlace: [Elegir mi contraseña]. El enlace vence en 15 minutos y sirve una sola vez. Al cambiarla se cierran todas tus sesiones. Si no fuiste tú, no hagas nada: tu contraseña sigue siendo la misma.» |
 
-- El texto dice «alguien pidió» porque el sistema no sabe si fue la propia persona.
-- **Pregunta P-PAN-39:** cuando lo manda quien administra los accesos, ¿el correo lo dice? Mientras tanto es idéntico.
-- **Pregunta P-PAN-38:** ¿se manda otro correo cuando la contraseña ya cambió? La SPEC no lo pide. Mientras tanto no.
+| M-7.31 | «Elige una contraseña nueva para LABDEN» | «Hola: **{laboratorio}** pidió que elijas una contraseña nueva para tu cuenta de LABDEN. Para elegirla, abre este enlace: [Elegir mi contraseña]. El enlace vence en 15 minutos y sirve una sola vez. Al cambiarla se cierran todas tus sesiones. Si no esperabas este correo, no hagas nada: tu contraseña sigue siendo la misma; si quieres saber por qué llegó, habla con tu laboratorio.» |
+
+- **M-7.30** es el que sale cuando lo pide la propia persona (guion 3.1). Dice «alguien pidió» porque el sistema no
+  sabe si fue ella.
+- **M-7.31** es el que sale cuando lo manda quien administra los accesos (guion 4.5). **Decidido por David
+  (2026-12-14, P-PAN-39): el correo dice que lo pidió su laboratorio, con el nombre del laboratorio.** Nombra solo a
+  ese laboratorio, nunca a los demás con los que trabaje la persona (GEN-006), y no nombra a quien lo mandó (propuesta
+  del agente, por coherencia con P-PAN-40). El asunto es el mismo y no lleva el nombre del laboratorio (propuesta).
+- Cuando la contraseña ya cambió sale además el aviso 7.5 a (P-PAN-38).
 
 ## 7.4 Avisos de seguridad
 
@@ -153,10 +172,33 @@ anteriores** (LAB-016). En la bitácora el cambio se anota como «cambió», sin
 El correo **no** trae el correo ni el teléfono anteriores ni los nuevos (propuesta del agente, coherente con LAB-016).
 El aviso al **teléfono** de rescate lo resuelve la SPEC de NOT (pendiente en la SPEC de LAB).
 
+## 7.5 Avisos de cambios en tu cuenta
+
+**Decidido por David (2026-12-14, P-PAN-38):** se avisa por correo a la persona cuando **cambia su contraseña** y
+cuando **se da de alta o se quita un segundo factor**. **La SPEC todavía no lo pide** (ni la de ACC ni ADR-0008): hace
+falta escribir el requisito antes de construirlo; va en «Para la sesión principal» del PR. Los movimientos siguen
+quedando además en el registro de la cuenta (ACC-081; guion 6).
+
+Lo que sigue es **propuesta del agente** para poder dibujarlos; David decidió que el aviso existe, no estos detalles:
+- No llevan enlace ni botón: dicen qué hacer entrando a LABDEN.
+- No dicen el dispositivo, la dirección de internet ni el lugar, ni qué tipo de factor fue.
+- No nombran ningún laboratorio: la cuenta es una sola para todos.
+- El aviso sale **después** de que el cambio ocurrió, sea quien sea quien lo hizo.
+- Si se les aplica el mismo freno que a los demás avisos (1 cada 5 minutos, D-ACC-24) lo dice la SPEC al escribir el
+  requisito.
+
+| Clave | Caso | Asunto | Texto (redacción propuesta) |
+|---|---|---|---|
+| M-7.50 | La contraseña cambió | «Tu contraseña de LABDEN cambió» | «Hola: la contraseña de tu cuenta de LABDEN se cambió hace un momento y se cerraron todas tus sesiones. Si fuiste tú, no tienes que hacer nada más. Si no fuiste tú, alguien entró a tu correo o a tu cuenta: pide una contraseña nueva desde la pantalla de entrada de LABDEN y habla con tu laboratorio.» |
+| M-7.51 | Se dio de alta un segundo factor | «Se agregó un segundo factor a tu cuenta» | «Hola: se agregó un segundo factor a tu cuenta de LABDEN. Si fuiste tú, no tienes que hacer nada más. Si no fuiste tú, cambia tu contraseña, entra a "Mi segundo factor" y quita el que no reconozcas; si no puedes entrar, habla con tu laboratorio.» |
+| M-7.52 | Se quitó un segundo factor | «Se quitó un segundo factor de tu cuenta» | «Hola: se quitó un segundo factor de tu cuenta de LABDEN. Si fuiste tú, no tienes que hacer nada más. Si no fuiste tú, cambia tu contraseña y revisa "Mi segundo factor"; si no puedes entrar, habla con tu laboratorio.» |
+
+**Lecturas del agente, por confirmar:** el reinicio que hace otra persona ya tiene su propio correo (M-7.42), así que
+no manda además M-7.52; y el alta que sigue a ese reinicio sí manda M-7.51.
+
 ## Lo que no se manda en los cimientos
 
-- Aviso de «tu contraseña cambió», de alta o baja de un segundo factor, o de entrada desde un dispositivo nuevo: la
-  SPEC no los pide (**P-PAN-38**). Esos movimientos quedan en el registro de la cuenta (ACC-081; guion 6).
+- Aviso de entrada desde un dispositivo nuevo: la SPEC no lo pide y David no lo pidió.
 - Aviso a quien administra los accesos de que alguien pidió un reinicio: lo ve en la lista de la pantalla del equipo
   (guion 4.5; decidido por David, 2026-12-14, P-PAN-20).
 - Ningún correo a un correo que no tiene cuenta, salvo la invitación.
@@ -164,15 +206,21 @@ El aviso al **teléfono** de rescate lo resuelve la SPEC de NOT (pendiente en la
 
 ## Preguntas de este guion
 
-P-PAN-37 a P-PAN-41 (tabla del `README.md`):
+P-PAN-37 a P-PAN-41, **contestadas por David el 2026-12-14** (tabla del `README.md`). La última columna de aquí es lo
+que el guion hacía antes de la respuesta:
 
-| ID | Pregunta | Mientras tanto |
+| ID | Pregunta | Mientras tanto (antes de la respuesta) |
 |---|---|---|
 | P-PAN-37 | ¿Con qué nombre y desde qué dirección salen los correos? Depende del dominio (P-STG-1 del plan de staging) | «LABDEN» como nombre; la dirección queda en blanco |
 | P-PAN-38 | ¿Se avisa por correo cuando cambia la contraseña, o cuando se da de alta o se quita un segundo factor? | No se mandan |
 | P-PAN-39 | El enlace de contraseña que manda quien administra los accesos: ¿dice que lo pidió su laboratorio? | Idéntico al que pide la propia persona |
 | P-PAN-40 | ¿El correo de invitación nombra a la persona que invita? | Solo el laboratorio |
 | P-PAN-41 | En los avisos, ¿a quién acude la persona si no reconoce el movimiento? No hay canal de ayuda definido | «Cambia tu contraseña» y «habla con tu laboratorio»; sin correo ni teléfono de ayuda |
+
+**Respuestas de David:** P-PAN-37, opción (a): «LABDEN» y dirección de no responder del dominio. P-PAN-38, opción (c):
+aviso al cambiar la contraseña y al dar de alta o quitar un segundo factor (sección 7.5). P-PAN-39, opción (b): el
+correo dice que lo pidió su laboratorio, con su nombre (M-7.31). P-PAN-40 y P-PAN-41, opción (a): se acepta el
+«mientras tanto».
 
 ---
 
@@ -185,7 +233,8 @@ correos sobrios, de solo texto con un botón: sin fotos, sin imágenes de adorno
 que leerse bien en el teléfono. Todo en español de México, en lenguaje llano. Usa solo estos datos de ejemplo, que son
 inventados.
 
-**Datos de ejemplo:** laboratorio «Laboratorio Dental Aurora»; remitente «LABDEN».
+**Datos de ejemplo:** laboratorio «Laboratorio Dental Aurora»; remitente «LABDEN», desde una dirección de «no
+responder» (deja la dirección como «no-responder@ejemplo.test»).
 
 **Cada correo lleva:** el asunto, el saludo «Hola:» (sin nombre), el texto, un solo botón cuando hay enlace, y al final
 el pie «Este correo lo manda LABDEN de forma automática. No respondas a este mensaje.»
@@ -207,6 +256,11 @@ el pie «Este correo lo manda LABDEN de forma automática. No respondas a este m
    contraseña de tu cuenta de LABDEN. Para elegir una nueva, abre este enlace:» Botón «Elegir mi contraseña». Después:
    «El enlace vence en 15 minutos y sirve una sola vez. Al cambiarla se cierran todas tus sesiones. Si no fuiste tú, no
    hagas nada: tu contraseña sigue siendo la misma.»
+   - Variante cuando lo manda el laboratorio, con el mismo asunto y el mismo botón: «**Laboratorio Dental Aurora**
+     pidió que elijas una contraseña nueva para tu cuenta de LABDEN. Para elegirla, abre este enlace:» Después: «El
+     enlace vence en 15 minutos y sirve una sola vez. Al cambiarla se cierran todas tus sesiones. Si no esperabas este
+     correo, no hagas nada: tu contraseña sigue siendo la misma; si quieres saber por qué llegó, habla con tu
+     laboratorio.»
 4. **Aviso: se pidió reiniciar tu segundo factor** (sin botón). Asunto: «Se pidió reiniciar tu segundo factor». Texto:
    «Desde tu cuenta de LABDEN se pidió reiniciar tu segundo factor. La solicitud vence en 72 horas si nadie la atiende.
    Si fuiste tú, no tienes que hacer nada más. **Si no fuiste tú, alguien conoce tu contraseña:** entra a LABDEN,
@@ -223,6 +277,17 @@ el pie «Este correo lo manda LABDEN de forma automática. No respondas a este m
    diciembre de 2026. Estos contactos reciben el aviso cuando alguien pide recuperar el acceso al laboratorio. Si
    administras los accesos y no reconoces este cambio, entra a LABDEN y revísalos en "Configuración". Si recibes esto
    porque eras el contacto anterior, ya no recibirás esos avisos.»
+8. **Aviso: tu contraseña cambió** (sin botón). Asunto: «Tu contraseña de LABDEN cambió». Texto: «La contraseña de tu
+   cuenta de LABDEN se cambió hace un momento y se cerraron todas tus sesiones. Si fuiste tú, no tienes que hacer nada
+   más. Si no fuiste tú, alguien entró a tu correo o a tu cuenta: pide una contraseña nueva desde la pantalla de
+   entrada de LABDEN y habla con tu laboratorio.»
+9. **Aviso: se agregó un segundo factor** (sin botón). Asunto: «Se agregó un segundo factor a tu cuenta». Texto: «Se
+   agregó un segundo factor a tu cuenta de LABDEN. Si fuiste tú, no tienes que hacer nada más. Si no fuiste tú, cambia
+   tu contraseña, entra a "Mi segundo factor" y quita el que no reconozcas; si no puedes entrar, habla con tu
+   laboratorio.»
+10. **Aviso: se quitó un segundo factor** (sin botón). Asunto: «Se quitó un segundo factor de tu cuenta». Texto: «Se
+    quitó un segundo factor de tu cuenta de LABDEN. Si fuiste tú, no tienes que hacer nada más. Si no fuiste tú, cambia
+    tu contraseña y revisa "Mi segundo factor"; si no puedes entrar, habla con tu laboratorio.»
 
 **No dibujes:** el nombre de la persona en el saludo, sus roles, direcciones de internet, dispositivos ni ubicaciones,
 contraseñas ni códigos, más de un botón por correo, ni enlaces de «ver en el navegador» o de redes sociales.
