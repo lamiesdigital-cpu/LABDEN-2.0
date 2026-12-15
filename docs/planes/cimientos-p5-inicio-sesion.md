@@ -619,12 +619,17 @@ en lotes de 500, los largos máximos del cuerpo (correo 320, contraseña 1.024, 
 Argon2id. Aceptado el tope de 16 KiB del cuerpo de `apps/auth`, **que se vuelve a medir en P6** por el tamaño de los
 mensajes de las llaves de acceso. Aceptado el umbral de 4 caracteres de las palabras del contexto (enmienda de D-0008-4).
 
-**Huecos de pruebas de P5a frente a la sección 8 (ronda 1 de `auditor-fable`)**, cada uno con el paso que lo cierra:
+**Huecos de pruebas de P5a frente a la sección 8 (ronda 1 de `auditor-fable`)**, cada uno con el paso que lo cierra (el paso es propuesta del agente):
 - **Prueba 4:** falta la parte con base del evento `contrasena_sin_revision_de_filtradas`; no hay flujo que fije
   contraseñas hasta **P5b** (recuperar, cambiar la propia y aceptar invitación).
 - **Prueba 13:** cubre al operador con factor; «el operador sin factor no usa nada de GEN-038» se cierra en **P6**, donde
   existen las funciones del operador que exigen `pasado`.
 - **Prueba 60:** falta el caso «en acompañamiento»; el modo acompañamiento llega en **P6**.
+
+**Para P5b (revisor-seguridad, ronda 3 de P5a; propuesta del agente):** entrar bloquea `credenciales` y después `cuentas`
+(`credencialSigue` y `validar_sesion`). Todo cambio de contraseña o desactivación de P5b y P6 toma los bloqueos en ese
+mismo orden, para no formar un ciclo. Queda por decidir si el 401 de una contraseña que cambió mientras se calculaba
+deja el evento `entrada_fallida` (hoy no lo deja; el freno sí cuenta el intento).
 
 ## 15. Decisiones abiertas para David
 
