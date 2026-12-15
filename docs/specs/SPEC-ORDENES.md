@@ -1,20 +1,22 @@
 # SPEC — Módulo Órdenes de trabajo (prefijo ORD)
 
-- **Versión:** 0.2 (borrador local, sin revisar y sin PR) · **Fecha:** 2026-12-14 · **Depende de:** CLI (el cliente
+- **Versión:** 0.3 (borrador local, sin PR) · **Fecha:** 2026-12-14 · **Depende de:** CLI (el cliente
   de la orden), CAT (conceptos y precios) y ARC (archivos). De él dependen MEN, POR, PRO, COB y REP.
-- **Estado de sus dependencias:** SPEC-CLIENTES, SPEC-CATALOGO y SPEC-ARCHIVOS son **borradores sin fusionar** y con
-  decisiones abiertas. David pidió empezar este borrador el 2026-12-14; su PR espera a que esas tres estén fusionadas.
+- **Estado de sus dependencias (2026-12-14):** SPEC-ARCHIVOS está **aprobada** y en `dev` (versión 1.0).
+  SPEC-CLIENTES tiene su paquete D-CLI **decidido por David** el 2026-12-14 y espera su fusión (PR #47).
+  SPEC-CATALOGO es un **borrador** con el paquete D-CAT sin decidir (PR #53). El PR de esta SPEC espera a que las
+  tres estén fusionadas.
 - **Fuentes:** SPEC general (GEN-003, GEN-004, GEN-006, GEN-011, GEN-015 a GEN-017, GEN-021, GEN-022, GEN-024,
   GEN-039, GEN-100, GEN-101, GEN-120, GEN-122, GEN-130, GEN-131, GEN-140, GEN-141); SPEC-ACCESO (ACC-056);
   SPEC-AUDITORIA (AUD-010, AUD-011, AUD-023, AUD-035); SPEC-LABORATORIO (LAB-014); borradores de SPEC-CLIENTES
   (CLI-005, CLI-007, CLI-020, CLI-030, CLI-036), SPEC-CATALOGO (CAT-012 a CAT-014, CAT-021, CAT-030) y SPEC-ARCHIVOS
-  (ARC-014, ARC-055); **minado de órdenes en Web-LABDEN (WL):** `docs/specs/minado/ordenes-web-labden-2026-12-13.md`
+  (ARC-R01 a ARC-R04, ARC-013, ARC-014, ARC-040, ARC-051, ARC-055; D-ARC-02, D-ARC-05, D-ARC-15); **minado de órdenes en Web-LABDEN (WL):** `docs/specs/minado/ordenes-web-labden-2026-12-13.md`
   (MIN-ORD-001 a MIN-ORD-048, riesgos RIE-01 a RIE-13, tablas §9), sobre WL `origin/main` `4c0a32d`; y la tabla de
   permisos de WL del minado transversal (`transversal-web-labden-2026-12-10.md`, §7.2.1). **Todo lo minado está «por
   validar».**
 - **Minado complementario** (2026-12-14, mismo commit de WL): `ordenes-complemento-web-labden-2026-12-14.md`
   (MIN-ORD-049 a MIN-ORD-085, RIE-14 a RIE-20): pruebas (try-in), precio fuera de fija, listas, técnico, pantallas y
-  búsqueda. Va en su propio PR y **aún no está en `dev`**.
+  búsqueda. Ya está en `dev` (PR #52).
 - **Convenciones:** «WL lo hace (MIN-ORD-n)» es evidencia, no decisión; «Propuesta (D-ORD-n)» la decide David;
   «Lectura por confirmar» es interpretación del agente; «Pendiente» no se construye.
 
@@ -30,9 +32,10 @@ avisos (NOT), las estaciones de producción (PRO) ni los pagos (COB).
 
 **Qué entra en la ola 1a** (si David acepta las propuestas): alta por el laboratorio y por el dentista del portal
 (3.1), número y folio (3.2), contenido del trabajo (3.3), estados (3.4), cancelación (3.5), edición (3.6), importe
-(3.7), fecha de entrega (3.8), lista, búsqueda e impresión (3.9), historial (3.10) y pruebas (3.11).
+(3.7), fecha de entrega (3.8), lista, búsqueda e impresión (3.9), historial (3.10), pruebas (3.11) y archivos de
+la orden (3.12).
 
-**Qué no entra o queda pendiente** (3.12): estaciones de producción, calendario de carga, pagos y vencimientos,
+**Qué no entra o queda pendiente** (3.13): estaciones de producción, calendario de carga, pagos y vencimientos,
 repeticiones y garantías, órdenes de clínica, archivar y eliminar órdenes.
 
 ## 2. Usuarios y permisos
@@ -61,7 +64,11 @@ Propuesta (D-ORD-09), a partir de la tabla de WL (minado transversal §7.2.1; mi
 | Cancelar órdenes | Administrador, Gerente | En WL no es permiso aparte: va con «cambiar estado» y solo sirve En revisión |
 | Ajustar precios de órdenes | Administrador, Gerente | Igual: «fijar precios» |
 
-- «Ver precios» es de CAT (CAT-R02, D-CAT-07). Producción no ve importes (MIN-ORD-043).
+- «Ver precios» es de CAT (CAT-R02, D-CAT-07). Producción no ve importes (MIN-ORD-043). Quien tiene «ver precios» ve
+  también el descuento del cliente (D-CLI-13, decidida).
+- Estos permisos se suman a la plantilla de roles; el mecanismo para laboratorios que ya existen se construye antes
+  de que haya laboratorios reales, a más tardar al cierre de la ola 1b (David, 2026-12-14, sobre ACC-044).
+- Subir y retirar archivos de una orden usa los dos permisos de ARC (D-ARC-05), no estos (3.12).
 - Los tres alcances de «editar órdenes» (completo, operativo, solo en revisión) son **tres permisos distintos** o uno
   con alcance: lo fija el plan; la regla es la de ORD-061. Lectura por confirmar.
 - Toda operación declara su permiso (GEN-015) y lo comprueba antes de buscar la orden (GEN-016):
@@ -87,7 +94,7 @@ Propuesta (D-ORD-09), a partir de la tabla de WL (minado transversal §7.2.1; mi
 ### 3.1 Alta (ola 1a)
 | ID | Requisito | Criterio de aceptación | Fuente |
 |---|---|---|---|
-| ORD-001 | Toda orden pertenece a **un laboratorio**, que sale de la sesión (GEN-003), y a **un cliente** de ese laboratorio: una ficha de CLI activa. La base impide ligar una orden con una ficha de otro laboratorio. | Prueba: una ficha de otro laboratorio o dada de baja, 404 o 422; escritura directa a la base cruzando laboratorios, falla. | GEN-003, GEN-100; CLI-007. WL lo comprueba solo en código (MIN-ORD-002, MIN-ORD-003; RIE-10) |
+| ORD-001 | Toda orden pertenece a **un laboratorio**, que sale de la sesión (GEN-003), y a **un cliente** de ese laboratorio: una ficha de CLI activa. La base impide ligar una orden con una ficha de otro laboratorio. | Prueba: una ficha de otro laboratorio o dada de baja, 404 o 422; escritura directa a la base cruzando laboratorios, falla. | GEN-003, GEN-100; CLI-007. WL lo comprueba solo en código (MIN-ORD-002, MIN-ORD-003; RIE-10). Sin órdenes nuevas para una ficha dada de baja: decidido por David (D-CLI-06, CLI-007) |
 | ORD-002 | **Alta por el laboratorio:** exige «crear órdenes» y elegir al cliente. Si el cliente es nuevo, se da de alta ahí mismo con las reglas y el permiso de CLI-005. | Prueba de API: éxito; 403 sin permiso; 422 sin cliente. | WL lo hace con el dentista **opcional** (MIN-ORD-003). Hacerlo obligatorio: **propuesta (D-ORD-07)** |
 | ORD-003 | **Alta por el dentista del portal:** la orden queda ligada a **su** ficha (CLI-020) en el laboratorio de su sesión. No puede elegir otro cliente, y lo que mande como cliente se ignora. | Prueba: un dentista manda la ficha de otro cliente y la orden queda con la suya. | WL lo hace (MIN-ORD-002); GEN-024 |
 | ORD-004 | El operador de la plataforma no crea órdenes. | Prueba: 403. | WL lo hace (MIN-ORD-004); GEN-011 |
@@ -165,7 +172,7 @@ Estados propuestos (D-ORD-02): **En revisión, Aprobada, En proceso, Terminada, 
 | ID | Requisito | Criterio de aceptación | Fuente |
 |---|---|---|---|
 | ORD-070 | **El importe lo calcula siempre el servidor**, con decimales exactos, nunca con coma flotante. El navegador no manda importes; lo que mande se ignora al calcular. | Prueba: un alta con un importe en la petición guarda el calculado. | GEN-140. Corrige a WL: con permiso de precio, el importe del alta lo manda el navegador, incluso negativo (MIN-ORD-032, RIE-02), y el cálculo usa flotantes (RIE-06) |
-| ORD-071 | **Orden del cálculo:** por renglón, precio del concepto para ese cliente (CAT-021) por cantidad; menos el descuento del renglón; más o menos el ajuste del renglón; a la suma se le quita el descuento del cliente (CLI-030); al resultado se le suma la urgencia. Redondeo al centavo, definido una sola vez. | Casos dorados con resultado confirmado por David o el cliente. | WL lo hace (minado §9.6; MIN-ORD-063, MIN-ORD-064). La unidad de cobro de cada concepto es de CAT (CAT-005); en WL depende del tipo: removible y oclusal cobran por prótesis y la arcada «ambas» duplica; ganchos y reposiciones, por diente; ortodoncia, por aparato. **Propuesta (D-ORD-11)** |
+| ORD-071 | **Orden del cálculo:** por renglón, precio del concepto para ese cliente (CAT-021) por cantidad; menos el descuento del renglón; más o menos el ajuste del renglón; a la suma se le quita el descuento del cliente (CLI-030; un porcentaje entero de 0 a 30, de 5 en 5: D-CLI-12, decidida); al resultado se le suma la urgencia. Redondeo al centavo, definido una sola vez. | Casos dorados con resultado confirmado por David o el cliente. | WL lo hace (minado §9.6; MIN-ORD-063, MIN-ORD-064). La unidad de cobro de cada concepto es de CAT (CAT-005); en WL depende del tipo: removible y oclusal cobran por prótesis y la arcada «ambas» duplica; ganchos y reposiciones, por diente; ortodoncia, por aparato. **Propuesta (D-ORD-11)** |
 | ORD-072 | Cada renglón **guarda el precio que se le aplicó**. El importe queda **congelado**: no cambia porque después cambie el catálogo o las condiciones del cliente (CAT-013, CLI-036). | Prueba: subir un precio del catálogo no cambia una orden existente. | WL lo hace con el total (MIN-ORD-033) |
 | ORD-073 | Cuando **cambia el trabajo**, se vuelve a calcular. Qué renglones toman el precio de hoy: **pendiente (D-ORD-13)**. En WL se recalcula la orden entera con los precios de ese momento. | — | WL (MIN-ORD-033) |
 | ORD-074 | Si algún concepto **no tiene precio**, la orden queda **«sin importe»** (vacío, no cero) y dice qué concepto falta. No se suma lo que sí tiene precio como si fuera el total. | Prueba: una orden con un concepto sin precio no tiene importe. | Corrige a WL, que guarda el total parcial y descarta el aviso (RIE-15; riesgo R3 del minado de catálogo); CAT-012. **Propuesta (D-ORD-15)** |
@@ -173,7 +180,7 @@ Estados propuestos (D-ORD-02): **En revisión, Aprobada, En proceso, Terminada, 
 | ORD-076 | **Precio manual:** es una operación aparte, con «ajustar precios de órdenes» y motivo. Es el total final de la orden: sustituye al cálculo y a la urgencia, y queda marcado hasta que cambie el trabajo. No admite negativos. | Prueba: precio manual negativo, 422; sin motivo, 422. | WL lo hace sin motivo (MIN-ORD-035). **Propuesta (D-ORD-12)** |
 | ORD-077 | **Urgencia:** una orden se puede marcar urgente. El laboratorio, con «ajustar precios de órdenes», le fija un porcentaje de 0 a 100 que se suma **una vez** sobre el importe ya descontado. Sin porcentaje fijado, la marca no cambia el importe. No hay excepciones por cliente escritas en el programa. | Caso dorado: base 1000 con 20 % da 1200. | WL lo hace (MIN-ORD-036); sus excepciones de clientes en el código (§7 del minado) no se heredan. **Propuesta (D-ORD-14)** |
 | ORD-078 | Todo cambio de importe (cálculo nuevo, descuento, ajuste, precio manual, urgencia) queda en el historial con el valor anterior y el nuevo, **en la misma operación**: si no se puede escribir, el cambio no ocurre. Las cifras solo las ve quien tiene «ver precios». | Prueba: cada cambio deja su entrada; con la bitácora fallando no se guarda. | GEN-120, GEN-122, AUD-035. WL no deja evento del importe puesto al crear (minado §4, D6) |
-| ORD-079 | **Quién ve importes:** el personal con «ver precios» y el dentista en sus órdenes (GEN-024). A los demás, importes, descuentos, ajustes y totales les llegan **vacíos**, no en cero, y no pueden filtrar ni ordenar por importe. El dentista no ve el motivo de los ajustes. | Prueba: la misma orden con y sin el permiso. | WL lo hace (MIN-ORD-042, MIN-ORD-043); GEN-017 |
+| ORD-079 | **Quién ve importes:** el personal con «ver precios» y el dentista en sus órdenes (GEN-024). A los demás, importes, descuentos, ajustes y totales les llegan **vacíos**, no en cero, y no pueden filtrar ni ordenar por importe. El dentista ve su descuento (D-CLI-10, decidida) y no ve el motivo de los ajustes ni su segmento. | Prueba: la misma orden con y sin el permiso. | WL lo hace (MIN-ORD-042, MIN-ORD-043); GEN-017 |
 
 ### 3.8 Fecha de entrega (ola 1a)
 | ID | Requisito | Criterio de aceptación | Fuente |
@@ -189,7 +196,7 @@ Estados propuestos (D-ORD-02): **En revisión, Aprobada, En proceso, Terminada, 
 | ORD-101 | **Buscar por paciente** nunca pone el nombre en la dirección web ni en registros técnicos. | Prueba: la búsqueda viaja en el cuerpo de la petición. | GEN-130. Corrige a WL (RIE-09) |
 | ORD-102 | Una orden de otro laboratorio, o que a esa persona no le toca ver, responde **«no encontrado»**, igual que una que no existe. | Prueba de aislamiento con base real: 404. | GEN-004; `AGENTS.md` §4 |
 | ORD-103 | El personal sin «ver todas las órdenes» ve solo las que tiene **asignadas**. | Prueba: una orden no asignada, 404. | WL lo hace, y además muestra las que están en una estación (MIN-ORD-041); eso llega con PRO |
-| ORD-104 | **El dentista** ve solo las órdenes de **su ficha en el laboratorio de su sesión**, también en conteos y totales: nunca datos de otro laboratorio con el que trabaje. No ve notas internas, técnico ni motivos de ajuste. | Prueba: un dentista con dos laboratorios ve en cada sesión solo lo de ese. | GEN-006, GEN-022, GEN-024. Corrige a WL (RIE-13) |
+| ORD-104 | **El dentista** ve solo las órdenes de **su ficha en el laboratorio de su sesión**, también en conteos y totales: nunca datos de otro laboratorio con el que trabaje. «Sus órdenes» son **todas las de la ficha**, también las anteriores a que él entrara al portal; por eso invitar a una ficha con órdenes lleva aviso y, si ya tuvo usuario, solo lo hace un titular (CLI-020, CLI-028; D-CLI-19, decidida). No ve notas internas, técnico ni motivos de ajuste. | Prueba: un dentista con dos laboratorios ve en cada sesión solo lo de ese. | GEN-006, GEN-022, GEN-024. Corrige a WL (RIE-13) |
 | ORD-105 | **Impresión:** hoja de producción **sin precios**, con número y folio, paciente, cliente, entrega, dientes, colores, materiales y elementos enviados. Si lleva instrucciones y observaciones: D-ORD-20. | Prueba: la hoja no trae ningún importe. | WL lo hace, sin instrucciones ni observaciones (MIN-ORD-044) |
 | ORD-106 | Los **datos del paciente** son datos sensibles de salud (GEN-131): no salen en registros técnicos, mensajes de error, direcciones ni avisos por correo. El borrador de una captura no se guarda en el almacenamiento del navegador (WL lo hace así, MIN-ORD-084). | Revisión de seguridad en cada PR que los toque. | GEN-130, GEN-131. En WL el correo de aprobación lleva el nombre del paciente (MIN-ORD-020): qué lleva el correo lo fija NOT |
 
@@ -212,7 +219,19 @@ Estados propuestos (D-ORD-02): **En revisión, Aprobada, En proceso, Terminada, 
 | ORD-135 | Cada cambio de una prueba queda en el **historial de la orden** con quién y cuándo, y si dos personas la cambian a la vez solo una escribe. | Prueba: dos respuestas simultáneas dejan un solo cambio. | Corrige a WL, que no deja rastro ni autor y deja pasar las dos (MIN-ORD-060, RIE-17) |
 | ORD-136 | Enviar una prueba, aprobarla o pedir ajuste **avisa a NOT**. A quién y por qué medio lo fija NOT. | Prueba: cada cambio deja su evento. | WL avisa solo al dentista cuando el laboratorio envía (MIN-ORD-057). Avisar al laboratorio de la respuesta: lectura por confirmar |
 
-### 3.12 Pendiente o fuera de la ola 1a
+### 3.12 Archivos de la orden (ola 1a)
+Las reglas de los archivos son de ARC (aprobada). ARC deja a ORD tres cosas: quién accede a los archivos de una orden,
+en qué estados se sube y se retira, y qué pasa con ellos si la orden se elimina (ARC-051, ARC-055).
+
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| ORD-140 | **Quién accede** a los archivos de una orden: quien puede leer esa orden (ORD-R01, ORD-R02, ORD-R09). El personal ve todos; el dentista, solo los **compartidos** de sus órdenes (ARC-040). Subir exige además «subir archivos a órdenes» (ARC-R01); retirar lo que subió otro, «retirar archivos de otros» (ARC-R02). El dentista sube en sus órdenes y **retira solo lo que él subió** (ARC-R04). | Prueba: personal sin acceso a la orden pide sus archivos, 404; el dentista pide un archivo interno de su orden, 404; el dentista retira un archivo que subió el laboratorio, 403. | ARC-R01 a ARC-R04, ARC-040, ARC-051; decidido por David (D-ARC-05, D-ARC-07, D-ARC-15) |
+| ORD-141 | **En qué estados se sube y se retira.** El personal sube y retira mientras la orden no esté Entregada ni Cancelada. El dentista **sube** mientras su orden no esté Entregada ni Cancelada (por ejemplo, fotos para una prueba) y **retira lo suyo solo En revisión**: después de aprobada, el laboratorio ya trabaja con esos archivos. En una orden Entregada o Cancelada nadie sube ni retira; los archivos siguen viéndose y descargándose. | Prueba por estado: el dentista retira su archivo con la orden Aprobada, 422; cualquiera sube a una orden Entregada, 422; descargar de una Entregada funciona. | **Propuesta (D-ORD-28).** En WL no depende del estado de la orden (ARC-051, que cita MIN-ARC-016). Orden cerrada sin archivos nuevos: práctica genérica de LID (minado §10) |
+| ORD-142 | Tipos, tamaños y cantidad son los de ARC: **modelos 3D de hasta 80 MB**, imágenes y PDF de hasta 10 MiB, y **20 archivos sin retirar por orden** (ARC-013, ARC-014). ORD no los cambia. El enlace de escaneo (ORD-007) sigue existiendo para lo que no se sube. | — (criterios en ARC) | Decidido por David (D-ARC-02, D-ARC-03). El tope de tamaño total por orden es una propuesta abierta de ARC (D-ARC-17) |
+| ORD-143 | Los archivos se suben **después de crear la orden**, no dentro del alta. Si una subida falla, la orden ya existe y la pantalla lo dice. Subir, retirar y restaurar quedan en la bitácora por ARC (ARC-080); el historial de la orden los muestra. | Prueba: una orden recién creada no tiene archivos; cada subida aparece en su historial. | Lectura por confirmar. En WL los archivos son eventos del historial de la orden (MIN-ORD-046) |
+| ORD-144 | Como una orden no se elimina (ORD-126), sus archivos tampoco: una orden Cancelada conserva los suyos. Cuánto tiempo se conservan lo fijará ARC (ARC-053, pendiente). | Prueba: tras cancelar, los archivos siguen descargándose. | ARC-055; D-ARC-09. Corrige a WL, que al eliminar la orden borra sus archivos (RIE-07) |
+
+### 3.13 Pendiente o fuera de la ola 1a
 | ID | Requisito | Fuente |
 |---|---|---|
 | ORD-120 | **Estaciones de producción** y avance por estación: módulo PRO, ola 1b. Cuando llegue, mueve el estado solo por ORD-040. | SPEC general §5; RIE-01 |
@@ -248,8 +267,8 @@ alcance, 422. Versión vieja o cambio de estado simultáneo, 409. Historial sin 
 Ningún mensaje de error lleva datos del paciente.
 
 ## 6. Fuera de alcance
-- Fichas, descuento y segmento del cliente: CLI. Conceptos y precios: CAT. Archivos de la orden, su tope y su
-  visibilidad: ARC. Mensajes de la orden: MEN. Correos y avisos: NOT. Pantallas del dentista: POR.
+- Fichas, descuento y segmento del cliente: CLI. Conceptos y precios: CAT. Tipos, tamaños, tope, visibilidad,
+  descarga y conservación de los archivos: ARC (aquí solo 3.12). Mensajes de la orden: MEN. Correos y avisos: NOT. Pantallas del dentista: POR.
 - Estaciones, técnicos por estación y retrabajo: PRO. Pagos, saldos y vencimientos: COB. Reportes: REP.
 - Integración con Exocad: ola 2 (SPEC general §5).
 
@@ -285,6 +304,7 @@ Ningún mensaje de error lleva datos del paciente.
 | D-ORD-25 | **Pruebas (try-in)** | Existen: hasta 5 por orden, las manda el laboratorio y las responde el dentista | (a) Ola 1a, como la sección 3.11; (b) ola 1b | Con (b), los laboratorios que hoy las usan pierden la función al cambiar de sistema | **(a)** |
 | D-ORD-26 | **Elementos enviados** | Al menos uno; lista del catálogo en la pantalla, texto libre en el servidor | (a) Lista del catálogo más «otro», validada; (b) texto libre; (c) no obligatorio | Con (b) se guardan datos sin control | **(a)** |
 | D-ORD-27 | **Guías de color y dientes** | Tres guías de color y una de sustrato fijas en el programa; solo los 32 dientes permanentes | (a) Como WL; (b) guías configurables por laboratorio; (c) aceptar dientes temporales | Con (a), un laboratorio que use otra guía no puede capturarla | **(a)**, y preguntar al cliente |
+| D-ORD-28 | **Archivos: en qué estados** se sube y se retira | No depende del estado de la orden | (a) Personal: hasta antes de Entregada. Dentista: sube hasta antes de Entregada y retira lo suyo solo En revisión; (b) como WL: siempre; (c) el dentista también solo sube En revisión | Con (b), alguien retira o agrega archivos a una orden ya entregada. Con (c), el dentista no puede mandar una foto durante una prueba | **(a)** |
 
 ## 8. Para la sesión principal
 Se llenará al abrir el PR. Adelanto: ORD resuelve ACC-056 (ORD-067); candidatas a `docs/PREGUNTAS-CLIENTE.md`:
@@ -295,3 +315,6 @@ dientes temporales (D-ORD-27); para NOT: los eventos de ORD-048 y ORD-136; para 
 - 0.1 (2026-12-14): borrador local del carril B. Sin `revisor-spec`, sin PR. Falta el minado complementario.
 - 0.2 (2026-12-14): entra el minado complementario: pruebas (3.11), elementos enviados, dientes, lista y
   búsqueda, técnico asignable; tabla de operación y permiso; D-ORD-25 a D-ORD-27.
+- 0.3 (2026-12-14): entran las decisiones de David del 2026-12-14: paquete D-CLI (cliente dado de baja, «sus
+  órdenes» por ficha, descuento, quién ve condiciones, ACC-044) y SPEC-ARCHIVOS aprobada (sección 3.12: acceso,
+  estados, modelos 3D de 80 MB, el dentista sube y retira solo lo suyo). D-ORD-28.
