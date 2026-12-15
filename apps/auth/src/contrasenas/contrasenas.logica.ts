@@ -81,6 +81,9 @@ export function leerPhc(texto: string): Phc | null {
   const bytesSal = Buffer.from(sal ?? '', 'base64');
   const bytesHash = Buffer.from(hash ?? '', 'base64');
   // Una base64 de 22 o 43 caracteres con bits sobrantes no nulos no vuelve a escribirse igual: no es canónica.
+  // Compara la forma canónica del PHC guardado consigo mismo: no hay ningún valor del usuario ni nada que medir por el
+  // tiempo, así que no hace falta timingSafeEqual.
+  // eslint-disable-next-line no-restricted-syntax -- forma canónica del PHC guardado, sin valor del usuario
   if (sinRelleno(bytesSal) !== sal || sinRelleno(bytesHash) !== hash) return null;
   if (bytesSal.length !== LARGO_SAL || bytesHash.length !== LARGO_HASH) return null;
   return { ...p, sal: bytesSal, hash: bytesHash };

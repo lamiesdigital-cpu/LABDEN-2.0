@@ -51,7 +51,8 @@ const nombresDeApp = nombrar(
 // Hashes, tokens y firmas se comparan en tiempo constante, con `timingSafeEqual` (ronda 3 de revisión de P5a, David,
 // 2026-12-14): `Buffer#equals`, `Buffer.compare` y `===` sobre un nombre de hash, token, firma o secreto delatan por el
 // tiempo cuántos bytes coinciden. Un `===` entre un hash y un valor que no es secreto (nulo, un tipo) se reescribe o se
-// justifica con un comentario de desactivación en la línea.
+// justifica con un comentario de desactivación en la línea. El `[x.type='Identifier']` de la excepción importa: en esquery,
+// `[left.name='undefined']` también se cumple cuando `left` no tiene nombre (un acceso a miembro o una llamada).
 const SECRETO = '/^(hash|token|firma|secreto|huella|mac|digest)/i';
 const sinCompararSecretos = [
   {
@@ -63,7 +64,7 @@ const sinCompararSecretos = [
     message: 'Compara hashes, tokens y firmas con timingSafeEqual (tiempo constante).',
   },
   {
-    selector: `BinaryExpression[operator=/^[!=]==?$/]:matches([left.name=${SECRETO}], [right.name=${SECRETO}], [left.property.name=${SECRETO}], [right.property.name=${SECRETO}]):not([left.type='Literal'], [right.type='Literal'], [left.name='undefined'], [right.name='undefined'])`,
+    selector: `BinaryExpression[operator=/^[!=]==?$/]:matches([left.name=${SECRETO}], [right.name=${SECRETO}], [left.property.name=${SECRETO}], [right.property.name=${SECRETO}]):not(:matches([left.type='Literal'], [right.type='Literal'], [left.type='Identifier'][left.name='undefined'], [right.type='Identifier'][right.name='undefined']))`,
     message: 'Compara hashes, tokens y firmas con timingSafeEqual (tiempo constante), no con === ni !==.',
   },
 ];
