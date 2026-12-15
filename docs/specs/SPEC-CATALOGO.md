@@ -1,6 +1,6 @@
 # SPEC — Módulo Catálogo de servicios y precios (prefijo CAT)
 
-- **Versión:** 0.6 · **Fecha:** 2026-12-14 · **Depende de:** LAB y CLI (los segmentos de clientes). De él
+- **Versión:** 0.7 (decisiones de David aplicadas; falta una ronda de revisores) · **Fecha:** 2026-12-14 · **Depende de:** LAB y CLI (los segmentos de clientes). De él
   depende ORD (el precio de cada orden).
 - **Estado de CLI:** SPEC-CLIENTES está aprobada por David (2026-12-14) y en `dev` (PR #47), con D-CLI-13 (quien ve
   precios ve las condiciones de un cliente) y D-CLI-15 (los segmentos viven en CLI) decididas.
@@ -13,9 +13,10 @@
   la decide David; «Lectura por confirmar» es interpretación del agente; «Pendiente» no se construye.
 
 **Estado de los requisitos (desde la versión 0.6).** David decidió el paquete D-CAT-01 a D-CAT-12 el 2026-12-14
-(sección 7) y confirmó las «lecturas por confirmar». Por eso, en la columna «Fuente»: **«Propuesta (D-CAT-n)» se lee
-«decidido por David el 2026-12-14 (D-CAT-n)»**, con la opción que dice la sección 7, y **«lectura por confirmar» se
-lee «lectura confirmada por David el 2026-12-14»**, salvo donde diga «por confirmar todavía». Lo minado de WL sigue
+(sección 7) y confirmó **nueve** lecturas: CAT-006, CAT-007, CAT-008, CAT-010, CAT-025, CAT-031, CAT-050 y las dos de la sección 2. Por eso, en la columna «Fuente»: **«Propuesta (D-CAT-n)» se lee
+«decidido por David el 2026-12-14 (D-CAT-n)»**, con la opción que dice la sección 7, y **en esas nueve, «lectura por confirmar» se
+lee «lectura confirmada por David el 2026-12-14»**. Las demás (CAT-013, CAT-063 y las que digan «por confirmar
+todavía») siguen sin confirmar. Lo minado de WL sigue
 siendo evidencia por validar.
 
 ## 1. Objetivo
@@ -86,8 +87,8 @@ Decidido por David (D-CAT-07, 2026-12-14), a partir de lo que WL hace (MIN-CAT-0
 |---|---|---|---|
 | CAT-010 | El precio es un **decimal exacto con 2 decimales**, no negativo y con un máximo, y la base lo impone. **Viaja como texto**, no como número, y nunca pasa por coma flotante, ni al guardarlo ni al calcular con él. El máximo: el de WL, 99,999,999.99 (lectura por confirmar). | Prueba: precio negativo, con 3 decimales, mayor que el máximo o mandado como número, 422; escritura directa a la base con negativo, falla. | GEN-140. WL guarda decimal pero calcula en flotante y la base no tiene límite (MIN-CAT-011, riesgo R8): no se hereda |
 | CAT-011 | **«Sin precio» y «cuesta cero» son distintos:** vacío significa que el laboratorio aún no le puso precio; 0 significa que es gratis. | Prueba: un concepto sin precio y otro en 0 se leen distinto. | WL lo hace (MIN-CAT-011) |
-| CAT-012 | **Concepto sin precio en una orden:** la orden queda **«sin importe»**, avisa qué concepto falta y **no se puede aprobar** hasta ponerle precio. Nunca se guarda como total la suma de lo que sí tiene precio. El detalle es de ORD (ORD-043, ORD-074). | — (criterio en ORD) | Decidido por David (D-CAT-04, opción a). Corrige a WL, donde el total guardado suma solo lo que tiene precio (riesgo R3) |
-| CAT-013 | Cambiar un precio **no cambia** las órdenes ya guardadas. Cuándo una orden vuelve a tomar precios es de ORD. | — (criterio en ORD) | WL lo hace (MIN-CAT-029). Lectura por confirmar |
+| CAT-012 | **Concepto sin precio en una orden:** la orden queda **«sin importe»** y **no se puede aprobar** hasta ponerle precio. Nunca se guarda como total la suma de lo que sí tiene precio. Qué concepto falta lo ve solo quien tiene «ver precios»: a los demás, la marca, el aviso y el rechazo les llegan sin decir qué concepto es (CAT-016). El detalle es de la SPEC de ORD, todavía sin fusionar. | — (criterio en ORD) | Decidido por David (D-CAT-04, opción a). Corrige a WL, donde el total guardado suma solo lo que tiene precio (riesgo R3). Que no delate precios: hallazgo de `revisor-seguridad` (ronda 4); residuo aceptado: quien aprueba sin «ver precios» sabe que a la orden le falta importe, no de qué concepto |
+| CAT-013 | Cambiar un precio **no cambia** las órdenes ya guardadas. Cuándo una orden vuelve a tomar precios es de ORD. | — (criterio en ORD) | WL lo hace (MIN-CAT-029). Lectura del agente, por confirmar todavía |
 | CAT-014 | El precio que ve o usa cada quien lo entrega **el servidor**: el navegador nunca manda un precio de catálogo para una orden. | — (criterio en ORD) | GEN-140. En WL el personal con permiso puede mandar el importe (riesgo R1): no se hereda |
 | CAT-015 | Fijar precios **no pide comprobación extra**: bastan los permisos y queda en la bitácora (CAT-050). Cuando exista cuatro ojos (GEN-021), cada laboratorio podrá exigirlo para esta acción; hasta entonces no se construye. | Prueba: con los permisos, el cambio se guarda y deja su entrada. | Decidido por David (D-CAT-08: a ahora, b cuando exista cuatro ojos). GEN-021. WL no pide nada, ni bitácora |
 | CAT-016 | A quien no tiene «ver precios», el precio le llega como **«oculto»**, distinto de «sin precio»: no puede saber qué conceptos tienen precio ni cuáles no. Vale también para las respuestas de crear y editar. **Sin «ver precios» nadie cambia un precio:** crear o editar un concepto mandando cualquier campo de precio se rechaza, y editar otros campos **nunca** cambia ni borra el precio guardado. Sin el permiso tampoco se filtra ni se ordena por precio, y ninguna validación responde distinto según el concepto tenga precio o no; tampoco el rechazo al eliminar un segmento (CLI-044, D-CAT-11), que a quien no ve precios no le dice si fue por tener precios o por tener clientes. Las entradas de bitácora de precios (CAT-050) solo se muestran a quien tiene «ver precios». | Prueba: la misma lista con y sin el permiso; sin él, un concepto con precio y otro sin precio se ven iguales. Prueba con solo «gestionar catálogo»: crear con precio, 422; editar el nombre de un concepto con precio deja el precio igual. Prueba por operación de la tabla de la sección 2: 403 sin su permiso. | GEN-017. WL manda el precio vacío (MIN-CAT-024), que se confunde con «sin precio» (CAT-011) |
@@ -111,15 +112,15 @@ Decidido por David (D-CAT-07, 2026-12-14), a partir de lo que WL hace (MIN-CAT-0
 ### 3.5 Catálogo inicial (ola 1a)
 | ID | Requisito | Criterio de aceptación | Fuente |
 |---|---|---|---|
-| CAT-040 | **Catálogo inicial de un laboratorio nuevo:** se le ofrece la lista de conceptos de WL **sin ningún precio** (tampoco los cinco que WL deja en 0.00) como **plantilla que el laboratorio acepta o no**. Si no la acepta, empieza con el catálogo vacío. La plantilla vive en la instalación, no en una migración. | Prueba: aceptar la plantilla crea los conceptos sin precio; rechazarla deja el catálogo vacío. | Decidido por David (D-CAT-06, opción b, sin los cinco en 0.00). WL siembra la lista siempre, con cinco en 0.00 y sin ortodoncia (MIN-CAT-035). `AGENTS.md` §4: sin datos de ejemplo en migraciones. Quién acepta la plantilla y en qué momento: por confirmar todavía (lo fija LAB con el alta) |
-| CAT-041 | Ningún laboratorio nace **con precios**, tampoco en cero. Si hay catálogo inicial y su carga falla, el alta del laboratorio **falla entera**. | Prueba: un laboratorio nuevo no tiene ningún precio; con la carga fallando, no queda laboratorio. | Decidido por David (D-CAT-06). WL nace sin precios salvo cinco en 0.00 (MIN-CAT-035), y si la carga falla sigue en silencio (error E8): no se hereda. Toca el alta del laboratorio, que es de LAB (sección 8) |
+| CAT-040 | **Catálogo inicial de un laboratorio nuevo:** se le ofrece la lista de conceptos de WL **sin ningún precio** (tampoco los cinco que WL deja en 0.00) como **plantilla que el laboratorio acepta o no**. Si no la acepta, empieza con el catálogo vacío. Aceptarla vale **una sola vez y solo sobre un catálogo vacío**; solo inserta, nunca cambia conceptos que ya existan; la acepta quien tiene «gestionar catálogo» y queda en la bitácora. La plantilla no va en una migración; dónde vive lo fija el plan. | Prueba: aceptar la plantilla crea los conceptos sin precio; rechazarla deja el catálogo vacío; aceptarla dos veces, o con conceptos ya cargados, 409. | Decidido por David (D-CAT-06, opción b, sin los cinco en 0.00). WL siembra la lista siempre, con cinco en 0.00 y sin ortodoncia (MIN-CAT-035). `AGENTS.md` §4: sin datos de ejemplo en migraciones. Las condiciones de la aceptación (una vez, catálogo vacío, permiso): lectura del agente, por confirmar todavía. En qué momento se ofrece lo fija LAB |
+| CAT-041 | Ningún laboratorio nace **con precios**, tampoco en cero. Si la plantilla se acepta y su carga falla, **no se guarda nada de ella** (y si se cargara dentro del alta, el alta falla entera). | Prueba: un laboratorio nuevo no tiene ningún precio; con la carga fallando, no queda laboratorio. | Decidido por David (D-CAT-06). WL nace sin precios salvo cinco en 0.00 (MIN-CAT-035), y si la carga falla sigue en silencio (error E8): no se hereda. Toca el alta del laboratorio, que es de LAB (sección 8) |
 
 ### 3.6 Bitácora (ola 1a)
 | ID | Requisito | Criterio de aceptación | Fuente |
 |---|---|---|---|
-| CAT-050 | Quedan en la bitácora: alta, edición, desactivación, reactivación y eliminación de un concepto, y **todo cambio de precio** (base o de segmento) con el valor anterior y el nuevo: también **quitar** un precio de segmento (CAT-022), los precios que se pierden al eliminar un concepto (y al eliminar un segmento, si David elige D-CAT-11 b) y, si llega la carga masiva, cada precio que cambie. El valor anterior se lee en la misma operación que escribe el nuevo. Las cifras solo las ve quien tiene «ver precios». Si la entrada no se puede escribir, el cambio no ocurre. | Prueba: cada cambio deja su entrada; con la bitácora fallando no se guarda nada; la misma entrada sale con cifras a quien tiene «ver precios» y sin ellas a quien no. | GEN-120, GEN-122, AUD-011, AUD-035. WL no deja ningún rastro de los cambios de precio (riesgo R2). Que un cambio de precio cuente como «dinero» de GEN-120: lectura por confirmar |
+| CAT-050 | Quedan en la bitácora: alta, edición, desactivación, reactivación y eliminación de un concepto, y **todo cambio de precio** (base o de segmento) con el valor anterior y el nuevo: también **quitar** un precio de segmento (CAT-022), los precios que se pierden al eliminar un concepto y cada precio que cambie la carga masiva (CAT-052). El valor anterior se lee en la misma operación que escribe el nuevo. Las cifras solo las ve quien tiene «ver precios». Si la entrada no se puede escribir, el cambio no ocurre. | Prueba: cada cambio deja su entrada; con la bitácora fallando no se guarda nada; la misma entrada sale con cifras a quien tiene «ver precios» y sin ellas a quien no. | GEN-120, GEN-122, AUD-011, AUD-035. WL no deja ningún rastro de los cambios de precio (riesgo R2). Que un cambio de precio cuente como «dinero» de GEN-120: lectura por confirmar |
 | CAT-051 | **Listas y tamaños.** La lista de conceptos se entrega por páginas, con un tamaño máximo de página, y nunca se corta sin avisar. Código, nombre y descripción tienen longitud máxima (valores: los fija el plan). El catálogo no se cambia en modo acompañamiento ni cuando el laboratorio esté en un estado de solo lectura (GEN-005, LAB-030: pendiente). | Prueba: un laboratorio con más conceptos que una página los recibe todos al paginar; un nombre demasiado largo, 422; un tamaño de página mayor que el máximo, 422; en modo acompañamiento, cualquier cambio, 403. | Corrige a WL, que corta en 500 sin avisar (error E2). Solo lectura: WL lo hace (MIN-CAT-025) |
-| CAT-052 | **Carga masiva de precios desde archivo** (hoja de cálculo): agrega o cambia **precios base** de conceptos que ya existen, hasta 200 filas por archivo. Exige «gestionar catálogo» y «ver precios» (CAT-016). Una celda de precio que no sea un número limpio (por ejemplo «800 a 900») **rechaza esa fila y lo dice**; nunca se juntan sus cifras. Antes de guardar se muestra qué va a cambiar; se guarda todo o nada, y cada precio cambiado deja su entrada en la bitácora (CAT-050). No carga precios por segmento ni crea conceptos. | Prueba: una celda «800 a 900» rechaza la fila y no guarda 800900.00; la fila 201, 422; sin «ver precios», 403; con la bitácora fallando no se guarda nada. | Decidido por David (D-CAT-10, opción a: ola 1a, corrigiendo el fallo). WL la tiene con ese fallo (MIN-CAT-033, riesgo R9). «Todo o nada» y la vista previa: lectura del agente, por confirmar todavía |
+| CAT-052 | **Carga masiva de precios desde archivo:** agrega o cambia **precios base** de conceptos que ya existen, hasta 200 filas. Exige «gestionar catálogo» y «ver precios», y el permiso se comprueba antes de leer nada. No carga precios por segmento ni crea conceptos. **Cómo se lee el archivo:** lo lee el navegador; al servidor solo le llegan las filas (como mucho 200, con tope de tamaño de la petición) y **el servidor valida todo otra vez**, sin fiarse de la vista previa. Solo se acepta `.xlsx`; el servidor nunca abre el archivo. **Cada fila** se identifica por **tipo de trabajo y código**; si no coincide con exactamente un concepto activo del laboratorio, se rechaza (un código de otro laboratorio responde igual que uno inexistente). Dos filas del mismo concepto se rechazan las dos. **El precio** debe ser un número limpio: dígitos con hasta 2 decimales, dentro del rango de CAT-010; celda vacía, texto («800 a 900»), fórmula, fecha, notación científica o separadores de miles se rechazan, y nunca se juntan cifras ni se guarda un vacío como 0.00. Valen las mismas reglas que al guardar un precio a mano (CAT-007, CAT-008, CAT-010). **Qué se guarda si hay filas malas: pendiente de David** (como WL: se guardan las buenas y se informa de cada mala; o todo o nada); hasta entonces no se construye el guardado. Cada precio cambiado deja su entrada en la bitácora en la misma operación (CAT-050). Los mensajes de rechazo no repiten el texto de la celda en registros ni en la bitácora, y en pantalla se muestra escapado. Hay un tope de cargas por minuto. | Prueba: «800 a 900» rechaza la fila y no guarda 800900.00; celda vacía no guarda 0.00; el mismo código en dos tipos sin decir el tipo, fila rechazada; fila repetida, las dos rechazadas; la fila 201 o una petición más grande que el tope, 422 o 413 sin procesarla; solo «gestionar catálogo», 403; código de otro laboratorio, mismo rechazo que uno inexistente; con la bitácora fallando no se guarda nada; modo acompañamiento, 403. | Decidido por David (D-CAT-10, opción a: ola 1a, corrigiendo el fallo). WL la tiene: lee el archivo en el navegador, empareja por código y luego por nombre, y guarda las filas válidas (MIN-CAT-033, riesgo R9). Lo demás (dónde se lee, cómo se identifica la fila, qué es un número limpio, topes): lectura del agente tras los hallazgos de la ronda 4, **por confirmar todavía** |
 
 ### 3.7 Pendiente o fuera de la ola 1a
 | ID | Requisito | Fuente |
@@ -127,7 +128,7 @@ Decidido por David (D-CAT-07, 2026-12-14), a partir de lo que WL hace (MIN-CAT-0
 | CAT-060 | **Impuestos y moneda:** los precios son **importes en pesos, tal como se capturan**, como hoy; el sistema no les suma ni les quita impuestos. **Pendiente ligado a la facturación electrónica:** cuando llegue, cada laboratorio declarará si sus precios incluyen IVA. No se construye nada de impuestos y no va como pregunta al cliente por ahora. | Decidido por David (D-CAT-09, opción a, 2026-12-14). WL no sabe si sus precios llevan IVA y no usa moneda en el precio (MIN-CAT-012; dudas D1, D2, D8) |
 | CAT-061 | **Vigencia programada de precios** («a partir del día 1 cuesta X»): no entra en la ola 1a y se pregunta al cliente si la necesita. El historial de cambios queda en la bitácora (CAT-050). | Decidido por David (D-CAT-12, opción a). WL no lo tiene (duda D7) |
 | CAT-062 | **Carga masiva desde archivo:** entra en la ola 1a: CAT-052. | D-CAT-10 |
-| CAT-063 | **Asistente de configuración** del catálogo: no entra en la ola 1a (lectura por confirmar: es una ayuda de pantalla, no una regla). | WL (MIN-CAT-034) |
+| CAT-063 | **Asistente de configuración** del catálogo: no entra en la ola 1a (lectura del agente, por confirmar todavía: es una ayuda de pantalla, no una regla). | WL (MIN-CAT-034) |
 | CAT-064 | **Precios por clínica:** ola 2, con CLN. | GEN-007, GEN-028 |
 | CAT-065 | **Tiempos de entrega, estaciones y rutas:** el catálogo no los define (tampoco en WL). Los minutos por concepto para el calendario de carga son de ORD o PRO. | WL (minado, §4.7) |
 
@@ -144,7 +145,7 @@ Decidido por David (D-CAT-07, 2026-12-14), a partir de lo que WL hace (MIN-CAT-0
 ## 5. Casos de error
 Forma: `{ error: { codigo, mensaje } }`. Sin sesión, 401. Sin permiso, 403. Concepto o segmento de otro laboratorio
 o inexistente, 404. Datos inválidos (categoría fuera de lista, precio negativo o mal formado, tipo desconocido), 422.
-Código repetido o concepto en uso al eliminar, 409. Bitácora sin escribir: 500 y el cambio no ocurre.
+Código repetido, concepto en uso al eliminar, segmento con precios al eliminarlo (sin decir cuántos; quien ve los clientes de un segmento vacío puede deducir que tiene precios: residuo aceptado) o plantilla ya aceptada, 409. Carga masiva: fila inválida, rechazo de esa fila con su motivo; más de 200 filas, 422. Bitácora sin escribir: 500 y el cambio no ocurre.
 
 ## 6. Fuera de alcance
 - El cálculo del importe de una orden, el orden en que entran precio de segmento, descuento del cliente y urgencia, el
@@ -181,25 +182,29 @@ recomendación del agente, que en la 09 **no** es lo decidido.
 | D-CAT-12 | **Vigencia programada** de precios | No existe | (a) No en la ola 1a, y preguntar al cliente si la necesita; (b) ola 1a | Sin ella, un cambio de precios se captura el mismo día que entra en vigor | **(a)** |
 
 ## 8. Para la sesión principal
-- **Fila de la tabla §5 de la SPEC general:** CAT, `SPEC-CATALOGO.md`, depende de LAB y CLI, ola 1a, aprobada (David,
-  2026-12-14); la etapa la marca la sesión principal.
+- **Fila de la tabla §5 de la SPEC general:** CAT, `SPEC-CATALOGO.md`, depende de LAB y CLI, ola 1a. Estado: David dio
+  su aprobación el 2026-12-14 condicionada a una ronda limpia y al CI; la ronda 4 no salió limpia, así que **todavía
+  no está aprobada**. La etapa la marca la sesión principal.
 - **Permisos nuevos para la plantilla de roles (ACC-044):** «gestionar catálogo» y «ver precios», con los roles de la
   sección 2. Regla de David del 2026-12-14: en la ola 1a basta con sumarlos a la plantilla; el mecanismo para
-  laboratorios que ya existen, a más tardar al cierre de la ola 1b.
-- **ORD:** recibe la regla de «sin importe» (CAT-012), los riesgos R1 y R3 del minado, que la orden apunte al concepto
-  por identificador (CAT-031) y el modelo «trabajo × material» (CAT-005), que se cierra con D-ORD-29.
-- **LAB:** el alta de un laboratorio ofrece la plantilla del catálogo (CAT-040) y, si se acepta y su carga falla,
-  el alta falla entera (CAT-041).
+  laboratorios que ya existen, a más tardar al cierre de la ola 1b. Ese plazo falta escribirlo en ACC-044.
+- **ORD** (su SPEC aún no está en `dev`): recibe la regla de «sin importe» (CAT-012), los riesgos R1 y R3 del
+  minado, que la orden apunte al concepto por identificador (CAT-031) y el modelo «trabajo × material» (CAT-005).
+- **LAB:** en qué momento se ofrece la plantilla del catálogo (CAT-040, CAT-041).
 - **CLI:** CLI-044 (eliminar un segmento) se cierra con CAT-024; quien tiene «ver precios» lee el nombre del segmento
   junto al precio (sección 2), aunque CLI-041 reserve la lista de segmentos.
 - **AUD-023:** los cambios de precio y los tipos de CAT-050 entran en la lista cerrada de la bitácora.
 - **MIG:** qué hacer con `implanto` y sus filas históricas (CAT-003); los cinco precios en 0.00 de WL no se traen
   como precio (CAT-041).
-- **`docs/LISTA-ARRANQUE.md`:** ninguna fila nueva. Los precios no tienen valor de fábrica, pero un laboratorio
-  opera sin ellos: sus órdenes quedan «sin importe» y no se aprueban (CAT-012).
-- **Pendiente con dueño (David), ligado a la facturación electrónica:** si los precios de cada laboratorio incluyen
-  IVA (CAT-060). No es pregunta al cliente por ahora.
-- **Candidata a `docs/PREGUNTAS-CLIENTE.md`:** vigencia programada de precios (D-CAT-12).
+- **`docs/LISTA-ARRANQUE.md`, fila propuesta:** «Precios del catálogo»: no tienen valor de fábrica y cada laboratorio
+  los captura antes de operar. Si faltan, **rechaza**: la orden queda «sin importe» y no se puede aprobar (CAT-012).
+- **`docs/AMENAZAS.md`, propuesta:** anotar como riesgo aceptado que cambiar precios no pide comprobación extra
+  (D-CAT-08) y que la carga masiva cambia hasta 200 de una vez; queda la bitácora.
+- **Pendiente ligado a la facturación electrónica:** si los precios de cada laboratorio incluyen IVA (CAT-060;
+  David, 2026-12-14). No es pregunta al cliente por ahora.
+- **`docs/PREGUNTAS-CLIENTE.md`, fila propuesta:** si el cliente necesita vigencia programada de precios (D-CAT-12,
+  opción a: «preguntar al cliente»).
+- **Decisión pendiente de David:** en la carga masiva, si hay filas malas, ¿se guardan las buenas (como WL) o nada?
 
 ## 9. Registro de cambios
 - 0.1 (2026-12-13): borrador local del carril B, escrito mientras David decide el paquete D-CLI. Sin `revisor-spec`.
@@ -216,3 +221,7 @@ recomendación del agente, que en la 09 **no** es lo decidido.
   confirma las lecturas. Cambios de fondo: tipos de trabajo (CAT-003), «sin importe» (CAT-012), catálogo inicial
   como plantilla sin precios (CAT-040), eliminar segmento con precios (CAT-024), importes en pesos sin impuestos
   (CAT-060), carga masiva en la ola 1a (CAT-052). Ronda 4 de revisores autorizada por David sobre estos cambios.
+- 0.7 (2026-12-14): ronda 4 de revisores: 3 importantes de `revisor-spec` y 3 de `revisor-seguridad`, corregidos
+  en el texto: carga masiva (cómo se lee el archivo, cómo se identifica la fila, número limpio, y «qué se guarda»
+  como pendiente de David); la confirmación de David se acota a sus nueve lecturas; fila propuesta de
+  LISTA-ARRANQUE; «sin importe» sin delatar precios. **Falta una ronda 5, que necesita el OK de David.**
