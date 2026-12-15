@@ -1,7 +1,8 @@
 # Plan de despliegue de staging
 
 - **Estado:** borrador para decisión de David. **Nada de este plan está decidido ni ejecutado.**
-- **Fecha:** 2026-12-13 · **Autor:** carril D (documentos), por encargo de David (2026-12-13).
+- **Fecha:** 2026-12-13; ampliado el 2026-12-14 con las secciones 4.12 y 4.13 · **Autor:** carril D (documentos), por
+  encargo de David (2026-12-13 y 2026-12-14).
 - **Qué es:** solo investigación y documento. No se ejecutó `gcloud`, no se creó ninguna cuenta ni recurso y no se
   contrató nada. Tampoco se tocó código.
 - **Riesgo del plan:** alto (`AGENTS.md` §1: despliegue, infraestructura y autenticación). Lleva las dos auditorías
@@ -9,7 +10,9 @@
 - **Cumple o prepara:** GEN-132 (conexión cifrada y verificada), GEN-150 (secretos), GEN-170 y GEN-172 a GEN-175 (respaldos; GEN-171, restaurar un solo laboratorio, sigue pendiente en ADR-0006 y
   este plan no lo prueba),
   GEN-033 (freno de intentos); ADR-0001, ADR-0002, ADR-0006, ADR-0007 y ADR-0008; filas 4, 5 y 6 de
-  `docs/LISTA-ARRANQUE.md`; defensa 3 de `docs/AMENAZAS.md`; decisiones D4, D7 y D8 del plan de cimientos.
+  `docs/LISTA-ARRANQUE.md`; defensa 3 de `docs/AMENAZAS.md`; decisiones D4, D7 y D8 del plan de cimientos. Desde el
+  2026-12-14 trae además el dato para el ADR del almacenamiento (SPEC de ARC: ARC-003 a ARC-006, ARC-013, ARC-053,
+  ARC-056, D-ARC-04, D-ARC-06 y D-ARC-12) y lo que el plan de P5 dejó para el despliegue (secciones 6, 12 y 14 de ese plan).
 
 ## Cómo leer este documento
 
@@ -17,7 +20,7 @@ Cada dato de un proveedor lleva una marca y un número de fuente entre corchetes
 
 | Marca | Significa |
 |---|---|
-| **✔** | Leído en la página oficial y **verificado el 2026-12-13** |
+| **✔** | Leído en la página oficial y **verificado el 2026-12-13** (en las secciones 4.12 y 4.13, **el 2026-12-14**) |
 | **(buscador)** | Solo se vio el resumen del buscador; la página oficial no cargó. **No verificado** |
 | **(lectura)** | Conclusión del agente a partir de datos verificados. No lo dice la documentación tal cual |
 | **NV** | **No verificado**: la documentación no lo dice o no se pudo leer. Hay que medirlo o confirmarlo |
@@ -60,6 +63,8 @@ Staging **nunca** lleva datos reales de laboratorios ni de pacientes (`AGENTS.md
 | 9 | Respaldos | Los de ADR-0006, y en staging se hace **el simulacro** que ese ADR dejó pendiente | menos de 2 |
 | 10 | Staging y producción | Un proyecto de Google por ambiente, más uno aparte para respaldos y registros | 0 |
 | 11 | GitHub y CI | Pasar a Pro **al crear staging**; CI completo sobre el commit que se despliega | ~4 (NV) |
+| 12 | Almacén de archivos de órdenes (dato para su ADR) | Cloud Storage en Querétaro, privado, con una cuenta que no puede borrar ni sobrescribir, versiones y borrado suave. Modelos de 80 MiB: **por trozos a través de la aplicación** | menos de 1 |
+| 13 | Lo que pide el plan de P5 | Trabajo de fondo con Cloud Scheduler en staging (y CPU siempre asignada en producción); inicio de sesión con 2 GiB y cola de 35 hasta medir; token de identidad pedido al servidor de metadatos | ~0 en staging (unos 53 más si se enciende la CPU siempre asignada) |
 
 **Costo total estimado de staging: de 40 a 65 USD al mes** (unos 65 con lo que recomiendo), y hasta unos 95 si se deja una instancia siempre
 encendida de cada servicio. Es más que los 30 a 40 que estimó ADR-0001, porque ese cálculo no contaba el balanceador,
@@ -102,6 +107,11 @@ buscador; todos se confirman en staging):
 | D-STG-9 | **Tamaño de la base de staging** | (a) `db-f1-micro`; (b) `db-g1-small`; (c) 1 vCPU dedicada | **(b)** |
 | D-STG-10 | **Cómo se crea la infraestructura** | (a) guía de comandos que se corre paso a paso con tu OK; (b) Terraform | **(a)** para staging; (b) pide una herramienta nueva |
 | D-STG-11 | **El primer operador en staging.** Hoy el paso que lo crea solo corre en local (`db/instalar.ts`, paso 3) | Sin opciones todavía: falta diseñarlo | **Pregunta abierta** (sección 11) |
+| D-STG-12 | **Cómo se sube un modelo 3D de hasta 80 MiB** (sección 4.12). La decisión formal es del ADR del almacenamiento | (a) por trozos a través de la aplicación; (b) HTTP/2 de punta a punta; (c) subida directa al almacén con verificación posterior | **(a)**; (c) cambia ARC-004 y ARC-030 |
+| D-STG-13 | **Cómo se protege y se copia el almacén de archivos** (sección 4.12) | (a) versiones y borrado suave; (b) además, réplica en el proyecto de respaldos; (c) además, retención bloqueada; (d) copia fuera de México | **(a)** en staging, **(b)** en producción |
+| D-STG-14 | **Cifrado en reposo del almacén de archivos** (sección 4.12) | (a) el de Google, que viene siempre; (b) llave propia en Google | **(a)** en staging; para producción, junto con D-STG-6 |
+| D-STG-15 | **Trabajo después de responder** (sección 4.13) | (A) CPU siempre asignada con una instancia mínima; (B) solo instancia mínima; (C) Cloud Scheduler cada minuto; (D) hacerlo antes de responder | **(C)** en staging, **(A)** en producción |
+| D-STG-16 | **Tamaño del servicio de inicio de sesión y de su cola de contraseñas** (sección 4.13) | (a) 1 GiB y cola de 17; (b) 2 GiB y cola de 35; (c) 3 GiB y cola de 50; (d) 2 vCPU, 4 GiB y cola de 50 | **(b)** en staging, y medir antes de fijar producción |
 
 ---
 
@@ -669,7 +679,7 @@ acceso público a un servicio, y los tres servicios lo necesitan detrás del bal
 | 1 | **Cuenta de facturación** de Google Cloud (tarjeta) y el OK a cada recurso pagado | `AGENTS.md` §7 | Antes del paso S6 |
 | 2 | **Dominio**: cuál es (o comprarlo) y quién maneja su DNS | Certificado, cookies, llaves de acceso, correo, y la organización | Antes del paso S6 |
 | 3 | **La cuenta de Google** que será dueña (con segundo factor) | Único Owner | Antes del paso S6 |
-| 4 | Decisiones D-STG-1 a D-STG-11 | Sección 3 | Antes del paso S1 |
+| 4 | Decisiones D-STG-1 a D-STG-16 | Sección 3 | Antes del paso S1 (D-STG-12 a D-STG-14, antes del ADR del almacenamiento) |
 | 5 | Cuenta en el proveedor de correo elegido | D7 | Antes del paso S9 |
 | 6 | Montos de las alertas de presupuesto y **quién recibe las alertas** | Secciones 4.3 y 5 | Antes del paso S6 |
 | 7 | OK para la dependencia nueva del conector (y la del correo, si aplica) | `AGENTS.md` §2.3 | Paso S1 |
@@ -709,6 +719,301 @@ repositorio las salta; lo señaló `revisor-seguridad`). Los ajustes del reposit
 
 Cuántos minutos gasta cada corrida completa no se midió aquí: lo sabe la sesión principal.
 
+### 4.12 Almacén de los archivos de órdenes (SPEC de ARC; dato para el ADR del almacenamiento)
+
+**Agregado el 2026-12-14, por encargo de David. Fuentes consultadas ese día** (sección 13, grupo «Almacén»).
+
+**Qué es esta sección y qué no.** La SPEC de ARC (aprobada el 2026-12-14) no elige proveedor: lo decide el **ADR del
+almacenamiento**, con su auditoría y el OK de David (D-ARC-06). Aquí va el dato que ese ADR necesita y la
+recomendación del agente. Como ADR-0001 ya puso todo en Google Cloud, región México, lo que se investigó es **Cloud
+Storage en Querétaro**. No se investigó otro proveedor.
+
+**Lo que pide la SPEC** (sin cambiar nada de ella):
+
+| Pide | De dónde sale |
+|---|---|
+| Almacén privado; solo el servidor habla con él | ARC-004 |
+| El destino sale de la configuración; un archivo nunca se sobrescribe | ARC-005 |
+| Cifrado en tránsito y **en reposo** | ARC-006, D-ARC-06 |
+| La cuenta de la aplicación **no puede borrar** | ARC-053 |
+| Mismos objetivos de respaldo que la base y restaurar **un solo laboratorio** | D-ARC-12, GEN-170 a GEN-173 |
+| El lugar de cada archivo empieza por su laboratorio | ARC-003 |
+| Poder listar lo guardado sin registro | ARC-056 |
+| Modelos 3D de hasta 80 MiB; la descarga pasa siempre por la aplicación | ARC-013, D-ARC-04 |
+
+**Datos:**
+- Cloud Storage existe en Querétaro (`NORTHAMERICA-SOUTH1`) ✔ [ST1]. La misma tabla advierte, para esa región, que
+  ante un desastre los datos guardados ahí «pueden perderse» ✔ [ST1]: una sola región no protege de la pérdida de la
+  región. México tiene una sola región de Google; si existe una pareja de regiones que incluya Querétaro: **NV**.
+- **Cifrado en reposo:** Cloud Storage cifra siempre lo que guarda, con AES-256, sin costo y sin configurar nada
+  ✔ [ST2]. Que no se pueda apagar: la página no lo dice con esas palabras (**NV**). Llave propia: Cloud KMS existe en
+  `northamerica-south1` ✔ [ST2]; su precio: **NV** (la página no cargó).
+- **Privado:** la «prevención de acceso público» impide exponer el almacén o sus objetos, y el «acceso uniforme»
+  apaga los permisos objeto por objeto y deja solo los de IAM ✔ [ST7].
+- **Sin sobrescritura y sin borrado, por permisos:** el rol «creador de objetos» permite crear y **no** permite ver,
+  borrar ni sobrescribir ✔ [ST5]. Sobrescribir un objeto exige el permiso de borrar ✔ [ST5]. El rol «lector de
+  objetos» da leer y listar ✔ [ST5].
+- **Sin sobrescritura, segunda capa:** una subida puede llevar la condición «solo si no existe un objeto con ese
+  nombre»; si existe, falla con 412 ✔ [ST5].
+- **Versiones:** con las versiones encendidas, cada reemplazo o borrado conserva la versión anterior, que se cobra
+  igual que la vigente; se restaura copiándola ✔ [ST3].
+- **Borrado suave:** lo borrado se puede recuperar durante 7 días por defecto, ajustable de 3 a 90; en ese plazo se
+  sigue cobrando ✔ [ST3]. Hay **restauración en bloque** con un patrón de nombres y un rango de fechas ✔ [ST3]. Si
+  quien tiene permiso de borrar puede saltarse ese plazo: **NV**.
+- **Retención bloqueada:** impide borrar o reemplazar antes de una fecha; bloquearla **no tiene vuelta atrás**
+  ✔ [ST4].
+- **Réplica a otro almacén:** copia lo nuevo y lo cambiado, sin plazo garantizado; **no** copia los borrados ni las
+  versiones anteriores ✔ [ST8]. Que funcione entre proyectos, y su precio: **NV**.
+- **Huella:** Cloud Storage guarda CRC32C y MD5 ✔ [ST8]. No se encontró SHA-256 propio (**NV**): la huella de ARC-022
+  la calcula y la guarda la aplicación.
+- Tamaño máximo de un objeto: 5 TiB ✔ [ST9].
+- **Precio de guardar:** desde unos 0.02 USD por GiB al mes (buscador) [ST10]; la página oficial no cargó y el precio
+  de Querétaro es **NV**. Operaciones: fracciones de centavo por cada mil (buscador) [ST10].
+- **Precio del tráfico:** subir datos no se cobra ✔ [N1]. Leer dentro de la misma región no se cobra ✔ [ST1]. Salida
+  a internet desde Norteamérica: 0.12 USD por GiB hasta 1 TiB al mes, con el primer GiB gratis ✔ [N1]. El balanceador
+  cobra además 0.008 USD por GiB que pasa, de entrada y de salida ✔ [N1]. Que Cloud Run pague exactamente esas
+  tarifas es (lectura).
+
+#### Configuración propuesta del almacén
+
+| Tema | Propuesta | Cumple |
+|---|---|---|
+| Dónde | Un almacén por ambiente, en Querétaro, en el proyecto del ambiente | ARC-004, ARC-005 |
+| Privado | Prevención de acceso público **forzada** y acceso uniforme | ARC-004 |
+| Cuenta de la API | Solo «creador de objetos» y «lector de objetos» **sobre ese almacén**. Sin permiso de borrar: tampoco puede sobrescribir | ARC-005, ARC-053 |
+| Segunda capa | Cada subida lleva la condición «solo si no existe» | ARC-005 |
+| Nombres | Los pone el servidor: laboratorio, una barra y un identificador aleatorio | ARC-003 |
+| Revisión de lo guardado sin registro | Una tarea aparte, con su propia cuenta de solo lectura | ARC-056 |
+| Quién puede borrar | Nadie de la aplicación. Solo David, como dueño del proyecto, hasta que se decida el plazo de conservación | ARC-053 |
+| Conexión | HTTPS con certificado verificado, sin opción de apagarlo | ARC-006 |
+
+**Una propiedad que ayuda a restaurar** (lectura): como la aplicación nunca borra ni sobrescribe contenido, la base
+restaurada a cualquier momento apunta a objetos que siguen existiendo. Restaurar un laboratorio es restaurar sus
+filas (GEN-171, pendiente en ADR-0006) y, solo si alguien borró objetos por fuera de la aplicación, recuperar los de
+su carpeta. Esto deja de valer el día que exista el borrado físico (ARC-053, pendiente).
+
+#### D-STG-13: cómo se protege y se copia el almacén
+
+| Opción | Costo al mes (staging) | Riesgo |
+|---|---|---|
+| **(a) Versiones y borrado suave** en el mismo almacén | menos de 1 | Protege de un borrado o reemplazo por error, y permite restaurar la carpeta de un laboratorio. **No** protege si se pierde la región ni si se borra el proyecto |
+| (b) Lo de (a) **más una réplica** en el proyecto de respaldos | menos de 2 (NV) | La réplica no tiene plazo garantizado, así que no se puede prometer «pérdida máxima de 15 minutos» (GEN-170) para un archivo recién subido. Sigue en la misma región |
+| (c) Lo de (b) con **retención bloqueada** | igual | No tiene vuelta atrás y choca con la purga de un laboratorio (LAB-051) y con el plazo de conservación, que sigue pendiente (ARC-053) |
+| (d) Copia fuera de México | NV | Datos de pacientes fuera del país: no se decide sin el asesor legal (GEN-131) |
+
+**Recomendación: (a) en staging y (b) en producción**, igual que la base (ADR-0006: copia en otro proyecto, misma
+región). (c) no, mientras el plazo de conservación esté sin decidir. El plazo del borrado suave es pregunta
+(P-STG-10). **Lo que ninguna opción dentro de México resuelve:** la pérdida de la región entera; es el mismo límite
+que ya tiene la base y se le lleva al asesor junto con D-STG-6.
+
+**En staging se prueba** (mediciones 15 y 16): que la cuenta de la API no puede borrar ni sobrescribir, y un
+simulacro de borrar por fuera la carpeta de un laboratorio de ejemplo y restaurarla en bloque sin tocar la de otro.
+
+#### D-STG-14: cifrado en reposo del almacén
+
+| Opción | Costo al mes | Riesgo |
+|---|---|---|
+| **(a) El cifrado de Google, que viene siempre** | 0 | Las llaves las maneja Google |
+| (b) Llave propia en Cloud KMS, en Querétaro | NV (centavos por llave, según se recuerda; sin verificar) | Si la llave se desactiva o se pierde, **ningún archivo se puede leer**. Más piezas que cuidar |
+
+**Recomendación: (a) en staging.** Para producción es la misma decisión que D-STG-6 (cifrado de la copia de la
+base): se decide una sola vez, con el asesor. Las dos opciones cumplen D-ARC-06.
+
+#### D-STG-12: cómo se sube un modelo 3D de hasta 80 MiB
+
+**Datos de Cloud Run y del balanceador:**
+- Una petición HTTP/1 a Cloud Run admite **32 MiB como máximo, por petición**; con un servidor HTTP/2 no hay límite
+  ✔ [R10].
+- Para HTTP/2 de punta a punta el contenedor tiene que atender HTTP/2 sin cifrar (h2c) y el servicio lo declara; si
+  no, Cloud Run baja la petición a HTTP/1 ✔ [R11]. Que entonces aplique el límite de 32 MiB es (lectura).
+- Si el balanceador global habla HTTP/2 con un servicio de Cloud Run: **NV**. Si el balanceador limita el tamaño del
+  cuerpo: **NV** (no aparece en su página de límites).
+- Una **respuesta** HTTP/1 también tiene el máximo de 32 MiB, salvo que se mande por partes («chunked») ✔ [R10].
+  **Afecta a las descargas:** un modelo de 80 MiB tiene que salir de la API por partes, nunca armado entero.
+- Tiempo máximo de una petición: 5 minutos por defecto, ampliable hasta 60 ✔ [R13].
+- Lo que un contenedor escribe a disco **cuenta como memoria** de la instancia ✔ [R10]: un archivo de 80 MiB no se
+  puede guardar «en disco» mientras se comprueba. Coincide con ARC-011 y ARC-016.
+- Cloud Armor revisa como mucho los primeros 64 kB del cuerpo y no limita su tamaño ✔ [C-A1].
+- Subida reanudable de Cloud Storage: trozos en múltiplos de 256 KiB; la sesión dura hasta una semana; **la dirección
+  de la sesión vale como credencial**: quien la tenga sube sin identificarse ✔ [ST6].
+- Dirección firmada: vale como máximo 7 días y solo sirve por una de las dos interfaces del almacén ✔ [ST6]. Que se
+  le pueda exigir un tamaño máximo o un tipo de contenido: **NV** (no se encontró en las páginas leídas).
+
+| | (a) Por trozos a través de la aplicación | (b) HTTP/2 de punta a punta | (c) Subida directa al almacén y verificación posterior |
+|---|---|---|---|
+| Cómo es | El navegador parte el archivo en trozos menores de 32 MiB. Cada trozo es una petición normal a la API, que lo pasa al almacén | Una sola petición de 80 MiB a la API, que la va pasando al almacén | La API autoriza y entrega una dirección del almacén; el navegador sube directo; después la API comprueba el contenido |
+| Qué cambia de la SPEC | Nada | Nada | **ARC-004 y ARC-030** (lo dice ARC-013): necesita el OK de David |
+| Un solo origen (ADR-0007) | Se conserva | Se conserva | El navegador habla con un segundo dominio: cambia la política de contenido |
+| Sesión, permiso y antifalsificación | En **cada** trozo | Una vez, al empezar | Una vez, antes de subir. Después, quien tenga la dirección sube sin sesión, hasta que venza |
+| Si se corta la red | Sigue desde el último trozo | Empieza de cero | Sigue, si se usa la subida reanudable |
+| De qué depende que funcione | De nada sin verificar: usa HTTP/1 | De **dos datos sin verificar**: HTTP/2 entre el balanceador y Cloud Run, y que el servidor de la API atienda h2c | De que el tamaño máximo se pueda imponer en la dirección (**NV**). Si no, alguien con la dirección podría subir hasta 5 TiB |
+| Trabajo de construcción | El mayor: lleva la cuenta de cada subida a medias en la base | El menor en la aplicación; cambia el protocolo de todo el servicio | Intermedio; suma permisos de origen cruzado y reglas para lo rechazado |
+| Tiempo máximo | Cada trozo, dentro de los 5 minutos | 80 MiB en 5 minutos pide unos 2.2 Mbps de subida sostenidos; habría que ampliarlo | No aplica a la API |
+| Costo por subida de 80 MiB | ~0.0006 USD (paso por el balanceador) | ~0.0006 USD | 0 por el balanceador |
+| Contenido rechazado | La API deja de pasar trozos; queda una subida a medias en el almacén | Igual | El archivo completo queda en el almacén, y la aplicación no puede borrarlo |
+
+**El costo no decide:** las tres cuestan centavos. Subir no paga salida de datos. **La descarga es igual en las
+tres**, porque siempre pasa por la aplicación (D-ARC-04): unos 0.128 USD por GiB (salida a internet más paso por el
+balanceador), es decir, **cerca de 1 centavo por cada descarga de 80 MiB**. Ejemplo: mil descargas de 80 MiB en un
+mes son unos 78 GiB, cerca de 10 USD. En staging es prácticamente 0.
+
+**Recomendación del agente para el ADR: (a), por trozos a través de la aplicación.** No cambia la SPEC ni el origen
+único, comprueba la sesión en cada trozo, aguanta cortes de red y no depende de nada sin verificar. **(b) queda como
+alternativa** si la medición 13 muestra que HTTP/2 llega de punta a punta: es menos código, pero reinicia la subida
+entera ante un corte. **(c) no la recomiendo:** cambia dos reglas recién aprobadas y reparte una credencial al
+navegador, a cambio de ahorrar fracciones de centavo.
+
+**Lo que el ADR tiene que resolver, sea cual sea la forma** (ARC-013 ya lo pide; aquí van los datos):
+
+1. **Dónde espera el contenido mientras se comprueba.** No puede ser el disco del contenedor (es memoria).
+   Propuesta: una carpeta o un almacén «de entrada» que ninguna ruta de descarga lee.
+2. **Qué pasa con lo rechazado y con las subidas a medias.** La cuenta de la aplicación no puede borrar (ARC-053).
+   Cloud Storage tiene reglas que borran solas por antigüedad (**NV**: no se leyó esa página hoy). Usarlas sería un
+   borrado físico, aunque no lo haga la aplicación: es pregunta para David (P-STG-12).
+3. **La huella al entregar (ARC-022) frente a la descarga por partes.** La huella de un archivo de 80 MiB solo se
+   conoce al terminar de leerlo, y para entonces ya se habría mandado. O se lee dos veces (primero se comprueba,
+   después se manda; leer dentro de la región no se cobra), o se cambia cómo se comprueba. Lo decide el ADR.
+4. **La dirección de la sesión de subida es una credencial** [ST6]: no sale del servidor ni llega a los registros.
+5. **El tope de 10 subidas por minuto (ARC-024)** cuenta archivos, no trozos: el ADR lo deja escrito.
+6. Una biblioteca para la subida por trozos sería una dependencia nueva: `buscar-antes-de-construir` y OK de David
+   (`AGENTS.md` §2.3).
+
+**Costo del almacén en staging: menos de 1 USD al mes** (pocos GiB de archivos de ejemplo).
+
+### 4.13 Lo que el plan de P5 dejó para este plan
+
+**Agregado el 2026-12-14, por encargo de David.** El plan de P5 (`docs/planes/cimientos-p5-inicio-sesion.md`,
+secciones 6, 12 y 14) deja tres cosas al plan de despliegue. Nada de esto cambia lo que P5 decidió; los números de P5
+que se citan son los suyos.
+
+#### D-STG-15: el trabajo que ocurre después de responder
+
+**Qué trabajo es.** En `labden-auth`: mandar el correo de recuperación, vaciar la bandeja de avisos cada 5 segundos
+(propuesta de P5) y purgar lo vencido. En `labden-api`: escribir el aviso en la bandeja justo después de responder
+(P5, sección 6: va «fuera de línea» para que la respuesta no delate la detección).
+
+**Datos:**
+- Con el cobro por petición (el que viene por defecto), **la CPU solo se asigna mientras se atiende una petición**
+  ✔ [R12]. El trabajo que queda para después de responder no tiene CPU garantizada, y una instancia sin peticiones
+  se puede apagar en cualquier momento ✔ [R12].
+- Con el **cobro por instancia** la CPU está asignada toda la vida de la instancia, haya o no peticiones ✔ [R12].
+- Una **instancia mínima** con cobro por petición cobra una tarifa reducida mientras espera ✔ [R12]; que tenga CPU
+  para trabajar entre peticiones no lo dice, y por lo anterior se entiende que no (lectura).
+- Precio del cobro por instancia: 0.000018 USD por vCPU-segundo y 0.000002 por GiB-segundo (buscador) [R14]. Una
+  instancia de 1 vCPU y 1 GiB encendida todo el mes: **unos 53 USD** (cálculo del agente). La página oficial no cargó
+  hoy: **NV**.
+- **Cloud Scheduler no está en Querétaro** ✔ [SC1], y Cloud Tasks tampoco ✔ [SC4]. Las tareas programadas de Cloud
+  Run usan Cloud Scheduler ✔ [SC2]. El trabajo programado se crea en otra región (por ejemplo, una de Estados
+  Unidos) y llama al servicio de Querétaro (lectura).
+- Cloud Scheduler cuenta como tráfico **interno** para Cloud Run si está en el mismo proyecto y llama a la dirección
+  `*.run.app` ✔ [R4]. Manda un token de identidad de Google con la cuenta de servicio que se le indique ✔ [SC2].
+- Frecuencia: el ejemplo más corto de la documentación es una vez por minuto ✔ [SC1]. Espera hasta 30 minutos por
+  la respuesta ✔ [SC1].
+- Precio: 0.10 USD por trabajo al mes, con 3 gratis por cuenta de facturación (buscador) [SC3].
+
+| Opción | Costo al mes | Riesgo |
+|---|---|---|
+| **A. Cobro por instancia, con 1 instancia mínima** en `labden-auth` | ~53 (1 vCPU, 1 GiB; buscador) | Ninguno técnico: todo corre como lo escribió P5, cada 5 segundos. Es lo más caro |
+| B. Solo instancia mínima, con cobro por petición | ~10 | **No resuelve**: sin peticiones no hay CPU. Solo quita el arranque en frío |
+| **C. Cloud Scheduler cada minuto**, con cobro por petición | ~0 | La bandeja se vacía cada minuto y no cada 5 segundos: una sesión robada puede seguir viva hasta un minuto más. El correo que se manda después de responder puede tardar hasta la siguiente petición. El trabajo vive en una región de Estados Unidos (solo dispara una llamada, sin datos). Una ruta interna nueva que hay que proteger |
+| D. Hacer el trabajo antes de responder | 0 | Cambia el diseño de P5 (el tiempo de respuesta delataría si una cuenta existe). No es de este plan. **No evaluado** |
+
+**Recomendación: C en staging y A en producción**, y antes de producción una semana de staging con A para medirla
+(unos 12 USD). Con C, la ruta que llama Cloud Scheduler vive en `/interno/*` y se verifica **igual que las demás**:
+firma, emisor, vencimiento, audiencia y correo de la cuenta en la lista cerrada (ADR-0008 §6); la cuenta de Cloud
+Scheduler es una cuenta propia, distinta de `labden-api`, y esa ruta solo vacía y purga: no recibe ni devuelve datos.
+
+**`labden-api`, aparte** (lectura): un trabajo programado no puede terminar lo que quedó pendiente en la memoria de
+una instancia. Para que la escritura «fuera de línea» de la bandeja tenga CPU, la API usaría **cobro por instancia
+con mínimo 0**: la CPU sigue asignada mientras la instancia vive y no se paga nada cuando no hay instancias. Cuánto
+vive una instancia sin peticiones antes de apagarse: **NV**. El costo en staging sería de pocos USD (NV). La ventana
+que P5 ya declara (el proceso muere entre responder y escribir) sigue existiendo con cualquier opción.
+
+#### D-STG-16: memoria y tamaño de `labden-auth`
+
+**El dato de P5** (sección 14): cada cálculo de contraseña usa 46 MiB; la cola de 50 a la vez pide 2,300 MiB, más lo
+que use el proceso (100 a 200 MiB, sin medir). El servicio no arranca si la cola pasa del 80 % de su memoria.
+
+**Datos:** una instancia admite hasta 32 GiB; con 1 vCPU, hasta 4 GiB; con 2 vCPU, hasta 8 GiB ✔ [R3]. Por defecto
+atiende 80 peticiones a la vez y admite hasta 1,000 ✔ [R10][R13].
+
+| Opción | Cola que cabe (regla del 80 % de P5) | Si estuviera encendida todo el mes (opción A de arriba; buscador) | Riesgo |
+|---|---|---|---|
+| (a) 1 vCPU, 1 GiB | 17 | ~53 | Con una ráfaga, más personas esperan y reciben «intenta más tarde» |
+| **(b) 1 vCPU, 2 GiB** | 35 | ~58 | Intermedio |
+| (c) 1 vCPU, 3 GiB | 50 (caben 53) | ~63 | Cumple el 50 en memoria, pero una sola CPU no alcanza a hacer 50 cálculos a la vez (abajo) |
+| (d) 2 vCPU, 4 GiB | 50 (caben 71) | ~116 | La más cara |
+
+Con cobro por petición (opción C de arriba) la memoria solo se paga mientras hay peticiones: en staging la diferencia
+entre (a) y (d) es de centavos.
+
+**La memoria no es el único límite** (lectura): los 50 cálculos se reparten la CPU. Con 1 vCPU, cincuenta a la vez
+tardan unas cincuenta veces más que uno solo, y la espera de 2 segundos de la cola (P5) se vencería antes. Cuánto
+tarda un cálculo en Cloud Run **no se ha medido** (ADR-0005 dice «se mide»). Subir la memoria sin subir la CPU puede
+no servir de nada.
+
+**Recomendación: (b) en staging, con la cola en 35**, y medir ahí cuánto tarda un cálculo (medición 17). Con ese
+número se fija la cola y el tamaño de producción. **No recomiendo fijar 50 antes de medir.**
+
+**Lo demás que P5 pide de este servicio** (propuestas para la guía de S5):
+- **Peticiones a la vez por instancia: 250**, por encima del tope de 200 en espera de P5 (T6b), para que ese tope
+  actúe antes de que Cloud Run abra otra instancia. Cada instancia nueva suma su propia cola y sus conexiones a la
+  base (sección 4.1).
+- `UV_THREADPOOL_SIZE` igual a la cola más 4 (P5, T4), como variable del servicio, junto al tamaño de la cola.
+- **Node 24.7 o mayor en la imagen**, fijada por huella; S4 lo comprueba, porque `engines` no lo hace fuera de `npm`.
+- **Rotar `LABDEN_SECRETO_FRENO`:** como cualquier secreto de la sección 4.4 (versión nueva, revisión nueva, versión
+  fija). Qué pasa con los contadores del freno al rotarlo lo dice P5 (T6), no este plan.
+
+#### Cómo obtiene la API su token de identidad
+
+Completa la sección 4.7. **Datos:**
+- Un servicio de Cloud Run pide su token al servidor de metadatos, que solo existe dentro de Google:
+  `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=…`, con la
+  cabecera `Metadata-Flavor: Google` ✔ [ID1]. No hace falta ninguna llave guardada.
+- El token vence en cerca de una hora, y el servidor de metadatos siempre entrega uno vigente ✔ [ID1].
+- La audiencia es la dirección `*.run.app` del servicio que recibe, o una audiencia propia configurada; **un dominio
+  propio no sirve** como audiencia ✔ [ID1].
+- El ejemplo oficial de un token de cuenta de servicio trae audiencia, correo, «correo verificado» y vencimiento, y
+  lo firma Google con sus llaves públicas ✔ [ID1]. El emisor exacto y que el correo venga siempre: **NV**; lo cierra
+  la medición 3.
+- Hay biblioteca oficial para Node (`google-auth-library`) ✔ [ID1]; sería una dependencia nueva.
+
+**Propuesta:** la API pide el token con una llamada directa al servidor de metadatos, **sin dependencia nueva**; lo
+guarda en memoria y lo renueva antes de que venza; la llamada tiene un tiempo máximo corto, dentro de los 5 segundos
+por aviso de P5. Si el servidor de metadatos no responde, el aviso se queda en la bandeja (P5, opción A). El token no
+se escribe en ningún registro. En local no hay servidor de metadatos: vale la clave compartida de P5, solo con
+`LABDEN_ENTORNO=local`. La audiencia y la lista de cuentas permitidas son configuración (filas nuevas de la lista de
+arranque que P5 ya pide).
+
+**Para que la llamada llegue por dentro** hay dos formas documentadas ✔ [R6]: mandar todo el tráfico del servicio por
+la red privada, con acceso privado a Google en la subred; o solo acceso privado a Google más un DNS que resuelva
+`*.run.app` hacia las direcciones privadas de Google. Son las opciones (2) y (1) de la sección 4.7; la recomendación
+sigue siendo la (1).
+
+#### Cuántos saltos de confianza hay delante de cada servicio
+
+«Saltos» son las direcciones que la cadena agrega a la cabecera `X-Forwarded-For` y en las que se puede confiar. El
+balanceador agrega dos (la del cliente y la suya) y no verifica lo que venga antes ✔ [L3]. Si Cloud Run agrega otra:
+**NV** (no aparece en su contrato del contenedor [R11]); se mide (medición 1).
+
+| Quién recibe | Por dónde llega | Saltos | Estado |
+|---|---|---|---|
+| `labden-auth`, rutas `/auth/*` | Navegador, balanceador, Cloud Run | 2 | Suposición hasta la medición 1 |
+| `labden-api`, rutas `/api/*` | Navegador, balanceador, Cloud Run | 2 | Igual |
+| `labden-web` | Navegador, balanceador, Cloud Run | 2 | Igual. Las pantallas no frenan por dirección |
+| `labden-auth`, rutas `/interno/*` | `labden-api` o Cloud Scheduler, por dentro | 0 | No pasan por el balanceador ni por el freno por origen (ADR-0008 §6) |
+
+**Dos cuidados** (lectura):
+1. **Un servicio tiene un solo número de saltos, pero dos caminos de entrada.** Quien llame por dentro a una ruta
+   pública de `labden-auth` (por `*.run.app`, sin balanceador) puede inventar las dos direcciones que el servicio
+   espera y hacerse pasar por cualquier origen ante el freno. Desde internet no se puede (entrada «interno y
+   balanceador»). Por dentro solo puede quien salga por la red privada: por eso **solo `labden-api` y las tareas de
+   base salen por la red privada; `labden-web` no** (no la necesita). S5 lo deja así y la medición 2 lo prueba. Va a
+   `docs/AMENAZAS.md` como riesgo aceptado: exige haber tomado antes la API.
+2. **Si las pantallas llamaran a la API desde el servidor** y no desde el navegador, esa llamada no trae la
+   dirección de la persona y el freno por dirección no sirve en ese camino. Hoy ningún documento lo decide: es
+   pregunta para la sesión principal antes de P7.
+
 ---
 
 ## 5. Costo mensual estimado de staging
@@ -723,6 +1028,8 @@ USD, sin impuestos. **Estimación**: los precios de Querétaro están sin confir
 | Balanceador | 18 | 18 | [L5] |
 | Cloud Armor | 9 | 9 | [C-A3] |
 | Secret Manager, registro de imágenes, DNS, tareas programadas | 1 | 2 | [S1][R9][P4] |
+| Almacén de archivos de órdenes (sección 4.12) | 0 | 1 | [ST10] (buscador) |
+| Trabajo de fondo con Cloud Scheduler (sección 4.13, opción C) | 0 | 0 | [SC3] (buscador) |
 | Registros (dentro de los 50 GiB gratuitos) | 0 | 0 | [C10] (buscador) |
 | Respaldos y bóveda | 1 | 2 | [K1] NV |
 | Correo | 0 | 0 | [E1] |
@@ -732,6 +1039,9 @@ USD, sin impuestos. **Estimación**: los precios de Querétaro están sin confir
 | Dominio | NV (pago anual) | NV | [P4] |
 
 - Con una instancia siempre encendida por servicio: unos 30 USD más.
+- Los dos renglones del 2026-12-14 no mueven el total: caben en el redondeo. Con **CPU siempre asignada** en el inicio
+  de sesión (sección 4.13, opción A): unos 53 a 63 USD más al mes, según la memoria (buscador).
+- Las tareas programadas no existen en Querétaro (sección 4.13): se crean en otra región.
 - **Para gastar menos:** la base se puede detener cuando no se use; detenida solo cobra disco y dirección ✔ [D8].
 - `db-f1-micro` y `db-g1-small` no tienen compromiso de disponibilidad y Google dice no usarlas en producción
   ✔ [D3]: sirven para staging, no para producción. Recomiendo `db-g1-small` por sus 50 conexiones (25 en la micro
@@ -768,7 +1078,7 @@ Modelo sugerido según `AGENTS.md` §2.10. «Plan auditado» quiere decir `audit
 
 | Paso | Qué cambia | Depende de | Archivos | Riesgo |
 |---|---|---|---|---|
-| S0 | David decide D-STG-1 a D-STG-11 y entrega lo de la sección 4.10 | — | Las decisiones las anota la sesión principal | — |
+| S0 | David decide D-STG-1 a D-STG-16 y entrega lo de la sección 4.10 | — | Las decisiones las anota la sesión principal | — |
 | S1 | ADR nuevo: vía de conexión, cuentas por IAM y contraseña de la dueña | S0 | `docs/adr/0009-…md`; filas 4 y 6 de `docs/LISTA-ARRANQUE.md`; `docs/AMENAZAS.md` | Alto, plan auditado |
 | S2 | `db/roles.ts`: la contraseña en claro nunca llega al servidor; cuentas para IAM | S1 | `db/roles.ts`, `db/instalar.ts`, `db/entorno.ts` (hoy exige las claves de `labden_app` y `labden_auth`), sus pruebas | Alto, plan auditado |
 | S3 | La API (y el inicio de sesión) se conectan por el conector fuera de local | S1 (y P5 para la parte de `apps/auth`) | `apps/api/src/datos/grupo.ts` (hoy exige contraseña y usuario `labden_app` en la URL), `apps/api/src/aplicacion.ts`, `apps/api/src/arranque.ts` (hoy pasa la CA al grupo), lo equivalente en `apps/auth` (`arranque.ts`), `package.json`, `package-lock.json` | Alto, plan auditado |
@@ -780,6 +1090,11 @@ Modelo sugerido según `AGENTS.md` §2.10. «Plan auditado» quiere decir `audit
 | S9 | Adaptador del proveedor de correo. Si S11 lo necesita, el adaptador se adelanta antes de S6 y aquí queda la comprobación de entrega | P5, S6 | El puerto de correo de `apps/auth` | Alto (datos personales) |
 | S10 | Respaldos, copia lógica y simulacro de ADR-0006 | S6 | Tarea de respaldo; `docs/adr/0006` (nota posterior) | Alto |
 | S11 | **Primer operador en un ambiente real. Va antes de S6.** Hoy `db/entorno.ts` lo rechaza fuera de local | S0 (respuesta a P-STG-5), S1 | `db/instalar.ts`, `db/entorno.ts`, sus pruebas; `docs/AMENAZAS.md` | Alto, plan auditado |
+
+**Dónde entran las secciones 4.12 y 4.13** (2026-12-14; no agregan pasos): el almacén de archivos se crea en S6 con
+la guía de S5, **solo después** de que el ADR del almacenamiento esté aceptado (lo escribe la sesión principal; no es
+un paso de este plan). El tamaño de `labden-auth`, sus peticiones a la vez y el trabajo de fondo van en la guía de
+S5. El token de identidad de la API es código de P5c. Las mediciones 13 a 18 son de S7.
 
 ### Criterios de aceptación y prueba que falla primero
 
@@ -905,6 +1220,12 @@ Recomendaciones del mismo dictamen, que no bloquean:
 | 10 | Tiempo de arranque en frío de cada servicio | Medir la primera petición | Sección 4.1 |
 | 11 | Simulacro de respaldo | Paso S10 | ADR-0006, GEN-170 |
 | 12 | Qué pasa con una conexión abierta al quitarle el permiso IAM | Quitar el permiso con una conexión abierta | NV [B8] |
+| 13 | Subir un archivo de 80 MiB | Por trozos y, aparte, en una sola petición con HTTP/2; por el dominio | D-STG-12; ADR del almacenamiento |
+| 14 | Descargar un archivo de 80 MiB por partes | Mirar la memoria de la instancia durante la descarga y varias a la vez | ARC-016; sección 4.12 |
+| 15 | La cuenta de la API no puede borrar ni sobrescribir en el almacén | Dos intentos que deben fallar | ARC-005, ARC-053 |
+| 16 | Restaurar la carpeta de un solo laboratorio | Borrar por fuera la carpeta de un laboratorio de ejemplo y restaurarla en bloque; la de otro no cambia | D-ARC-12, GEN-171 |
+| 17 | Cuánto tarda un cálculo de contraseña, solo y con la cola llena | Ráfaga contra `labden-auth` con cuentas de ejemplo | D-STG-16; ADR-0005 |
+| 18 | El trabajo de fondo corre | Con la opción elegida en D-STG-15: un aviso en la bandeja se procesa y un correo sale sin que llegue otra petición | D-STG-15; P5, sección 6 |
 
 ## 9. Riesgos y cómo se deshace
 
@@ -936,10 +1257,17 @@ Se confirma en S5 (con la calculadora o la documentación abierta en un navegado
 9. Precio oficial de GitHub Pro.
 10. Precios de DNS, vigilancia y dominios; si las políticas de organización funcionan sin organización.
 11. Amazon SES: si guarda el contenido y si opera en México. SendGrid y Mailgun: seguimiento de clics por defecto.
+12. Precios del 2026-12-14 que solo se vieron en el buscador: Cloud Storage, cobro por instancia de Cloud Run, Cloud
+    Scheduler y Cloud KMS.
+13. Si el balanceador habla HTTP/2 con Cloud Run y si limita el tamaño del cuerpo de una petición.
+14. Si una dirección firmada o una sesión de subida del almacén puede imponer un tamaño máximo; las reglas que
+    borran por antigüedad; si la réplica funciona entre proyectos; si el borrado suave se puede saltar.
+15. Cuánto vive una instancia de Cloud Run sin peticiones; si una instancia mínima tiene CPU entre peticiones.
+16. El emisor exacto del token de identidad y si el correo viene siempre.
 
 ## 11. Preguntas para David (un solo paquete)
 
-Además de las decisiones D-STG-1 a D-STG-11 de la sección 3:
+Además de las decisiones D-STG-1 a D-STG-16 de la sección 3:
 
 | # | Pregunta |
 |---|---|
@@ -952,6 +1280,9 @@ Además de las decisiones D-STG-1 a D-STG-11 de la sección 3:
 | P-STG-7 | ¿El tránsito del tráfico por la red mundial de Google (balanceador global) y un proveedor de correo fuera de México **esperan al asesor legal** (GEN-131), o staging puede avanzar sin datos reales? |
 | P-STG-8 | ¿Tope de gasto mensual que consideras aceptable para staging? |
 | P-STG-9 | Fijaste pgaudit con las clases de DDL, de roles y de escritura. Con ellas, un `SET ROLE` de la cuenta dueña (y lo que lea después) no quedaría registrado (sección 4.3; por verificar). **¿Se amplía el registro**, al menos para la cuenta `labden_dueno`? |
+| P-STG-10 | **¿Cuántos días se puede recuperar un archivo borrado por fuera de la aplicación** (borrado suave del almacén)? Va de 3 a 90; por defecto, 7 (sección 4.12) |
+| P-STG-11 | Cloud Scheduler no existe en México. **¿Aceptas que el trabajo programado viva en una región de Estados Unidos**, si solo dispara una llamada y no lleva datos? Si no, queda la opción A de D-STG-15 |
+| P-STG-12 | **Lo que se rechaza al subir y las subidas a medias** quedan en el almacén y la aplicación no puede borrarlas. ¿Se permite que el almacén las borre solo, pasados unos días, o tampoco se borran hasta decidir el plazo de conservación (ARC-053)? Lo recoge el ADR del almacenamiento |
 
 ## 12. Auditorías
 
@@ -1092,10 +1423,48 @@ de S1.
 - [P6] https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines ·
   https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-google-cloud-platform
 
+**Agregadas el 2026-12-14 (secciones 4.12 y 4.13). Consultadas ese día**
+
+Almacén:
+- [ST1] https://docs.cloud.google.com/storage/docs/locations
+- [ST2] https://docs.cloud.google.com/storage/docs/encryption/default-keys · …/storage/docs/encryption/customer-managed-keys ·
+  https://docs.cloud.google.com/kms/docs/locations · https://cloud.google.com/kms/pricing (no cargó)
+- [ST3] https://docs.cloud.google.com/storage/docs/object-versioning · …/storage/docs/soft-delete ·
+  …/storage/docs/use-soft-deleted-objects
+- [ST4] https://docs.cloud.google.com/storage/docs/bucket-lock · …/storage/docs/object-lock
+- [ST5] https://docs.cloud.google.com/storage/docs/access-control/iam-roles · …/storage/docs/performing-resumable-uploads ·
+  …/storage/docs/request-preconditions
+- [ST6] https://docs.cloud.google.com/storage/docs/resumable-uploads · …/storage/docs/access-control/signed-urls ·
+  …/storage/docs/access-control/signing-urls-manually
+- [ST7] https://docs.cloud.google.com/storage/docs/public-access-prevention · …/storage/docs/uniform-bucket-level-access
+- [ST8] https://docs.cloud.google.com/storage/docs/using-cross-bucket-replication · …/storage/docs/availability-durability
+- [ST9] https://docs.cloud.google.com/storage/quotas
+- [ST10] https://cloud.google.com/storage/pricing (no cargó; cifras del resumen del buscador) ·
+  https://cloud.google.com/storage/pricing-examples
+- [N1] https://cloud.google.com/vpc/network-pricing
+
+Cloud Run, tareas programadas e identidad:
+- [R10] https://docs.cloud.google.com/run/quotas
+- [R11] https://docs.cloud.google.com/run/docs/configuring/http2 · …/run/docs/reference/container-contract
+- [R12] https://docs.cloud.google.com/run/docs/configuring/billing-settings · …/run/docs/configuring/min-instances
+- [R13] https://docs.cloud.google.com/run/docs/configuring/request-timeout · …/run/docs/configuring/concurrency
+- [R14] https://cloud.google.com/run/pricing (no cargó el 2026-12-14; cifras del resumen del buscador)
+- [SC1] https://docs.cloud.google.com/scheduler/docs/locations · …/scheduler/quotas ·
+  …/scheduler/docs/configuring/cron-job-schedules
+- [SC2] https://docs.cloud.google.com/scheduler/docs/http-target-auth · https://docs.cloud.google.com/run/docs/triggering/using-scheduler ·
+  https://docs.cloud.google.com/run/docs/execute/jobs-on-schedule
+- [SC3] https://cloud.google.com/scheduler/pricing (no cargó; cifras del resumen del buscador)
+- [SC4] https://docs.cloud.google.com/tasks/docs/locations
+- [ID1] https://docs.cloud.google.com/run/docs/authenticating/service-to-service ·
+  https://docs.cloud.google.com/docs/authentication/get-id-token · https://docs.cloud.google.com/docs/authentication/token-types ·
+  https://docs.cloud.google.com/compute/docs/instances/verifying-instance-identity
+- También se releyeron el 2026-12-14: [R3], [R4], [R6], [L3] y [C-A1].
+
 ## 14. Registro de cambios de este plan
 
 | Fecha | Qué cambió | Por qué |
 |---|---|---|
+| 2026-12-14 | Secciones 4.12 (almacén de archivos de órdenes y formas de subir 80 MiB) y 4.13 (trabajo después de responder, memoria del inicio de sesión, token de identidad de la API y saltos de confianza); decisiones D-STG-12 a D-STG-16; preguntas P-STG-10 a P-STG-12; mediciones 13 a 18 | Encargo de David del 2026-12-14; SPEC de ARC aprobada y plan de P5 |
 | 2026-12-13 | Primera versión | Encargo de David al carril D |
 | 2026-12-13 | Nueve detalles menores de los revisores (lista en la sección 12) | `revisor-spec` y `revisor-seguridad`, ronda 1 |
 | 2026-12-13 | Ocho condiciones y seis recomendaciones: `/auth/interno*` y `/api/interno*` en el borde; Editor de las cuentas por defecto; permisos de la identidad de despliegue; prueba local de la instalación sin superusuario; mecanismo de la prueba de S2; evidencia de base en S2 y S7; rol común de IAM y GEN-132 en el ADR de S1; proyecto de respaldos por ambiente; fecha de la decisión de GitHub Pro | `auditor-fable`: APROBADO CON CONDICIONES |
