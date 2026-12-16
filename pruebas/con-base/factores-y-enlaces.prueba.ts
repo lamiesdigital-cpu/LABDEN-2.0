@@ -285,9 +285,10 @@ describe('enlaces (ADR-0008 sección 4, GEN-036, Q17)', () => {
     });
   });
 
-  it('labden_auth no borra enlaces y labden_app no los ve', async () => {
+  // Cambiada a propósito en P5c (0016; plan de P5, 24.2): labden_auth gana solo DELETE, para la purga de los vencidos.
+  it('labden_auth borra enlaces (solo para la purga, 0016) y labden_app no los ve', async () => {
     await base.transaccion('labden_auth', async (c) => {
-      await rechaza(c, 'DELETE FROM labden.enlaces', [], '42501');
+      await c.query('DELETE FROM labden.enlaces WHERE false');
     });
     await base.transaccion('labden_app', async (c) => {
       await rechaza(c, 'SELECT count(*) FROM labden.enlaces', [], '42501');

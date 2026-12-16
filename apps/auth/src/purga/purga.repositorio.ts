@@ -1,5 +1,6 @@
-// Sentencias de la purga (plan de P5, T9; ADR-0005; plan de P4 §16). Única capa que borra en bloque `sesiones` e
-// `intentos`. Por lotes de tamaño fijo, para no tener un borrado largo con bloqueos.
+// Sentencias de la purga (plan de P5, T9; ADR-0005; plan de P4 §16). Única capa que borra en bloque `sesiones`,
+// `intentos`, `enlaces`, la bandeja de avisos y la de correos. Por lotes de tamaño fijo, para no tener un borrado largo
+// con bloqueos.
 // Qué se borra: las sesiones cuyo `vence` pasó hace más de 24 h (retiradas o no: un identificador retirado se conserva
 // hasta que vencería su sesión, y la retención de 24 h la aceptó David el 2026-12-13, D-P5-9), las `pendiente` ya
 // vencidas y las filas de `intentos` vencidas. Lo vigente no se toca.
@@ -67,6 +68,35 @@ export async function borrarLoteDeAvisos(e: Ejecutor, lote: number): Promise<Lot
     `DELETE FROM labden.avisos_reutilizacion WHERE token_hash IN (
        SELECT token_hash FROM labden.avisos_reutilizacion
         WHERE procesado_en < clock_timestamp() - interval '${RETENCION_DE_AVISOS}'
+        LIMIT $1 FOR UPDATE SKIP LOCKED)
+     RETURNING 1`,
+    [lote],
+  );
+  return { elegidas: filas.length, borradas: filas.length };
+}
+
+/**
+ * Enlaces de cualquier tipo vencidos hace más de 24 h, usados o no (plan de P5, 24.2; David, 2026-12-16). Elige con
+ * `FOR UPDATE SKIP LOCKED`: un enlace que una petición tiene (recuperar lo marca usado; canjear lo bloquea, las dos con
+ * la cuenta tomada) se salta sin esperar y se borra en la vuelta siguiente (24.3, caso c). No toca la cuenta.
+ */
+export async function borrarLoteDeEnlaces(e: Ejecutor, lote: number): Promise<Lote> {
+  const filas = await e.consultar(
+    `DELETE FROM labden.enlaces WHERE id IN (
+       SELECT id FROM labden.enlaces WHERE vence < clock_timestamp() - interval '${RETENCION_TRAS_VENCER}'
+        LIMIT $1 FOR UPDATE SKIP LOCKED)
+     RETURNING 1`,
+    [lote],
+  );
+  return { elegidas: filas.length, borradas: filas.length };
+}
+
+/** Filas terminadas de la bandeja de correos con más de 24 h (24.1); las vivas no se tocan. */
+export async function borrarLoteDeCorreos(e: Ejecutor, lote: number): Promise<Lote> {
+  const filas = await e.consultar(
+    `DELETE FROM labden.correos_de_cuenta WHERE id IN (
+       SELECT id FROM labden.correos_de_cuenta
+        WHERE terminada_en < clock_timestamp() - interval '${RETENCION_TRAS_VENCER}'
         LIMIT $1 FOR UPDATE SKIP LOCKED)
      RETURNING 1`,
     [lote],

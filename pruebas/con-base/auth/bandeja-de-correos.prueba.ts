@@ -19,7 +19,6 @@ import { enTransaccion } from '../../../apps/auth/src/datos/transaccion.ts';
 import { fijarContrasena, levantarAuth, ORIGEN_AUTH, tokenDeLaRespuesta, type AuthDePrueba } from '../apoyo/auth.ts';
 import { crearBase, type BaseDePrueba } from '../apoyo/base.ts';
 import { contar, filas, valor } from '../apoyo/comprobar.ts';
-import { urlDeAdmin } from '../apoyo/entorno.ts';
 import { ID, sembrarMundo } from '../apoyo/escenario.ts';
 
 let base: BaseDePrueba;
@@ -346,8 +345,7 @@ describe('68 entrega y reintentos (T12b; prueba 40; 24.1, punto 3b)', () => {
       expect((await recuperar(auth)).status).toBe(202);
       await expect.poll(() => correo.intentos.length).toBe(1);
       // Otra conexión toma la cuenta mientras el correo está en vuelo y la suelta pasado el cierre (dos esperas de 5 s).
-      const otra = new (await import('pg')).default.Client({ connectionString: urlDeAdmin(base.entorno, base.nombre) });
-      await otra.connect();
+      const otra = await base.clienteAdmin();
       try {
         await otra.query('BEGIN');
         await otra.query('SELECT 1 FROM labden.cuentas WHERE id = $1 FOR UPDATE', [ID.ana]);
@@ -402,8 +400,7 @@ describe('69 un correo cada 5 minutos por cuenta (T12b)', () => {
     const correo = new CorreoControlado();
     const auth = levantar(correo);
     await pedidoSinCaminoRapido(ID.ana);
-    const otra = new (await import('pg')).default.Client({ connectionString: urlDeAdmin(base.entorno, base.nombre) });
-    await otra.connect();
+    const otra = await base.clienteAdmin();
     try {
       await otra.query('BEGIN');
       await otra.query('SELECT 1 FROM labden.cuentas WHERE id = $1 FOR UPDATE', [ID.ana]);

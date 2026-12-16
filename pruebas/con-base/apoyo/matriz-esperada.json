@@ -149,7 +149,7 @@
     },
     "labden.enlaces": {
       "labden_auth": {
-        "tabla": ["SELECT"],
+        "tabla": ["DELETE", "SELECT"],
         "columnas": {
           "INSERT": ["hash", "tipo", "cuenta_id", "cadena_id", "vence"],
           "UPDATE": ["cadena_id", "usado_en"]

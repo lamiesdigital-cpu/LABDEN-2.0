@@ -191,14 +191,14 @@ describe('prueba 74: la purga no se interbloquea con los borrados de sesiones (2
       const r = await purgarVencidos(grupo, { lote: 2 });
       // No esperó a la petición (que sigue con la cuenta tomada) y no tocó las filas de Ana.
       expect(Date.now() - inicio).toBeLessThan(2000);
-      expect(r).toEqual({ tipo: 'hecha', sesiones: 1, intentos: 0, avisos: 0 });
+      expect(r).toEqual({ tipo: 'hecha', sesiones: 1, intentos: 0, avisos: 0, enlaces: 0, correos: 0 });
       expect(await hay(deBeto)).toBe(false);
       for (const t of deAna) expect(await hay(t)).toBe(true);
     } finally {
       await c.query('COMMIT');
     }
     const despues = await purgarVencidos(grupo, { lote: 2 });
-    expect(despues).toEqual({ tipo: 'hecha', sesiones: 3, intentos: 0, avisos: 0 });
+    expect(despues).toEqual({ tipo: 'hecha', sesiones: 3, intentos: 0, avisos: 0, enlaces: 0, correos: 0 });
     for (const t of deAna) expect(await hay(t)).toBe(false);
   });
 });

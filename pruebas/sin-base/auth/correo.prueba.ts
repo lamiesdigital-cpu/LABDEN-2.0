@@ -52,6 +52,9 @@ describe('NOT-017 y D7: qué correo usa el servicio si no se le pasa otro (P5b)'
     expect(local).toBeInstanceOf(CorreoEnArchivoLocal);
     const fuera = correoPorOmision({ local: false, LABDEN_CORREO_ARCHIVO: '/tmp/labden-prueba-correo.jsonl' });
     expect(fuera).toBe(correoSinProveedor);
+    // Prueba 70 (parte sin base; P5c, 24.1, punto 7): se declara no disponible y el pedido no escribe nada.
+    expect(fuera.disponible).toBe(false);
+    expect(local.disponible).not.toBe(false);
     await expect(fuera.enviar({ para: 'ana@ejemplo.test', asunto: 'a', texto: 'b' })).rejects.toThrow(/proveedor/);
   });
 });
