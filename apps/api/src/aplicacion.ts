@@ -1,5 +1,9 @@
 // Aplicación api de LABDEN 2.0. Lee su configuración del entorno y arma el servidor común (packages/servidor) con el
 // paso de sesión de P4: las rutas con permiso hablan con la base solo por el envoltorio (plan de P4, T1, T2 y T10).
+// Aviso de reutilización (P5c; GEN-042; plan de P5, sección 6): `LABDEN_AUTH_INTERNO_URL` es la dirección interna del
+// servicio de inicio de sesión y `LABDEN_INTERNO_CLAVE`, la clave compartida, que solo se acepta en local (ADR-0008
+// §3.1): la API no arranca con ella fuera de local. Sin las dos, no hay camino rápido y los avisos van solo por la
+// bandeja (fuera de local, hasta que el carril D resuelva cómo obtiene la API su token de Google).
 import { z } from 'zod';
 import {
   cargarConfiguracion,
@@ -11,7 +15,15 @@ import {
 import { crearAplicacion, crearRegistro, type DeclararRuta, type SalidaRegistro } from '@labden/servidor';
 import type { GrupoDeConexiones } from './datos/con-sesion.ts';
 import { esLocal, motivoUrlInvalida } from './datos/grupo.ts';
-import { crearDespachador, type AvisoDeReutilizacion, type Despachador } from './sesion/aviso-de-reutilizacion.ts';
+import {
+  crearDespachador,
+  type AvisoDeReutilizacion,
+  type Despachador,
+  type OpcionesDespachador,
+} from './sesion/aviso-de-reutilizacion.ts';
+import { crearClienteDeAviso } from './sesion/cliente-de-aviso.ts';
+import { anotarReutilizacion } from './sesion/sesion.repositorio.ts';
+import { conSesion } from './datos/con-sesion.ts';
 import { crearPasoDeSesion } from './sesion/paso-de-sesion.ts';
 
 export const esquemaConfiguracionApi = z.object({
@@ -26,6 +38,8 @@ export const esquemaConfiguracionApi = z.object({
   }),
   /** CA del servidor de base (PEM); obligatoria fuera de local. */
   LABDEN_BD_CA: z.string().min(1).optional(),
+  LABDEN_AUTH_INTERNO_URL: z.url({ protocol: /^https?$/ }).optional(),
+  LABDEN_INTERNO_CLAVE: secretoFuerte().optional(),
 });
 type Variables = z.infer<typeof esquemaConfiguracionApi>;
 export type ConfiguracionApi = Variables & { local: boolean };
@@ -42,12 +56,21 @@ export function cargarConfiguracionApi(entorno: Record<string, string | undefine
     );
   }
   const variables = cargarConfiguracion(esquemaConfiguracionApi, entorno);
-  return { ...variables, local: esLocal(entorno, variables.LABDEN_BD_APP_URL) };
+  const local = esLocal(entorno, variables.LABDEN_BD_APP_URL);
+  if (!local && variables.LABDEN_INTERNO_CLAVE !== undefined) {
+    throw new ErrorDeConfiguracion(
+      'Configuración inválida, la aplicación no arranca. LABDEN_INTERNO_CLAVE: la clave compartida solo se acepta con LABDEN_ENTORNO=local',
+    );
+  }
+  return { ...variables, local };
 }
 
 export interface DependenciasApi {
   grupo: GrupoDeConexiones;
-  aviso: AvisoDeReutilizacion;
+  /** El camino rápido del aviso; `null` si no hay (solo bandeja). */
+  aviso: AvisoDeReutilizacion | null;
+  /** Solo pruebas: tiempos y reintentos del despachador. */
+  despachador?: Omit<OpcionesDespachador, 'anotar'>;
   salidaRegistro?: SalidaRegistro;
   /** Solo desde las pruebas (T10): el arranque nunca lo usa. */
   rutasDePrueba?: (ruta: DeclararRuta) => void;
@@ -57,7 +80,11 @@ export interface DependenciasApi {
 
 export function crearAplicacionApi(config: ConfiguracionApi, dependencias: DependenciasApi) {
   const registro = crearRegistro('API', dependencias.salidaRegistro);
-  const despachador: Despachador = crearDespachador(dependencias.aviso, registro);
+  const despachador: Despachador = crearDespachador(dependencias.aviso, registro, {
+    ...dependencias.despachador,
+    // La bandeja primero (D-P5-1): transacción propia de labden_app, fuera de la petición que respondió 401.
+    anotar: (token) => conSesion(dependencias.grupo, token, anotarReutilizacion),
+  });
   const { app, ruta } = crearAplicacion({
     modulo: 'API',
     origenPermitido: config.LABDEN_ORIGEN,
@@ -72,4 +99,12 @@ export function crearAplicacionApi(config: ConfiguracionApi, dependencias: Depen
   });
   dependencias.rutasDePrueba?.(ruta);
   return { app, despachador };
+}
+
+/** El camino rápido del aviso según la configuración: en local con URL y clave; si no, ninguno (solo la bandeja). */
+export function avisoPorConfiguracion(config: ConfiguracionApi): AvisoDeReutilizacion | null {
+  const url = config.LABDEN_AUTH_INTERNO_URL;
+  const clave = config.LABDEN_INTERNO_CLAVE;
+  if (!config.local || !url || !clave) return null;
+  return crearClienteDeAviso({ url, credencial: () => Promise.resolve(clave) });
 }

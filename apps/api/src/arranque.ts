@@ -3,9 +3,8 @@
 import { serve } from '@hono/node-server';
 import { ErrorDeConfiguracion } from '@labden/config';
 import { crearRegistro } from '@labden/servidor';
-import { cargarConfiguracionApi, crearAplicacionApi } from './aplicacion.ts';
+import { avisoPorConfiguracion, cargarConfiguracionApi, crearAplicacionApi } from './aplicacion.ts';
 import { comprobarConexion, crearGrupo } from './datos/grupo.ts';
-import { avisoNoConfigurado } from './sesion/aviso-de-reutilizacion.ts';
 
 try {
   const config = cargarConfiguracionApi(process.env);
@@ -14,7 +13,9 @@ try {
     crearRegistro('API'),
   );
   await comprobarConexion(grupo, config.local);
-  const { app } = crearAplicacionApi(config, { grupo, aviso: avisoNoConfigurado });
+  const aviso = avisoPorConfiguracion(config);
+  if (!aviso) console.info('[API] aviso de reutilización sin camino rápido: los avisos van solo por la bandeja');
+  const { app } = crearAplicacionApi(config, { grupo, aviso });
   serve({ fetch: app.fetch, port: config.LABDEN_PUERTO }, (info) => {
     console.info(`[API] escuchando en el puerto ${String(info.port)}`);
   });

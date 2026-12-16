@@ -23,6 +23,9 @@ const PRODUCCION = {
   LABDEN_BD_AUTH_URL: 'postgres://labden_auth:clave-de-prueba@10.1.2.3:5432/labden',
   LABDEN_BD_CA: '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----',
   LABDEN_SALTOS_CONFIABLES: '1',
+  // P5c (prueba 43): fuera de local, la identidad de la ruta interna es obligatoria.
+  LABDEN_INTERNO_AUDIENCIA: 'https://auth.labden.test',
+  LABDEN_INTERNO_CUENTAS: 'api@proyecto.iam.gserviceaccount.com',
 };
 
 function motivo(entorno: Record<string, string | undefined>): string | null {

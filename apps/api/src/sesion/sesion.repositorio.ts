@@ -19,3 +19,8 @@ export async function sesionRetirada(ejecutor: Ejecutor): Promise<boolean> {
   const [fila] = await ejecutor.consultar<{ retirada: boolean }>('SELECT labden.sesion_retirada() AS retirada');
   return fila?.retirada === true;
 }
+
+/** GEN-042 (0014): anota el hash del token de la transacción en la bandeja, solo si está retirado fuera de la gracia. */
+export async function anotarReutilizacion(e: Ejecutor): Promise<void> {
+  await e.consultar('SELECT labden.anotar_reutilizacion()');
+}

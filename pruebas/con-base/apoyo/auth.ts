@@ -62,6 +62,8 @@ export interface PeticionAuth {
 
 export interface AuthDePrueba {
   grupo: pg.Pool;
+  /** Para servirlo por HTTP (pruebas 45 y 46). */
+  fetch: (peticion: Request) => Response | Promise<Response>;
   lineas: string[];
   /** Sentencias enviadas a la base desde que se levantó (o desde el último `reiniciarCuentas`). */
   consultas: { n: number; textos: string[] };
@@ -218,6 +220,7 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
 
   return {
     grupo,
+    fetch: (peticion) => app.fetch(peticion),
     lineas,
     consultas,
     argon2,
