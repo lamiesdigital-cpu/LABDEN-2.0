@@ -117,7 +117,7 @@ cliente (fila en `docs/PREGUNTAS-CLIENTE.md`). No decido cuál tiene razón.
 
 | # | Tema | SPEC aprobada de 2.0 | LID (código) | Salidas |
 |---|---|---|---|---|
-| D-1 | Cuándo nace la deuda | ORD-046/ORD-121: el vencimiento del pago es de COB; WL lo calcula al entregar (CLI-060) | El cargo nace **al pasar la orden a producción** y vence ese día más el plazo (INC:20-25; ORD:139-148); en la ruta heredada, al aprobar (TAB:695) | (a) COB decide con el disparador de WL (entrega); (b) como LID; (c) el cliente |
+| D-1 | Cuándo nace la deuda | ORD-046 solo sella la fecha de entrega y ORD-121 deja el vencimiento a COB; CLI-060 describe que WL lo calcula al entregar, sin adoptarlo | El cargo nace **al pasar la orden a producción** y vence ese día más el plazo (INC:20-25; ORD:139-148); en la ruta heredada, al aprobar (TAB:695) | (a) COB decide el disparador; la SPEC lo difiere (CLI-060, ORD-121) y WL usa la entrega; (b) como LID; (c) el cliente |
 | D-2 | Plazo de pago y valor de fábrica | CLI-060/D-CLI-16: plazo por orden, cliente y laboratorio, 30 días si falta; los 30 días son un valor sin confirmar, y en 2.0 sería configuración con fila en LISTA-ARRANQUE | LID guarda el plazo por cliente (editable en la ficha) y uno predeterminado en la política de crédito, **y la instalación carga 30 días de fábrica** (FAB:33; ORD:141-142; FIN:842) | (a) sin valor de fábrica, la política pendiente rechaza; (b) como LID; (c) el cliente |
 | D-3 | Límite de crédito y bloqueo por adeudo | CLI-061: no se construyen | LID los tiene: aviso de tope (FIN:278,287-288) y bloqueo de aprobar órdenes con cargos vencidos (TAB:658-664; `captura-revision.js:143-145`), configurables y apagados de fábrica | (a) no se construyen; (b) se construyen como LID y se actualiza CLI-061; (c) el cliente |
 | D-4 | Qué pasa con lo pagado en una orden cancelada | ORD-053: la cancelada conserva su importe, no cuenta en totales ni en saldos; lo pagado es de COB | LID: la cancelada **sí** cuenta en el saldo del cliente si quedó deuda; si no hay pagos aplicados se acredita sola; si hay pagos, queda «por decidir» (sección 5.5) | (a) como ORD-053: no cuenta en saldos; (b) como LID y se ajusta ORD-053; (c) el cliente |
@@ -296,7 +296,7 @@ rechazo que reversa) podría reutilizarse; **el descuento y su porcentaje son pr
 | **Notas de crédito de proveedor y devoluciones a proveedor** — OJO: el archivo `finanzas-notas-credito.js` **no es de clientes**; es de proveedores (anulación de devolución con «otra persona», reembolso) | `A/src/modulos/finanzas-notas-credito.js` | PAG, ola 2 (y inventarios) |
 | **Cobro en ruta del mensajero** y **custodia del efectivo** (registrar el cobro, entregarlo, alertas de efectivo sin entregar) | CAJA:21-69 (registrar y entregar), 164-200 (alertas); `A/src/modulos/logistica/comandos-salida.js:812`; `logistics_cash_custody` | Logística, ola 2 |
 | **Nómina y destajo** (pago de nómina productiva, cuatro ojos de nómina) | `AJ` no; `A/src/ajustes/destajo.js`; pestaña Nómina | Nómina |
-| **Reportes e inteligencia**: ingreso neto, ventas, «días promedio de cobro», rentabilidad, valuación de inventario, activos y depreciación, alertas de cartera | `NETO`; `A/src/modulos/finanzas-analisis.js`; `A/src/ajustes/inteligencia.js:47-51`; FIN:216-257 (resumen) | REP / reportes, ola 2 |
+| **Reportes e inteligencia**: ingreso neto, ventas, «días promedio de cobro», rentabilidad, valuación de inventario, activos y depreciación, alertas de cartera | `NETO`; `A/src/modulos/finanzas-analisis.js`; `A/src/ajustes/inteligencia.js:47-51`; FIN:216-257 (resumen) | REP / reportes, ola 1b (lo de inventario, activos y depreciación es de INV y EQU, ola 2) |
 | **Facturación fiscal (CFDI)** | no existe en LID | no aplica (ver MIN-COB-LID-012) |
 | **Plazo y condiciones comerciales del cliente** (ficha) | `customer_profiles.credit_days/credit_limit` | CLI (CLI-060) y COB |
 | **Cotización y precio de la orden** | `A/src/dominio/ordenes.js` (cotizar) | ORD / CAT |
@@ -344,7 +344,7 @@ Todas llevan `laboratory_id` y desde la 248 política de RLS (sin FORCE).
 | C-11 | GEN-001 / aislamiento entre laboratorios | LID es de un solo laboratorio por servidor | R-01 a R-05 |
 | C-12 | CLI-060, D-CLI-16 (plazo de pago) | plazo editable, nace al pasar a producción, 30 días de fábrica | 001, 008, 085 → D-1, D-2 |
 | C-13 | CLI-061 (sin límite de crédito ni bloqueo) | LID los tiene | 061, 062 → D-3 |
-| C-14 | ORD-046 (vencimiento desde la entrega) | el vencimiento no depende de la entrega en LID | 001, 008 → D-1 |
+| C-14 | ORD-046 (sella la fecha de entrega una vez; el vencimiento es de COB, ORD-121) | el vencimiento no depende de la entrega en LID | 001, 008 → D-1 |
 | C-15 | ORD-053 (la cancelada no cuenta en saldos) | la cancelada con deuda sí cuenta, aparte («por decidir») | 045, 046, 053 → D-4 |
 
 ### Solo en el código (candidatos a requisito nuevo «por validar», o a «no debe pasar»)
@@ -387,7 +387,7 @@ Todas llevan `laboratory_id` y desde la 248 política de RLS (sin FORCE).
    condicionar el IVA a la forma de pago): no están en el código y no se minan.
 5. **La concesión por persona del pago manual** como paso obligatorio del arranque de cada laboratorio (documento de
    intención de LID): propia de su operación.
-6. **Los 30 días de plazo de fábrica**: un valor sin confirmar del cliente (MIN-COB-LID-085).
+6. **Los 30 días de plazo de fábrica**: un valor sin confirmar (MIN-COB-LID-085). No se propone como valor de fábrica; si hay plazo por omisión lo decide David en COB (se discute en D-2 y DU-12).
 
 ## 10. Dudas abiertas
 

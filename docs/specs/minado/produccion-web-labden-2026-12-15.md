@@ -78,10 +78,10 @@ orden, tablero, métricas), la asignación de técnico en lo que se cruza con es
 |---|---|---|
 | Reglas minadas | 60 (`MIN-PRO-WL-001` a `060`) | Requisitos e invariantes, todas «por validar» |
 | Riesgos (hacia arriba, §3) | 14 | Lo peligroso que hace WL aunque la SPEC lo calle |
-| Coincide | 7 | WL y SPEC dicen lo mismo |
+| Coincide | 6 | WL y SPEC dicen lo mismo (C-6 se cuenta en Difiere, D-7) |
 | Difiere | 9 | Misma materia, regla distinta: van a David (§4.2) |
 | Solo en el código | sin contar uno por uno | WL lo hace y la SPEC no lo menciona; casi todo es el módulo PRO que aún no se escribe (§4.3 lista los grupos) |
-| Solo en la SPEC | 6 | La SPEC lo pide y WL no lo hace (§4.4) |
+| Solo en la SPEC | 2 | La SPEC lo pide y WL no lo hace (§4.4; lo que ya está en Difiere no se repite) |
 
 **Lo más importante (cinco puntos):**
 1. **Mover una orden por estaciones cambia su estado por fuera de la tabla de estados** (`ORD-040`): salta la aprobación,
@@ -144,7 +144,7 @@ Ordenados de más a menos grave. Cada uno con el caso concreto (entrada → dañ
 | C-3 | El permiso se comprueba antes de buscar el recurso | `GEN-016` | Las rutas llevan el permiso antes del manejador (`ord/routes.ts:437, 453, 469`; `est/routes.ts:107, 138, 162, 214, 258`). |
 | C-4 | El catálogo no define estaciones ni tiempos; los minutos por concepto son de ORD o PRO | `CAT-065` | `modules/labs/routes.ts:281-288`: los minutos viven en los ajustes del laboratorio y solo se **validan** contra los códigos del catálogo. |
 | C-5 | El operador de la plataforma (superadmin) no mueve estaciones | `ORD-R10` | `ord/service.ts:1773-1775` (403) y `est/stations.logic.ts:6-8`; cada ruta lo rechaza. En WL el superadmin sí cambia estados fuera de estaciones (`RIE-08`, ya conocido). |
-| C-6 | La baja de quien ya no pertenece quita lo que tenía asignado como técnico | `ORD-067` (parcial) | `modules/users/deactivation.service.ts:56-85`: WL reasigna las órdenes activas. **Difiere** en que WL rechaza si no se elige a quién (D-7). |
+| C-6 | (Se cuenta en Difiere como D-7.) La baja de quien ya no pertenece quita lo que tenía asignado como técnico | `ORD-067` (parcial) | `modules/users/deactivation.service.ts:56-85`: WL reasigna las órdenes activas. **Difiere** en que WL rechaza si no se elige a quién (D-7). |
 | C-7 | Cada movimiento de orden queda en la bitácora | `AUD-010` / `AUD-011` (parcial) | `ord/routes.ts:444, 460, 475` y `ord/service.ts:1929-1940`. La configuración de estaciones **no** (R-06). |
 
 ### 4.2 Difiere (tabla de discrepancias para David)
@@ -158,7 +158,7 @@ cliente** (fila en `docs/PREGUNTAS-CLIENTE.md`). No decido cuál tiene razón.
 | D-2 | **Retroceder por retrabajo** | «Devolver a…» regresa la orden a una estación previa y fuerza En proceso | `ORD-044`: retroceder no existe en la ola 1a; `D-ORD-04`: el retrabajo se decide con PRO | El retrabajo mueve la orden de estación **sin** tocar el estado (una orden En proceso se queda En proceso) y no se permite desde Terminada | Se permite regresar de Terminada a En proceso con la regla actual | Preguntar cómo quiere el laboratorio tratar una pieza que vuelve a producción después de «Terminada» |
 | D-3 | **Importe y versión al mover** | Mover estación no revisa importe ni pide la versión de la orden; la protección es «sigue en la estación esperada» | `ORD-043`: ninguna orden sin importe avanza; `ORD-045`: todo cambio de estado manda la versión leída | Mover estación exige lo mismo (importe completo y versión) | Se acepta la protección «misma estación» como equivalente para PRO | — |
 | D-4 | **Avisos a responsables** | No revisa si siguen activos al enviar (R-03) | `NOT-005`: el destinatario se comprueba al enviar | Prevalece NOT-005 (ya decidido por David, 2026-12-14) | — | — |
-| D-5 | **Quién ve las órdenes en estación** | Quien no ve todo ve **todas** las que están en alguna estación | `ORD-103`: solo asignadas o capturadas por él, y la nota dice «lo de las estaciones llega con PRO» | Producción solo ve lo suyo, incluso en serie | En serie, ver todo lo que está en estación (como WL) | Preguntar al laboratorio cómo trabaja su personal de producción |
+| D-5 | **Quién ve las órdenes en estación** | Quien no ve todo ve **todas** las que están en alguna estación | `ORD-103`: solo asignadas o capturadas por él, y su nota dice que lo de mostrar las órdenes que están en una estación llega con PRO | Producción solo ve lo suyo, incluso en serie | En serie, ver todo lo que está en estación (como WL) | Preguntar al laboratorio cómo trabaja su personal de producción |
 | D-6 | **Asignación automática de técnico** | En taller (o serie sin estaciones activas) reparte al técnico con menos órdenes; en serie no asigna a nadie | `ORD-124`: asignación automática, con PRO; `D-ORD-18`: propuesta (a) a mano | PRO decide si la asignación automática existe; en ola 1a es a mano | Se hereda tal cual en PRO | Preguntar si el laboratorio quiere reparto automático |
 | D-7 | **Baja de quien tiene asignaciones** | Rechaza la baja si hay órdenes activas y no se elige a quién pasan; **no mira** las responsabilidades de estación | `ORD-067` / `D-ORD-19`: el corte de acceso nunca se rechaza; ACC-056 delega la regla a ORD o PRO | Corte inmediato, y sus estaciones quedan sin responsable hasta reasignar | Se conserva el rechazo | — |
 | D-8 | **Dentista y estación** | La API le entrega la estación actual (R-08) | `ORD-104`: el dentista no ve lo interno del laboratorio; «ocultarle el técnico: lectura por confirmar» | Oculta; si el dentista debe ver «en producción», es un estado de la tabla, no una estación | El dentista ve el nombre de la estación | Preguntar si el dentista debe ver en qué etapa va su trabajo |
@@ -176,10 +176,8 @@ botella y retrabajo (`046` a `048`), adelantar saltando estaciones (`024`), retr
 | N.º | SPEC | Qué falta en WL |
 |---|---|---|
 | S-1 | `GEN-104` | Prueba con base real de que otro laboratorio recibe «no encontrado» en las rutas de estaciones (R-10). |
-| S-2 | `GEN-100`, `GEN-101` | La base impone el aislamiento; los eventos y responsables guardan su laboratorio (D-9). |
-| S-3 | `NOT-005` | Revisar al enviar que el responsable sigue activo (D-4). |
-| S-4 | `ORD-040`, `ORD-120` | Mover estación sin salirse de la tabla de estados (D-1). |
-| S-5 | `ORD-045` | Versión de la orden al moverla (D-3). |
+Los requisitos GEN-100/GEN-101, NOT-005, ORD-040/ORD-120 y ORD-045 tampoco los cumple WL, pero ya se cuentan en Difiere (D-9, D-4, D-1 y D-3).
+
 | S-6 | `SPEC-GENERAL` §5 | **No existe `SPEC-PRODUCCION.md`:** todo lo de §5 de este informe es material para escribirla. |
 
 ---

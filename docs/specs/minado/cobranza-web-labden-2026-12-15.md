@@ -58,9 +58,9 @@ de cobrado y lo que ve el dentista. El cobro de la suscripción del propio WL (S
 
 | Resultado | Cuántos |
 |-----------|---------|
-| Coincide | 10 elementos de SPEC (7 reglas minadas lo llevan marcado) |
+| Coincide | 8 elementos de SPEC (6 reglas minadas lo llevan marcado) |
 | Difiere | 5 elementos de SPEC (2 reglas minadas lo llevan marcado: 008 y 061) |
-| Solo en el código | 53 reglas de las 62 (MIN-COB-WL marcadas «Solo en código», §5); además el aviso de pago (NOT) |
+| Solo en el código | 54 reglas de las 62 (MIN-COB-WL marcadas «Solo en código», §5, incluida la 028); además el aviso de pago (NOT) |
 | Solo en la SPEC | 2 (GEN-038 y AUD-035; GEN-121 queda sin verificar, §8) |
 | Riesgos (aparte, §3) | 16 |
 
@@ -101,7 +101,7 @@ registrar pagos a órdenes que no deberían cobrarse. **Lectura del minero.**
 `api/modules/finance/routes.ts:108-121`; `api/lib/audit.ts:59-66`; `api/modules/finance/repository.ts:141-166`.
 Entrada: el Administrador borra un pago. Daño: la fila desaparece de la base; lo único que queda es la bitácora, que
 se escribe **después** del borrado y, si falla, WL solo lo anota en su registro técnico y sigue (`audit.ts:62-65`).
-Un pago puede desaparecer sin ningún rastro. No pide motivo. Choca con GEN-121 y GEN-122.
+Un pago puede desaparecer sin ningún rastro. No pide motivo. Choca con GEN-122.
 
 **RIE-COB-WL-05. Registrar un pago tampoco queda en la bitácora de forma segura.**
 `api/modules/finance/routes.ts:363-381`.
@@ -263,7 +263,7 @@ rechaza con 400. La fecha es obligatoria a propósito. No se rechazan fechas fut
 - `payment-input.logic.ts:29-36` · por validar.
 
 **MIN-COB-WL-013 (invariante) · Solo en código** La fecha del pago es el día elegido en la pantalla, guardado a
-medianoche (producción: 1301 de 1301 pagos a las 00:00, según el comentario del reporte). Es una fecha-calendario,
+medianoche (un comentario del reporte afirma que así están todos los pagos guardados; no se verificó). Es una fecha-calendario,
 no un instante.
 - `reports/repository.ts:16-21`; `PaymentsSection.tsx:74, 285-292` · por validar.
 
@@ -341,13 +341,13 @@ borra de verdad.
 
 ### 5.4 Plazo de pago y fecha de vencimiento
 
-**MIN-COB-WL-028 (invariante) · Coincide (CLI-060)** Los días de crédito se resuelven en este orden: plazo de la
+**MIN-COB-WL-028 (invariante) · Solo en el código; la SPEC lo deja a COB (CLI-060, D-CLI-16)** Los días de crédito se resuelven en este orden: plazo de la
 orden, plazo del cliente con el laboratorio, plazo del laboratorio, y 30 si no hay ninguno. El valor 0 se respeta
-(vence el mismo día).
+(vence el mismo día). Los 30 días son un valor de fábrica que nadie confirmó (D-CLI-16): no es regla de 2.0.
 - `api/services/payment-terms.ts:8, 23-28`; `orders/service.ts:1943-1958` · `tests/orders/payment-terms.spec.ts`
   · por validar. (Ya en MIN-CLI-037.)
 
-**MIN-COB-WL-029 (requisito) · Coincide (ORD-046; vence en COB, ORD-121)** CUANDO la orden pasa por primera vez a
+**MIN-COB-WL-029 (requisito) · Coincide solo en el sellado único de la entrega (ORD-046); el vencimiento es de COB, sin regla todavía (ORD-121)** CUANDO la orden pasa por primera vez a
 Entregada y no tiene fecha de vencimiento ENTONCES se guarda la fecha de entrega y el vencimiento = día de entrega en
 la zona horaria del laboratorio + los días de crédito. Si ya tenía fecha de vencimiento, esa se respeta y solo se
 sella la entrega.
@@ -544,7 +544,7 @@ no recibe saldos, y los saldos se recalculan en cada consulta (no hay columna de
 orden, monto, fecha, método y nota.
 - `routes.ts:355-372`; no hay columna `paid_amount` en `schema.ts:291-350` · por validar.
 
-## 6. Lo que los laboratorios usan hoy y no se puede perder al migrar
+## 6. Lo que WL ofrece hoy (a decidir si se migra)
 
 Lectura del minero (lo que WL ofrece y la ayuda del producto dice a los usuarios; no hay datos de uso aquí):
 - Registrar abonos parciales por orden con método y nota, con la fecha que elija quien captura (MIN-COB-WL-010 a 017).
@@ -555,7 +555,7 @@ Lectura del minero (lo que WL ofrece y la ayuda del producto dice a los usuarios
 - Fecha compromiso editable a mano, aun en órdenes entregadas (030).
 - El dentista ve sus pagos, saldo y vencido, sin notas (055, 056) y recibe aviso de cada pago (058).
 - Pagos de órdenes eliminadas siguen contando como cobrado (049, 027).
-- Para la migración: los 62 puntos arriba; en particular las órdenes sin fecha de vencimiento (034), los pagos con
+- Para la migración, a decidir: los 62 puntos de arriba; en particular las órdenes sin fecha de vencimiento (034), los pagos con
   fecha nula si los hubiera (002: la regla actual dice que no cuentan; WL afirma que ya no se crean) y los pagos
   «sin método».
 
@@ -565,11 +565,10 @@ Lectura del minero (lo que WL ofrece y la ayuda del producto dice a los usuarios
 |-----------|---------------|------------------|--------------------------|--------|
 | Coincide | GEN-017 | Ver importes, ver saldos, registrar y borrar pagos son permisos distintos | Seis capacidades separadas (`capabilities.ts:14-36`) | 059 |
 | Coincide | GEN-022 | El cliente del laboratorio ve sus pagos, nunca las notas internas | Pagos del dentista sin nota (`payment-visibility.logic.ts:8-12`) | 055 |
-| Coincide | GEN-104 | Otro laboratorio recibe «no encontrado» | 404 en crear, ver, borrar (`repository.ts:16-22`) | 019 |
+| Coincide | GEN-004, ORD-102 | Otro laboratorio recibe «no encontrado» | 404 en crear, ver, borrar (`repository.ts:16-22`). Falta la prueba con base real de GEN-104 para pagos (la única hallada es la del reporte) | 019 |
 | Coincide | GEN-120 | Acción de dinero en bitácora | `payment.create` y `payment.delete` (`routes.ts:114, 374`) | 060 |
-| Coincide | CLI-060 | Plazo: orden, cliente, laboratorio, 30 | `payment-terms.ts:23-28` | 028 |
 | Coincide | CLI-061 | No hay límite de crédito ni bloqueo por adeudo | **Confirmado tras mirar finanzas** (la SPEC pedía traerlo a David si aparecía): no hay | 042 |
-| Coincide | ORD-046 / ORD-121 | La entrega se sella una vez; el vencimiento es de COB | `service.ts:1947-1957` | 029 |
+| Coincide | ORD-046 | La entrega se sella una vez (el vencimiento es de COB, ORD-121, sin regla todavía) | `service.ts:1947-1957` | 029 |
 | Coincide | ORD-053 | Cancelada conserva importe y no suma; lo pagado es de COB | Lo pagado queda «a favor», sin aplicarse | 004 |
 | Coincide | ORD-063 | Entregada no se edita, salvo fecha de pago (COB) | `service.ts:1002-1040` | 030 |
 | Difiere | GEN-101 | Cada dato guarda su laboratorio, también los pagos | `payments` solo guarda la orden (`schema.ts:578-589`) | RIE-06 |
@@ -580,7 +579,7 @@ Lectura del minero (lo que WL ofrece y la ayuda del producto dice a los usuarios
 | Solo en la SPEC | GEN-038 | Segundo factor para registrar o borrar pagos y ver saldos | WL no tiene segundo factor en ninguna ruta de finanzas | — |
 | Solo en la SPEC | AUD-035 | Quien no ve importes no ve cifras en la bitácora de dinero | **No verificado**: no leí cómo se muestra `audit_logs` (la foto del pago trae el monto) | — |
 | Solo en el código | NOT (aviso de pago) | NOT dice que COB agregue el aviso | Aviso interno «Pago registrado» | 058 |
-| Solo en el código | — | COB sin SPEC | 53 reglas marcadas «Solo en código» (§5): saldo, antigüedad, «Cobrado», pagos parciales, etc. | ver §5 |
+| Solo en el código | CLI-060 (lo deja a COB) | COB sin SPEC | 54 reglas marcadas «Solo en código» (§5): saldo, antigüedad, «Cobrado», pagos parciales, etc. | ver §5 |
 
 ### Tabla de discrepancias para David (las tres salidas de `REVIEW.md`)
 
@@ -607,7 +606,7 @@ Toda interpretación es «lectura del minero».
 5. **¿«Al día / Entregados / Vencidos» quiere decir 0, 1-30 y más de 30 días?** La ayuda lo llama así; el código lo calcula
    por dentista con su mayor atraso.
 6. **¿La fecha de corte debe reconstruir el saldo de aquel día?** Hoy descuenta pagos posteriores.
-7. **¿Hay pagos con fecha nula en producción?** El comentario del reporte dice 0 de 1301; no se verificó (no se leyó ningún dato).
+7. **¿Hay pagos con fecha nula en producción?** Un comentario del reporte afirma que no hay; no se verificó (no se leyó ningún dato).
 8. **Valor de «sin plazo»:** la ayuda dice «vacío = sin plazo»; el código usa 30 días (X-03 del minado de clientes).
 9. **¿Cómo muestra WL el cambio de fecha compromiso en el historial?** Existe como campo del historial de la orden
    (`order-history.ts:193`, solo se vio la línea); no se leyó el formato.

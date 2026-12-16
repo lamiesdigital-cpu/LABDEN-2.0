@@ -80,7 +80,7 @@ Cada uno: dónde, caso concreto (entrada → daño). Todos son «lectura del min
 | R-04 | **Candados de base globales, sin laboratorio en la clave.** Planificador y recuento de órdenes sin avance. | `A/src/planificador.js:32, 187`; `A/src/modulos/tablero-ordenes.js:900` | Con varios laboratorios, el planificador de uno bloquearía o saltaría la ejecución de otro. |
 | R-05 | **El técnico del escáner nunca caduca.** El técnico es el último gafete leído en la tablet. | `A/src/modulos/escaneo.js:59-63` | Un técnico lee su gafete y se va; otra persona escanea UP en esa tablet y todo queda a nombre del primero (inicio, salida, destajo de salud). |
 | R-06 | **Gafete sin PIN con lector o cámara.** Solo el modo teclado pide PIN. El código `GAF-<código de empleado>` es predecible. | `A/src/modulos/escaneo.js:72-137`; `SH/produccion-codigo.mjs` | Quien imprima o fotografíe un código de empleado actúa como esa persona en la tablet. No se vio límite de intentos del PIN en el código leído (duda D-09). |
-| R-07 | **Datos del paciente y del dentista en listas y búsquedas de producción.** La lista de eventos busca por actor, paciente y folio (`ILIKE`); los motivos libres (causa, espera, cancelación) van a eventos, bitácora y avisos sin filtro. | `A/src/modulos/produccion.js:558-625` | Un motivo escrito como «paciente Juan Pérez…» queda en el evento, en la bitácora y en el cuerpo del aviso. Contradice GEN-130/ORD-106. |
+| R-07 | **Datos del paciente y del dentista en listas y búsquedas de producción.** La lista de eventos busca por actor, paciente y folio (`ILIKE`); los motivos libres (causa, espera, cancelación) van a eventos, bitácora y avisos sin filtro. | `A/src/modulos/produccion.js:558-625` | Un motivo escrito como «paciente Juan Pérez…» queda en el evento, en la bitácora y en el cuerpo del aviso. A validar con GEN-131 (las pantallas internas no son los registros técnicos de GEN-130); en el cuerpo de los avisos por correo, ver ORD-106. |
 | R-08 | **Código de empleado guardado crudo.** `production_scans.raw_code` guarda lo leído, incluido `GAF-…`. | `M/192…`, `A/src/modulos/escaneo.js:72-137` | La bitácora inmutable de lecturas contiene el identificador de cada persona; no se puede corregir ni borrar. |
 | R-09 | **Dispositivos de estación sin caducidad.** La cookie de la tablet vive un año y el dispositivo sigue activo hasta que alguien lo revoca. | `A/src/modulos/escaneo.js:37-38, 52-57, 150` | Una tablet perdida sigue operando estaciones hasta que se revoque a mano. (La BD guarda solo el hash del token y un dispositivo revocado no se reactiva: eso está bien.) |
 | R-10 | **Se puede adelantar una UP más allá de Calidad si ya tiene calidad aprobada**, aunque el encabezado de `flujo.js` dice que nunca se omite. | `A/src/dominio/flujo.js:144-164` | Un supervisor adelanta una UP con inspección aprobada de una visita anterior a una estación posterior; el comentario promete otra cosa. Es incongruencia código-comentario (lectura del minero). |
@@ -127,7 +127,7 @@ Cada uno: dónde, caso concreto (entrada → daño). Todos son «lectura del min
 | D-2 | De dónde sale el laboratorio | GEN-003/102: de la sesión | `config.labId` del servidor (MIN-PRO-LID-110) | Sesión (obligatorio por GEN-003) | No aplica: es un supuesto de un laboratorio por proceso | No hay pregunta al cliente |
 | D-3 | Barrera de la base | GEN-100/103: la base impide saltarse la separación; cuenta de la app sin saltos | RLS sin FORCE, dueño superusuario (MIN-PRO-LID-111, R-01) | FORCE y rol sin BYPASSRLS (AGENTS §4) | No aplica | No hay pregunta |
 | D-4 | Qué ve el personal de producción | ORD-103: sin «ver todas», solo asignadas y capturadas, y el vínculo caduca | Con `produccion.leer` u `ordenes.leer` se ven **todas** las UP (MIN-PRO-LID-092) | Producción ve por asignación (con PRO se agrega la estación) | Producción ve todas las UP | Preguntar si el técnico debe ver solo lo de su estación |
-| D-5 | Datos personales | GEN-130/ORD-106: sin paciente en registros técnicos | Búsqueda de eventos por paciente y motivos libres sin filtro (MIN-PRO-LID-113, R-07) | Sin paciente en listas y avisos; motivos con aviso de no escribir datos personales | Se permite en la pantalla interna | No hay pregunta |
+| D-5 | Datos personales | GEN-130 (registros técnicos) y ORD-106 (avisos por correo); en pantallas internas, a validar con GEN-131 | Búsqueda de eventos por paciente y motivos libres sin filtro (MIN-PRO-LID-113, R-07) | Sin paciente en listas y avisos; motivos con aviso de no escribir datos personales | Se permite en la pantalla interna | No hay pregunta |
 | D-6 | Técnico de la orden | ORD-011: técnico asignado a la **orden** (opcional, con permiso) | LID no asigna una persona a la UP: usa la estación, su responsable y el técnico del último gafete (MIN-PRO-LID-062, 047) | Técnico a nivel orden y por estación | Técnico por evento de estación | Preguntar si quieren asignar una UP a una persona |
 
 ### 5.3 Solo en la SPEC (el código leído no lo hace)
@@ -138,7 +138,7 @@ Cada uno: dónde, caso concreto (entrada → daño). Todos son «lectura del min
 | S-3 | ORD-124 (asignación automática de técnico) | No hallada. |
 
 ### 5.4 Solo en el código
-Las **104 reglas** restantes (todas las de la sección 6 salvo 017, 043, 062, 092, 106, 109, 110, 111 y 113) son
+Las **104 reglas** restantes (todas las de la sección 6 salvo 017, 043, 062, 092, 106, 109, 110, 111 y 113) están solo en el código. De ellas, **8 son de frontera** y van a otros módulos de la ola 2, no a PRO: material (029, 046: INV), bulto y envío (048, 049, 055: LOG) y destajo (041, 056, 095: DES). Las **96** que quedan son
 candidatas a requisito nuevo de PRO «por validar». Las propias del cliente (sección 8) no se proponen. Las que
 describen un hueco (R-01 a R-10) **no deben pasar** a 2.0 tal como están.
 
@@ -362,7 +362,7 @@ están en inglés. «Prueba» = título de prueba de LID que parece cubrirla (no
 
 1. Lista de metales (impreso, colado cerámico, colado NPG) y su deducción.
 2. Líneas «fija, removible, implanto, implante, barras» y su orden fijo (`A/src/modulos/rutas.js:230`) y su categorización.
-3. Plazos de 5, 7 y 10 días por línea.
+3. Plazos de entrega fijos por línea de producción (valores comerciales del cliente; no se copian).
 4. Barras, PF1 y PF2, provisionales.
 5. «Nylon = resina impresa».
 6. Ocho áreas o puestos fijos (PRO-03, SUP-23 de LID).
