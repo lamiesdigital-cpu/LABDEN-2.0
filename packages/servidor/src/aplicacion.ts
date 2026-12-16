@@ -7,7 +7,7 @@
 import { Hono, type Context } from 'hono';
 import { antifalsificacion } from './antifalsificacion.ts';
 import { cabecerasDeSeguridad } from './cabeceras.ts';
-import { crearManejadorErrores, ErrorNegocio, manejarNoEncontrado } from './errores.ts';
+import { crearManejadorErrores, errorProhibido, ErrorNegocio, manejarNoEncontrado } from './errores.ts';
 import {
   crearRegistroDePermisos,
   PUBLICA,
@@ -38,7 +38,7 @@ export const errorSinIdentidad = () => new ErrorNegocio('SIN_IDENTIDAD', MENSAJE
 export function crearAplicacion(opciones: OpcionesAplicacion) {
   const registro = crearRegistro(opciones.modulo, opciones.salidaRegistro);
   const app = new Hono();
-  const { ruta, guardia, intermedio, esInterna } = crearRegistroDePermisos(
+  const { ruta, guardia, intermedio, claseDe } = crearRegistroDePermisos(
     app,
     opciones.verificarPermiso ?? verificadorQueNiega,
     opciones.pasoProtegido,
@@ -47,13 +47,19 @@ export function crearAplicacion(opciones: OpcionesAplicacion) {
   const verificarIdentidad = opciones.identidadInterna;
   app.use(
     intermedio(async (c, siguiente) => {
-      if (esInterna(c) && !(verificarIdentidad && (await verificarIdentidad(c)))) throw errorSinIdentidad();
+      const clase = claseDe(c);
+      if (clase === 'externa') {
+        await siguiente();
+        return;
+      }
+      if (!(verificarIdentidad && (await verificarIdentidad(c)))) throw errorSinIdentidad();
+      if (clase === 'mixta') throw errorProhibido();
       await siguiente();
     }),
   );
   const af = antifalsificacion(opciones.origenPermitido, opciones.secretoAntifalsificacion);
   // Solo llega aquí una petición interna que ya pasó la identidad.
-  app.use(intermedio((c, siguiente) => (esInterna(c) ? siguiente() : af(c, siguiente))));
+  app.use(intermedio((c, siguiente) => (claseDe(c) === 'interna' ? siguiente() : af(c, siguiente))));
   app.use(guardia);
   app.onError(crearManejadorErrores(registro));
   app.notFound(manejarNoEncontrado);

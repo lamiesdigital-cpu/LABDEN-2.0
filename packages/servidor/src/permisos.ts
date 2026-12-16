@@ -85,16 +85,22 @@ export function crearRegistroDePermisos(app: Hono, verificar: VerificadorPermiso
     await siguiente();
   });
 
-  /** La petición va solo a rutas internas (al menos una, y ninguna de otra clase). */
-  const esInterna = (c: Context): boolean => {
+  /**
+   * Clase de la petición según las rutas que coinciden: `interna` si todas son internas, `mixta` si alguna lo es y otra
+   * no (un comodín de otra clase que también coincide con `/interno/…`; revisor-seguridad, ronda 1), `externa` si
+   * ninguna. Una mixta exige la identidad y además se rechaza.
+   */
+  const claseDe = (c: Context): 'interna' | 'mixta' | 'externa' => {
     let internas = 0;
+    let otras = 0;
     for (const { handler } of matchedRoutes(c)) {
       if (intermedios.has(handler)) continue;
-      if (declaradas.get(handler) !== INTERNA) return false;
-      internas += 1;
+      if (declaradas.get(handler) === INTERNA) internas += 1;
+      else otras += 1;
     }
-    return internas > 0;
+    if (internas === 0) return 'externa';
+    return otras === 0 ? 'interna' : 'mixta';
   };
 
-  return { ruta, guardia, intermedio, esInterna };
+  return { ruta, guardia, intermedio, claseDe };
 }

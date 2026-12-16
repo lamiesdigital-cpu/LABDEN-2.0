@@ -77,4 +77,21 @@ describe('prueba 58: rutas internas y antifalsificación (T18; GEN-043)', () => 
       ruta.post('/interno/publica', PUBLICA, (c) => c.body(null, 204));
     }).toThrow();
   });
+
+  it('una ruta de otra clase con comodín que también coincide con /interno/ no se salta la identidad (revisor-seguridad, ronda 1)', async () => {
+    const { app, ruta } = crearAplicacion({
+      modulo: 'PRUEBA',
+      origenPermitido: ORIGEN,
+      secretoAntifalsificacion: SECRETO,
+      salidaRegistro: silencio,
+      identidadInterna: conLlave,
+    });
+    ruta.post('/interno/algo', INTERNA, (c) => c.body(null, 204));
+    ruta.post('/:modulo/algo', PUBLICA, (c) => c.body(null, 204));
+    // Sin identidad, 401 aunque la otra ruta sea pública.
+    expect((await app.request('/interno/algo', { method: 'POST' })).status).toBe(401);
+    // Con identidad, la mezcla se rechaza: ni la antifalsificación se salta ni el manejador interno corre.
+    const r = await app.request('/interno/algo', { method: 'POST', headers: { authorization: 'Bearer buena' } });
+    expect(r.status).toBe(403);
+  });
 });
