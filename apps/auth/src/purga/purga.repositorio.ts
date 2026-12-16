@@ -23,8 +23,13 @@ export interface Lote {
   borradas: number;
 }
 
-const SESION_PURGABLE = `(s.vence < clock_timestamp() - interval '${RETENCION_TRAS_VENCER}'
-   OR (s.estado_factor = 'pendiente' AND s.vence <= clock_timestamp()))`;
+const purgable = (ahora: string) => `(s.vence < ${ahora} - interval '${RETENCION_TRAS_VENCER}'
+   OR (s.estado_factor = 'pendiente' AND s.vence <= ${ahora}))`;
+/** Para elegir el lote: `now()` es estable y deja usar el índice de `vence` (con `clock_timestamp()` se recorría la
+ * tabla entera: 88 ms por lote con un millón de vigentes; revisor-seguridad, ronda 1). */
+const SESION_DEL_LOTE = purgable('now()');
+/** Para borrar: la hora real, como antes. */
+const SESION_PURGABLE = purgable('clock_timestamp()');
 
 /**
  * Orden único de candados (B1; plan de P5, 24.3): en la misma sentencia, primero la fila de la cuenta de cada persona
@@ -38,7 +43,7 @@ export async function borrarLoteDeSesiones(e: Ejecutor, lote: number): Promise<L
   const [fila] = await e.consultar<{ elegidas: number; borradas: number }>(
     `WITH lote AS (
        SELECT s.token_hash FROM labden.sesiones s JOIN labden.cuentas c ON c.id = s.persona_id
-        WHERE ${SESION_PURGABLE}
+        WHERE ${SESION_DEL_LOTE}
         LIMIT $1
         FOR NO KEY UPDATE OF c SKIP LOCKED),
      borradas AS (
