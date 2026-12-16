@@ -82,17 +82,21 @@ const cerrarServidor = (s: ServerType) =>
 /** Un servidor que acepta la conexión y nunca responde (un `apps/auth` colgado). */
 async function servidorMudo() {
   const sockets = new Set<net.Socket>();
-  const conexiones = { n: 0 };
+  // Cuenta peticiones al aviso, no conexiones TCP: al abortar, el cliente HTTP de Node puede abrir y cerrar una
+  // conexión sin mandar nada, y eso no es un intento.
+  const peticiones = { n: 0 };
   const s = net.createServer((sk) => {
-    conexiones.n += 1;
     sockets.add(sk);
+    sk.once('data', (d: Buffer) => {
+      if (d.toString('latin1').startsWith('POST /interno/reutilizacion ')) peticiones.n += 1;
+    });
     sk.on('error', () => undefined);
   });
   await new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok));
   const { port } = s.address() as net.AddressInfo;
   const mudo = {
     url: `http://127.0.0.1:${String(port)}`,
-    conexiones,
+    peticiones,
     cerrar: () =>
       new Promise<void>((ok) => {
         for (const sk of sockets) sk.destroy();
@@ -188,7 +192,7 @@ describe('prueba 45: GEN-042 de punta a punta, API y auth por HTTP (A2)', () => 
 
 describe('prueba 46: la bandeja se escribe primero y el aviso no se pierde (D-P4-2; F6, P2)', () => {
   it('D-P4-2 con apps/auth caído, el aviso queda en la bandeja y el vaciado cierra las sesiones', async () => {
-    const api = apiHacia(await direccionCaida(), { despachador: { reintentos: 2, esperaInicialMs: 10 } });
+    const api = apiHacia(await direccionCaida(), { despachador: { reintentos: 1 } });
     const t = await retirada(ID.ana, ID.labA);
     expect((await api.pedir('/prueba/laboratorios', { token: t })).status).toBe(401);
     await vi.waitFor(() => {
@@ -234,7 +238,7 @@ describe('prueba 46: la bandeja se escribe primero y el aviso no se pierde (D-P4
     // La bandeja ya lo tiene y el primer intento está colgado en el servicio mudo (su tiempo máximo es de 5 s).
     await vi.waitFor(async () => {
       expect(await enBandeja(t, false)).toBe(1);
-      expect(mudo.conexiones.n).toBe(1);
+      expect(mudo.peticiones.n).toBe(1);
     });
     const muerta = new Promise((ok) => hija.once('exit', ok));
     hija.kill('SIGKILL');
@@ -307,7 +311,7 @@ describe('prueba 47: tiempo máximo por aviso (auditor-fable, recomendación 3)'
       },
       { timeout: 2000 },
     );
-    expect(mudo.conexiones.n).toBe(1);
+    expect(mudo.peticiones.n).toBe(1);
     expect(await enBandeja(t, false)).toBe(1);
     const lineas = api.lineas.join('\n');
     expect(lineas).toContain('aviso de reutilización fallido: pasó el tiempo máximo');
