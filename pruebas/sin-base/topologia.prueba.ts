@@ -45,6 +45,17 @@ describe('prueba 50: el reenvío del navegador no alcanza la ruta interna (ADR-0
     ]);
   });
 
+  it('en el build de producción no reenvía nada (revisor-seguridad y revisor-spec, ronda 1)', async () => {
+    const antes = process.env['NODE_ENV'];
+    process.env['NODE_ENV'] = 'production';
+    try {
+      expect(await reenvios()).toEqual([]);
+    } finally {
+      if (antes === undefined) delete process.env['NODE_ENV'];
+      else process.env['NODE_ENV'] = antes;
+    }
+  });
+
   it('ningún origen del reenvío cubre /interno/…', async () => {
     const origenes = (await reenvios()).map((r) => r.source);
     for (const ruta of ['/interno/reutilizacion', '/interno', '/interno/x/y']) {
