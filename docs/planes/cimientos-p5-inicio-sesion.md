@@ -78,7 +78,7 @@ con su rama, su PR, sus revisores y su prueba de punta a punta. Cada parte se pu
 | **P5-0** (previa, no es código de P5) | `engines` a `>=24.7 <25` (ADR-0008 §1 y §12 piden un PR aparte de riesgo alto). La comprobación de `crypto.argon2` al arrancar va en P5a (prueba 7), porque `apps/auth` todavía no existe | ninguna | `npm ci` con Node 24.7 o mayor |
 | **P5a: contraseñas, freno y sesión** | configuración y conexión de `labden_auth`; Argon2id y regla GEN-034; cola de cálculo; origen §3.1; freno; entrar, salir, salir de todos lados, elegir laboratorio y renovar; antifalsificación atada a la sesión; registro de la cuenta; purga | **0012** | Una cuenta creada en la base entra por `POST /auth/entrar`, recibe la cookie, la **API real** la reconoce (`GET` de una ruta de prueba con permiso responde 200 y con otra cookie, 401), elige laboratorio y la API ve ese laboratorio; salir borra la cadena y la API responde 401 |
 | **P5b: enlaces, correo e invitaciones** | puerto de correo y su implementación local; recuperar la contraseña; canjear enlaces (A11); cambiar la propia contraseña; aceptar invitaciones; cascarón técnico de `/auth/enlace`; ver la invitación antes de aceptar (D-P5-14, sección 23) | **0013**: `ver_invitacion` (D-P5-14; enmienda del 2026-12-15) | Corre el script real del primer operador, el enlace sale del correo local, se canjea, se fija la contraseña, se entra y la API lo reconoce; el mismo enlace no sirve dos veces ni vencido |
-| **P5c: GEN-042 y topología** | ruta interna, identidad entre servicios, cliente HTTP real del puerto de aviso, cola de reintentos con tiempo máximo, reenvío local de Next.js | **0014** (opción A de D-P5-1, elegida por David el 2026-12-13; era 0013 hasta la enmienda del 2026-12-15) | Un token retirado fuera de la gracia, usado contra la **API real**, cierra todas las sesiones de esa persona por la ruta interna; con el servicio de inicio de sesión caído y vuelto a levantar, el aviso llega igual; la ruta interna responde 404 por el reenvío del navegador |
+| **P5c: GEN-042 y topología** | ruta interna, identidad entre servicios, cliente HTTP real del puerto de aviso, cola de reintentos con tiempo máximo, reenvío local de Next.js; correo con «guardar primero», purga de enlaces, prueba del interbloqueo y cola de cambiar (sección 24) | **0014** (opción A de D-P5-1, elegida por David el 2026-12-13; era 0013 hasta la enmienda del 2026-12-15); bandeja de correos y purga de enlaces con los siguientes libres (sección 24) | Un token retirado fuera de la gracia, usado contra la **API real**, cierra todas las sesiones de esa persona por la ruta interna; con el servicio de inicio de sesión caído y vuelto a levantar, el aviso llega igual; la ruta interna responde 404 por el reenvío del navegador |
 
 Orden: P5-0, P5a, P5b, P5c. P5c puede ir antes que P5b si David prefiere cerrar GEN-042 primero: no dependen entre
 sí. P5b necesita P5a (sesión y freno). Cada parte repite la evidencia de BD de la sección 9 si toca SQL.
@@ -525,8 +525,9 @@ Es cambio grande (`GRANT` nuevo en 0012, función nueva en 0013 y tabla y funci�
    4. Prueba 30 de punta a punta. Mutaciones, `verificar`, `pruebas:base` dos veces, revisores.
 3. **P5b:** pruebas 31 a 41, 55, 57 y 62 a 65 (D-P5-14, sección 23) en el mismo orden → correo, enlaces, cambio de contraseña, invitaciones, cascarón de la
    página → mutaciones y revisores.
-4. **P5c:** pruebas 42 a 53, 58 y 61 → identidad, ruta, cliente real, bandeja (0014), tiempo máximo, reenvío local →
-   mutaciones y revisores.
+4. **P5c:** pruebas 42 a 53, 58, 61 y 66 a 75 (sección 24) → identidad, ruta, cliente real, bandeja (0014), tiempo
+   máximo, reenvío local, correo con «guardar primero», purga de enlaces, interbloqueo y cola de cambiar (la medición
+   de 24.4 va antes de tocar `cambiar`) → mutaciones y revisores.
 5. Tras cada PR: ajustes al plan general y a ADR-0008 como notas fechadas (sección 13) y corte de
    `docs/tareas/CIMIENTOS-ACTIVA.md`.
 
@@ -604,16 +605,16 @@ Se anotan con nota fechada, sin reescribir lo decidido. **Las de ADR-0008 y ADR-
     y limitar los envíos en vuelo. Es **requisito previo a cablear el proveedor** (auditor-fable, ronda 2): mientras
     sale el correo, recuperar retiene el candado de la cuenta, y con el orden único de candados todas las rutas con
     cookie de esa persona lo esperan; `labden_auth` tiene `lock_timeout` de 5 s, así que un proveedor que tarde más
-    haría responder 500 a entrar, renovar, salir o cambiar de esa persona;
+    haría responder 500 a entrar, renovar, salir o cambiar de esa persona (**pasa a P5c, sección 24**; David, 2026-12-15);
   - la purga no bloquea la cuenta (revisor-seguridad y auditor-fable, ronda 2): borrar una sesión de acompañamiento
     no retirada escribe bitácora, cuya llave foránea toma `cuentas` después de la fila de sesión, el orden inverso.
     Hoy `apps/auth` no crea acompañamientos; la fase que los abra (P6) hace que la purga tome la cuenta primero o
     salte filas bloqueadas (`SKIP LOCKED`), y traduce un interbloqueo (`40P01`) o un `lock_timeout` (`55P03`), que hoy
-    responden 500;
+    responden 500 (**pasa a P5c, sección 24**; David, 2026-12-15);
   - `cambiar` toma su lugar en la cola antes de comprobar la sesión (revisor-spec y revisor-seguridad, ronda 2, menor):
-    una cookie falsa ocupa un lugar de su dirección unos milisegundos; queda así por la recomendación 4 de Fable;
+    una cookie falsa ocupa un lugar de su dirección unos milisegundos; queda así por la recomendación 4 de Fable (**pasa a P5c, sección 24**; David, 2026-12-15);
   - los enlaces vencidos o usados no se purgan (revisor-seguridad M4): `labden_auth` no tiene `DELETE` sobre
-    `labden.enlaces`, así que hace falta una migración con el permiso; se propone en P5c o P6;
+    `labden.enlaces`, así que hace falta una migración con el permiso; se propone en P5c o P6 (**pasa a P5c, sección 24**; David, 2026-12-15);
   - las acciones del freno se llaman `recuperar` y `canjear` en el código; T6 las nombra `pedir_enlace` y
     `canjear_enlace` (auditor-fable). Mismo papel, otro nombre;
   - la prueba 35 llama a la función del primer operador, no al guion, y no comprueba su salida (auditor-fable,
@@ -828,7 +829,7 @@ algoritmos** y la prueba 61. Además (propuesta del agente, como en ADR-0008 §1
 | P5-0 | alto | `package.json` | `revisor-spec`, `revisor-seguridad` | la de este plan |
 | P5a | alto | autenticación, migración 0012, lint, `packages/servidor`, `package.json` | `revisor-spec`, `revisor-seguridad`, `verificador` (toca la API de un módulo) | la de este plan; `auditor-fable` sobre el código (como en P3 y P4) |
 | P5b | alto | autenticación, correo, invitaciones, migración 0013 | los mismos | la enmienda de la sección 23 (`auditor-de-plan` y `auditor-fable`); `auditor-fable` sobre el código |
-| P5c | alto | identidad entre servicios, migración 0014, ruta interna | los mismos | `auditor-fable` sobre el código |
+| P5c | alto | identidad entre servicios, migraciones 0014 a 0016, ruta interna, correo y purga | los mismos | la enmienda de la sección 24 (`auditor-de-plan` y `auditor-fable`); `auditor-fable` sobre el código |
 
 `revisor-seguridad` es obligatorio (riesgo alto). Los niveles se recalculan con la lista de archivos antes de fusionar
 (`AGENTS.md` §1). Las pruebas de la API, con el módulo tocado, las corre el `verificador` en aislamiento. Antes de
@@ -845,7 +846,7 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
 - `apps/web/next.config.ts` (reenvío local de `/auth/*` y `/api/*`)
 - `packages/servidor/src/antifalsificacion.ts` y su prueba (T10), `aplicacion.ts` y `permisos.ts` (T18: clases de ruta y exención de `/interno/*`), y `errores.ts` (códigos de P5)
 - `packages/config/src/base-de-datos.ts` (solo si se mueve algo compartido), `packages/correo/**` (cableado)
-- `db/migraciones/0012_*.sql`, `db/migraciones/0013_*.sql` (P5b, D-P5-14), `db/migraciones/0014_*.sql` (P5c), `db/roles.ts` (solo si hace falta algún tiempo)
+- `db/migraciones/0012_*.sql`, `db/migraciones/0013_*.sql` (P5b, D-P5-14), `db/migraciones/0014_*.sql` a `0016_*.sql` (P5c, sección 24), `db/roles.ts` (solo si hace falta algún tiempo)
 - `eslint.config.js` (excepción de `pg` y regla de `set_config` y `app.sesion` para `apps/auth/src/datos/**`, y las reglas simétricas)
 - `package.json` y `package-lock.json` (`engines`; `jose` solo si David)
 - `pruebas/con-base/auth/`, `pruebas/sin-base/auth/`, `pruebas/con-base/apoyo/` (levantar `apps/auth`),
@@ -947,6 +948,14 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
   vistas fallar antes del arreglo. También: freno antes de la consulta de filtradas al aceptar (M1); con una invitación
   que no sirve no se intenta crear la cuenta (M2); un 503 de la cola al cambiar no cuenta contra la sesión
   (recomendación 4 de Fable); la prueba 32 compara con la regla de la base y no con 15 exacto.
+- 2026-12-15: **enmienda de P5c** (sección 24), pedida por David tras fusionar P5b: correo de recuperación con
+  «guardar primero y mandar después» (D-P5-15), purga de enlaces vencidos con su migración, prueba de dos conexiones
+  del interbloqueo entre la purga y los borrados de sesiones, cola de `cambiar` después de revisar la sesión con
+  medición de tiempos, y el orden único de candados en el paquete de la revisión experta. Secciones 3, 10, 13, 17 y
+  18. Va a `auditor-de-plan` y `auditor-fable` antes de construir.
+- 2026-12-15: `auditor-de-plan` (9 condiciones) y `auditor-fable` (4) sobre la enmienda: **APROBADO CON
+  CONDICIONES** los dos. Incorporadas en 24.1 a 24.4 y 24.8. Falta la decisión de David sobre D-P5-15 y sobre la nota
+  de ADR-0008 que pide 24.4.
 
 ## 22. Condiciones de las auditorías (ronda 1)
 
@@ -1132,3 +1141,322 @@ contador con una que sirve; salir antes con un token mal formado.
 | 9 | El POST al cargar contradice ADR-0008 §4 | auditor-fable 4 | 23.2 (David lo acepta); nota en ADR-0008 |
 | 10 | Ver y aceptar revelan que el correo tiene cuenta | auditor-fable 5 | 23.4 (David lo acepta); `docs/AMENAZAS.md` |
 | Rec. | Código `INVITACION_INVALIDA`; hora de la base; `LIMIT 1`; la 63 no cubre condiciones futuras; caso 23514; la tabla de 15b; paquete de la revisión experta | auditor-fable | 23.1 a 23.4; sección 15b |
+
+## 24. Enmienda del 2026-12-15: lo que P5c suma tras P5b
+
+**Decisiones de David (2026-12-15), literal en lo esencial:**
+- «Correo de recuperación dentro de la transacción: aceptada por ahora. El cambio a "guardar primero y mandar
+  después" se hace en P5c, con el mismo mecanismo de la bandeja; no queda para "antes de conectar un proveedor".»
+- «Lugar en la cola antes de revisar la sesión al cambiar la contraseña: aceptada por ahora. Corrígelo en P5c si no
+  cambia los tiempos de respuesta; si los cambia, dímelo.»
+- «Purga de enlaces vencidos: en P5c, con su migración.»
+- «La sospecha de interbloqueo entre la purga y los borrados de sesiones no se queda en nota: en P5c compruébala con
+  una prueba de dos conexiones y, si existe, corrígela.»
+- «Suma el orden de bloqueo al paquete de la revisión experta.»
+- También: «Sin proveedor de correo fuera de local no sale ningún correo: aceptada.»
+
+Pide escribir esta enmienda, pasarla por `auditor-de-plan` y `auditor-fable` y traerle los dictámenes antes de
+construir. **Todo lo demás de esta sección es propuesta del agente**, incluidos los números (sección 14 aparte). Las
+deudas de la sección 13 que esta enmienda cierra quedan marcadas allí con «pasa a P5c, sección 24».
+
+**Qué no cambia.** GEN-042, la ruta interna, la identidad, la bandeja de avisos (0014) y las pruebas 42 a 53, 58 y 61
+siguen como están. El orden único de candados de P5b (sección 21, B1) es la regla que todo lo nuevo respeta: **la fila
+de la cuenta antes que todo lo demás de la persona**.
+
+### 24.1 Correo de recuperación: guardar primero y mandar después (T12b)
+
+**Hoy (P5b).** Después de responder, una transacción bloquea la cuenta (`tomarCuentaActiva`, `FOR UPDATE`), emite el
+enlace, anota `recuperacion_pedida` y **manda el correo dentro de la misma transacción**, con tope de 8 s. Si el correo
+no sale, se deshace todo: no queda enlace ni evento (prueba 40). Mientras sale, la cuenta queda bloqueada; con el orden
+único de candados, entrar, renovar, salir y cambiar de esa persona lo esperan, y con un proveedor que tarde más que el
+`lock_timeout` de 5 s responden 500.
+
+**Propuesta (D-P5-15, recomendación: opción A).** «El mismo mecanismo de la bandeja» de D-P5-1: una fila durable que
+se escribe primero, un camino rápido que la atiende enseguida y un vaciado periódico que la reintenta.
+
+- **Opción A (recomendada): la bandeja no guarda el token; el enlace se emite al mandar.**
+  1. **Pedido** (después de responder, como hoy; T12b no cambia). Una transacción corta: bloquea la cuenta, comprueba
+     el tope de un correo cada 5 minutos y escribe una fila en `labden.correos_de_cuenta` (`tipo = 'recuperacion'`,
+     `estado = 'pendiente'`). Sin enlace, sin correo y sin evento todavía.
+  2. **Envío.** Lo hace el camino rápido (el mismo trabajo `fuera`, justo después de confirmar el pedido) o el vaciado
+     periódico. Va en dos transacciones cortas y el correo sale entre las dos, **sin ninguna transacción abierta**:
+     - **Tomar.** Bloquea la cuenta con `SKIP LOCKED`: si una petición de la persona la tiene, se salta y se
+       reintenta en la siguiente vuelta. Después bloquea la fila de la bandeja; si sigue `pendiente` y le toca, pasa a
+       `tomada` con un plazo (`tomada_hasta`). Emite el enlace con `emitirRecuperacion`, que invalida los anteriores
+       sin usar, y lee el correo actual de la cuenta. El token queda solo en la memoria del proceso.
+     - **Mandar**, con el tope de 8 s de hoy.
+     - **Cerrar.** Bloquea la cuenta y luego la fila. Si salió, la marca `enviada` y anota `recuperacion_pedida`. Si
+       no salió, marca usado el enlace de ese intento y devuelve la fila a `pendiente` con su próximo intento; en el
+       último intento la deja `fallida`. Esto mantiene lo de la prueba 40: **si el correo no sale, no queda enlace que
+       sirva ni evento**.
+  3. **Muerte del proceso** entre tomar y cerrar: al vencer `tomada_hasta`, otra vuelta la toma. Su `emitirRecuperacion`
+     invalida el enlace del intento muerto, que nunca salió del proceso.
+  3b. **Plazos y cierre** (auditor-fable 3, auditor-de-plan 7):
+     - `tomada_hasta` dura más que el envío más el cierre: 8 s de tope del correo, más 5 s de `lock_timeout`, más un
+       margen. Valor de partida: 30 s.
+     - «Cerrar» solo actúa sobre su propia toma: `WHERE estado = 'tomada' AND intentos = <el que tomó>`. Un cierre
+       tardío no pisa una toma posterior.
+     - Si el cierre falla después de un envío exitoso (`55P03` o un corte de la base), se reintenta una vez. Si
+       vuelve a fallar, la fila se retoma al vencer el plazo y sale un segundo correo, que deja sin servir el enlace
+       del primero (24.6).
+     - El vaciado elige sus candidatas **sin bloquear** la fila de la bandeja: la bloquea solo después de la cuenta.
+     - Toma solo tantas filas como lugares libres queden de los 5 en vuelo: tomar 50 y mandar 5 emitiría enlaces
+       que nadie manda.
+     - Con la cuenta inactiva (`AND activa` sin fila, que no es lo mismo que ocupada), la fila termina en `fallida`
+       y no se reintenta.
+     - El pedido inserta con `ON CONFLICT DO NOTHING` sobre el índice único parcial.
+  4. **Un solo envío por intento.** El paso «tomar» es el único que pasa una fila a `tomada`, y lo hace con la fila
+     bloqueada. El camino rápido y dos instancias del vaciado no mandan el mismo intento dos veces.
+  5. **Un correo cada 5 minutos por cuenta, como hoy.** Un índice único parcial deja **una sola fila viva**
+     (`pendiente` o `tomada`) por cuenta y tipo, y el pedido sigue comprobando `recuperacionReciente`. Los reintentos
+     van espaciados **5 minutos**, así que caben 3 intentos dentro de los 15 minutos de vigencia (números de partida).
+     Pasados los 15 minutos desde el pedido, la fila queda `fallida` sin intentarlo más: un enlace nuevo ya no sirve
+     para ese pedido.
+  6. **Envíos en vuelo acotados.** Como máximo 5 a la vez por instancia; el resto espera la siguiente vuelta. El
+     vaciado corre cada 5 s, en lotes de 50, con un candado consultivo propio para no repetirse entre instancias.
+  7. **Sin proveedor fuera de local** (David, 2026-12-15: no sale ningún correo). El puerto lo declara
+     (`disponible: false`; el campo es opcional y vale `true` si falta, para no romper a los demás puertos) y el
+     pedido **no escribe fila**: no se emite enlace ni evento y no se ocupa la bandeja.
+     Queda un registro técnico sin datos, como hoy.
+  8. **Tope de la bandeja:** 10.000 filas vivas, como la de avisos. Pasado el tope, el pedido no escribe la fila y
+     registra el descarte sin datos.
+  9. **Cloud Run asigna CPU solo durante peticiones** (sección 6). El camino rápido corre en la misma petición
+     (después de responder, mientras dure la CPU) y el vaciado depende del plan de despliegue. Aquí no se afirma que
+     el reintento sea inmediato en la nube. La ruta para que Cloud Scheduler lo dispare es la fila 34 de la lista de
+     pendientes de los carriles: decide David y no entra aquí.
+- **Opción B: la bandeja guarda el token cifrado** (con una llave nueva del servicio) y el envío lo descifra. Es más
+  simple al reintentar (el mismo enlace), pero guarda en la base un secreto vivo durante 15 minutos y suma una llave y
+  su rotación. No la recomiendo.
+
+**Lo que cambia para quien usa.** Si un intento venció por tiempo, pero el proveedor sí lo entregó tarde, el
+reintento emite un enlace nuevo y el del primer correo deja de servir. La persona usa el más reciente o pide otro.
+Se declara en 24.6.
+
+**NOT-011 y NOT-013.** La fila guarda un estado del envío sin contenido (pendiente, tomada, enviada, fallida) y se
+escribe en la misma transacción que el pedido. **No se declara cumplido NOT-011**: el estado de cada envío es del
+módulo NOT (David, 2026-12-15, sección 13). La tabla es técnica de `apps/auth` y NOT puede reemplazarla. El choque de
+NOT-013 sigue en la lista de pendientes de los carriles.
+
+**Migración (siguiente número libre al crearla: 0015 si 0014 es la de avisos).** Va aditiva y sola en su tema.
+- Tabla `labden.correos_de_cuenta`:
+  - columnas: `id uuid` como llave, `cuenta_id` (referencia a `cuentas`), `tipo` (con `CHECK` de solo
+    `'recuperacion'`), `estado` (con `CHECK`), `intentos smallint`, `proximo_en`, `tomada_hasta` y `terminada_en`;
+  - `creado_en` con `DEFAULT clock_timestamp()`: lo pone la base y `labden_auth` no lo escribe;
+  - el índice único parcial del punto 5;
+  - **sin token, sin destinatario y sin texto**.
+- Es global, sin `laboratorio_id`. Nace con `ENABLE` y `FORCE ROW LEVEL SECURITY`, con una política para
+  `labden_auth` y la de lectura del respaldo (`respaldo_lee`, como en 0003). La decisión queda fijada aquí, no al
+  escribirla (auditor-de-plan 8). Lleva su fila en `pruebas/con-base/apoyo/matriz-esperada.json`.
+- `REVOKE ALL … FROM PUBLIC`. `labden_auth` recibe:
+  - `SELECT`;
+  - `INSERT (cuenta_id, tipo)`;
+  - `UPDATE (estado, intentos, proximo_en, tomada_hasta, terminada_en)`;
+  - `DELETE`, para purgar las terminadas pasadas 24 h.
+  `labden_app` no recibe nada. `labden_respaldo` recibe `SELECT`, como el resto de las tablas globales (ADR-0002,
+  pieza 7; auditor-fable 4).
+- Sin funciones nuevas. Si al escribirla hace falta alguna, va `SECURITY INVOKER` con `search_path` fijo (`AGENTS.md`
+  §4).
+
+### 24.2 Purga de enlaces vencidos (revisor-seguridad M4)
+
+**Migración (siguiente número libre al crearla; 0016 en el orden de arriba).** Va aditiva.
+- `GRANT DELETE ON labden.enlaces TO labden_auth` y nada más. Hoy `labden_auth` tiene `SELECT`, `INSERT` y `UPDATE`
+  por columna (0002).
+- Un índice sobre `vence`, si el plan de la consulta lo pide al medirlo con 10.000 filas. Si no, se queda sin índice
+  y el PR pega el `EXPLAIN`.
+- **Ningún otro privilegio.** La prueba de permisos por columna de P3 (`factores-y-enlaces.prueba.ts`) y la fila de
+  `enlaces` en `matriz-esperada.json` se editan a propósito para sumar solo ese `DELETE`.
+
+**Qué borra.** Los enlaces de **cualquier tipo** cuyo `vence` pasó hace más de 24 h, usados o no. Es la misma
+retención de las sesiones (D-P5-9). Aplicarla a los enlaces es propuesta del agente: D-P5-9 habló de sesiones.
+
+Lo vigente y lo vencido hace menos de 24 h no se toca, por dos razones:
+- `recuperacionReciente` mira `creado_en` de los últimos 5 minutos;
+- `instalar_primer_operador` (0010) marca usados los abiertos.
+
+Ninguna tabla referencia a `enlaces`, así que borrar no arrastra nada. Borrar una fila que referencia a `cuentas` no
+bloquea la cuenta. Ningún disparador corre al borrar: el de `enlaces` es `BEFORE UPDATE`.
+
+**Dónde.** En la purga que ya existe (`purgarVencidos`): un tercer lote, con el mismo candado consultivo y el mismo
+tamaño de 500. Cada lote es una sentencia aparte, fuera de transacción. También se purgan las filas terminadas de
+`correos_de_cuenta` con más de 24 h.
+
+### 24.3 Interbloqueo entre la purga y los borrados de sesiones: prueba primero
+
+**La sospecha** (revisor-seguridad y auditor-fable, ronda 2 de P5b; lectura del agente sobre 0003, por confirmar con
+la prueba). La purga borra sesiones sin bloquear antes la cuenta. Hay dos caminos en los que, después de tomar la fila
+de la sesión, termina tomando algo de la misma persona en el orden inverso al de todas las demás transacciones
+(cuenta → sesiones):
+- **(a) Acompañamiento.** Borrar una sesión de acompañamiento no retirada hace que el disparador `registrar_sesion`
+  escriba `acompanamiento_fin` en la bitácora. La llave foránea `autor_persona_id → cuentas` toma `FOR KEY SHARE`
+  sobre la cuenta, y eso choca con el `FOR UPDATE` de `bloquearCuenta`.
+- **(b) Cadena de renovación.** `sesiones.renovada_de` tiene `ON DELETE SET NULL`. Borrar una sesión vieja actualiza
+  la que nació de ella, así que la purga bloquea otra fila de la persona. En P5 la hija copia el `vence` de la madre
+  (`insertarRenovacion`) y también está vencida; una madre vencida con hija viva no sale de `apps/auth` en P5 (sí en
+  P6, de `pendiente` a pasado), y la prueba la arma bajando el `vence` a mano y lo dice.
+- **(d) Dos borrados por lote** (auditor-de-plan 3; alcanzable hoy, auditor-fable 2): una persona con dos filas de la
+  misma cadena vencidas hace más de 24 h pulsa «salir» con la cookie vieja (`salir` no exige sesión activa); la
+  petición toma la cuenta y su fila, la purga toma la otra y espera la presentada, y `borrarCadena` espera a la purga.
+  Lo mismo con «salir de todos lados» o canjear (`DELETE … WHERE persona_id`) contra el lote de la purga. Si otra transacción ya
+  tiene la cuenta y esa fila, y después intenta borrar la vieja («salir de todos lados» o canjear), cada una espera a
+  la otra.
+
+Lo esperado es `40P01` (interbloqueo), o `55P03` por el `lock_timeout` de 5 s. Hoy los dos responden 500.
+
+**Prueba 74 (prueba primero, dos conexiones, contra el código actual).** Se escriben los casos (a), (b) y (d) con pausas
+controladas: una conexión toma la cuenta y la sesión viva, la otra corre el lote de la purga, y la primera borra las
+sesiones de la persona. Para el caso (a), la fila de acompañamiento se crea con la fixture de base: hoy `apps/auth`
+no crea acompañamientos.
+- **Si falla** (aparece `40P01` o `55P03`): es el rojo, se guarda en `test-results/rojos/` y se corrige así. La purga
+  respeta el orden único de candados: por cada lote, **en una sola sentencia (un CTE) o una transacción corta**, primero
+  bloquea las cuentas de las personas del lote con `FOR UPDATE SKIP LOCKED` y después borra **solo las sesiones
+  seleccionadas del lote**, con su predicado de vencimiento intacto (nunca `WHERE persona_id`). Si el bloqueo y el
+  borrado fueran dos sentencias en autocommit, el candado se soltaría entre las dos (auditor-fable 1, auditor-de-plan 1).
+  `hastaVaciar` deja de salir con «borradas < lote»: cuenta las filas **seleccionadas**, para que una cuenta saltada no
+  corte la vuelta (auditor-de-plan 2). Así nunca espera a una petición: las
+  cuentas ocupadas se saltan y se purgan en la vuelta siguiente. La prueba también comprueba que lo saltado se purga
+  después y que el lote sigue acotado a 500.
+- **Si pasa en verde con el código actual:** la sospecha no se confirma. La prueba se queda como guardia, junto con la
+  mutación que quita `SKIP LOCKED` si llegó a ponerse. Se le reporta a David con la explicación de por qué no se dio.
+  El caso (a) se repite en P6, cuando `apps/auth` cree acompañamientos de verdad.
+- **Caso (c), enlaces:** la purga de enlaces contra recuperar (marca usados los abiertos con la cuenta tomada) y
+  contra canjear (cuenta → enlaces). Para que «no se interbloquea» sea cierto por construcción y no solo una lectura,
+  el lote de enlaces y el de la bandeja eligen sus filas con `SELECT … FOR UPDATE SKIP LOCKED` en la subconsulta
+  (auditor-de-plan 4). La prueba deja fijada la espera, no demuestra la ausencia de ciclo.
+
+### 24.4 Cambiar la contraseña: la cola después de revisar la sesión
+
+**Hoy (P5b, recomendación 4 de Fable).** `cambiar` toma su lugar en la cola **antes** de revisar la sesión, para que
+un 503 por falta de lugar no cuente contra el contador de la sesión. Lo malo es que una cookie inventada ocupa unos
+milisegundos un lugar de su propia dirección.
+
+**Propuesta: como el despertar de T6b** (no como «entrar», que toma la cola primero; auditor-de-plan 5). Primero la transacción que revisa la sesión y reserva el contador:
+- la cookie inventada o sin sesión responde 401 sin tocar la cola;
+- la retirada fuera de la gracia cierra todo y responde 401, sin tocar la cola (F5);
+- la vigente reserva y confirma.
+
+Después, **sin transacción abierta**, se toma el lugar en la cola. Si no hay lugar, responde 503 y **la reserva de la
+sesión se devuelve entera**: el contador vuelve a su valor y `espera_hasta` también (con 4 fallos y tope de 5, la
+reserva fija una espera; devolver solo el contador, como hace hoy `devolverIntento`, dejaría la sesión frenada sin
+haber evaluado nada; auditor-de-plan 6, auditor-fable). Hace falta una función de devolución para
+`cambiar_contrasena` y `sesion`, distinta de la de `entrar`.
+
+**Contradice ADR-0008 §3, punto 4** («la reserva ocurre después de tomar lugar en la cola»; auditor-de-plan 5). Por
+`AGENTS.md` §3 no se construye sin una nota fechada de David en ADR-0008 que lo exceptúe para `cambiar`, con la
+devolución entera como condición; se le pide junto con estos dictámenes. La recomendación 4 de Fable
+se sigue cumpliendo: un 503 no cuenta contra la sesión.
+
+Una alternativa que descarto: revisar antes si la cookie existe, sin reservar. Con la cola llena por la propia
+dirección, una cookie inventada daría 401 y una retirada que existe daría 503. Eso dice quién tiene una fila, contra
+F5 y D-P4-1. La propuesta no lo abre: con la cola llena, las tres cookies que no sirven dan 401, igual que hoy dan
+503 las tres, y solo la vigente puede dar 503; que una cookie sirve ya lo dice cualquier ruta con cookie.
+
+**Tiempos de respuesta (condición de David).** Prueba 75, en dos partes:
+1. **Mismo trabajo.** En el caso normal, el número de sentencias no cambia; la devolución solo ocurre en el 503.
+2. **Medición antes y después, en el mismo equipo.** Se mide antes de tocar el código y después. Son 200 cambios
+   válidos sin contención y 200 con una cookie inventada, con p50 y p95 de cada uno.
+
+El criterio, como número de partida, es que el p95 del caso válido no suba más de 5 ms ni más del 10 %. Las cifras
+van en el PR.
+
+**Si los tiempos cambian, no se corrige: se para y se le dice a David** con las cifras. La cookie inventada sí se
+espera que salga más rápida, porque ya no pasa por la cola; eso también se le reporta.
+
+### 24.5 Pruebas nuevas (prueba primero)
+
+| # | Qué garantiza | Requisito | Dónde |
+|---|---|---|---|
+| 66 | **Guardar primero:** con un correo que tarda 8 s, ninguna transacción de `labden_auth` sigue abierta mientras el correo está en vuelo (`vigilarTransacciones`), y entrar, renovar, salir y cambiar de esa persona responden sin esperarlo. La respuesta de recuperar no cambia de tiempo ni de forma, exista o no la cuenta (T12b) | T12b; GEN-032, GEN-036; decisión 3 de David | cb |
+| 67 | La bandeja no guarda token, destinatario ni texto: las columnas exactas salen del catálogo, y ningún registro técnico lleva el token ni el correo | D7; ADR-0008 §4 | cb |
+| 68 | **Entrega y reintentos:** un correo que falla deja el enlace de ese intento inservible y la fila `pendiente` con su próximo intento; el reintento emite un enlace nuevo y el anterior no sirve; tras el último intento, o pasados los 15 minutos, queda `fallida` sin enlace que sirva y sin evento. Si el proceso muere entre tomar y cerrar, otra vuelta lo manda una sola vez. El camino rápido y dos instancias del vaciado no mandan el mismo intento dos veces (se cuentan los envíos del puerto falso). Un intento que sale deja `recuperacion_pedida` | T12b; prueba 40 | cb |
+| 69 | Un correo cada 5 minutos por cuenta: dos pedidos seguidos dejan una sola fila viva; los reintentos van espaciados 5 minutos; la cuenta desactivada entre el pedido y el envío no recibe nada | T12b | cb |
+| 70 | Sin proveedor fuera de local: el pedido no escribe fila ni enlace ni evento, y queda el registro técnico sin datos. Pasado el tope de 10.000 filas vivas, se descarta y se registra igual | decisión 3 de David; D7 | sb y cb |
+| 71 | Permisos de la bandeja: privilegios por columna exactos, nada para `labden_app` ni `PUBLIC`, RLS o fila de la matriz; evidencia de BD; la migración aplica desde cero por los dos caminos | A9, A10; `AGENTS.md` §4 | cb |
+| 72 | **Purga de enlaces:** borra solo los vencidos hace más de 24 h, de cualquier tipo, usados o no; no toca los vigentes ni los vencidos hace menos; el tope de 5 minutos y `instalar_primer_operador` siguen funcionando; `labden_auth` gana solo `DELETE` sobre `enlaces`; la migración aplica desde cero por los dos caminos | revisor-seguridad M4; decisión 5 de David | cb |
+| 73 | Purga de las filas terminadas de la bandeja con más de 24 h; las vivas no se tocan | 24.1 | cb |
+| 74 | **Interbloqueo, dos conexiones** (24.3): los casos (a), (b) y (c), contra el código actual primero; si aparece `40P01` o `55P03`, se corrige y lo saltado se purga en la vuelta siguiente | decisión 6 de David; B1 | cb |
+| 75 | **Cola en cambiar** (24.4): con la cola de la dirección llena, una cookie inventada, sin sesión o retirada responde 401, no 503; la retirada cierra todo; la vigente responde 503 y su contador no cambia. El caso normal hace el mismo número de sentencias, y la medición de tiempos va en el PR | decisión 3 de David; recomendación 4 de Fable; F5 | cb |
+
+**Cambia a propósito:** la prueba 40 pasa a probar el nuevo camino (el enlace del intento fallido no sirve y no queda
+evento) en vez de «se deshace la transacción». Su garantía para la persona es la misma.
+
+**Mutaciones nuevas:**
+- mandar el correo dentro de la transacción;
+- guardar el token en la bandeja;
+- no invalidar el enlace de un intento fallido;
+- quitar `SKIP LOCKED` al tomar;
+- tomar la fila sin bloquearla;
+- quitar el índice único parcial;
+- escribir la fila sin proveedor;
+- borrar enlaces vigentes o vencidos hace menos de 24 h;
+- dar `DELETE` sobre otra tabla;
+- quitar el bloqueo de la cuenta en la purga, si se puso;
+- tomar la cola antes de la sesión;
+- no devolver la reserva en el 503.
+
+### 24.6 Riesgos y cómo se deshace
+
+- **Enlace muerto en un correo que sí llegó** (24.1): solo con un proveedor que entrega después de vencer el tope de
+  8 s. La persona pide otro; el tope de 5 minutos lo espacia.
+- **La CPU de Cloud Run** (24.1, punto 9): sin la ruta que dispare el vaciado, un reintento puede esperar a la
+  siguiente petición. Es del plan de despliegue y de la fila 34 de los pendientes de los carriles.
+- **La purga deja pasar cuentas ocupadas** (24.3): una cuenta con mucho tráfico puede tardar varias vueltas en
+  purgarse. Acotado: cada fila salta solo mientras una petición tiene la cuenta.
+- **Cola en cambiar:** si la medición muestra un cambio de tiempos, no se construye y decide David.
+- **Deshacer:** las migraciones no se editan una vez fusionadas. La de la bandeja se quita con otra que revoque y
+  borre la tabla, y el código vuelve al envío dentro de la transacción (la versión de P5b). La de la purga de enlaces
+  se quita revocando el `DELETE`. El orden de la cola se revierte en el código.
+- **Revisión experta:** el orden único de candados entra en el paquete (`docs/planes/revision-experta-postgres.md`
+  §11; decisión 4 de David), con la purga y estos casos.
+
+### 24.7 Dónde queda en el resto del plan
+
+- **Sección 3, fila de P5c:** más el correo con «guardar primero», la purga de enlaces, la prueba del interbloqueo y
+  la cola de cambiar; migraciones 0014 a 0016 (números al crearlas).
+- **Sección 10, paso 4:** pruebas 42 a 53, 58, 61 y 66 a 75. La medición de 24.4 va **antes** de tocar `cambiar`.
+- **Sección 13:** las cuatro deudas marcadas «pasa a P5c, sección 24».
+- **Sección 17:** P5c pasa por esta enmienda (`auditor-de-plan` y `auditor-fable`) y por `auditor-fable` sobre el
+  código.
+- **Sección 18:** `apps/auth/src/correo/**` (bandeja y vaciado), `apps/auth/src/purga/**`,
+  `apps/auth/src/cuenta/cuenta.servicio.ts`, `packages/correo/src/index.ts` (`disponible`) y las dos migraciones.
+- **Sección 18, además:** `docs/planes/revision-experta-postgres.md`, `pruebas/con-base/apoyo/matriz-esperada.json`,
+  `pruebas/con-base/auth/candados.prueba.ts` (`TOCA_A_LA_PERSONA` incluye `correos_de_cuenta`) y la nota de ADR-0008
+  de 24.4, si David la da.
+- **`docs/AMENAZAS.md`** (en el PR de código de P5c): la fila de la bandeja de correo y del enlace muerto, y el orden
+  único de candados con la purga.
+- **`docs/LISTA-ARRANQUE.md`:** la fila del correo sin proveedor ya está en la lista de pendientes de los carriles
+  (fila 22). No se duplica.
+
+### 24.8 Condiciones de las auditorías de la enmienda (2026-12-15)
+
+**Dictámenes:** `auditor-de-plan`, **APROBADO CON CONDICIONES** (9); `auditor-fable`, **APROBADO CON CONDICIONES**
+(4), «Modelo: Fable 5.2 (claude-fable-5-2)». Ninguno con hallazgo bloqueante. Las condiciones ya están en el texto de
+24.1 a 24.7; lo que no se escribe arriba, se escribe aquí.
+
+| # | Condición | Quién | Dónde queda |
+|---|---|---|---|
+| 1 | La purga bloquea la cuenta y borra en la misma sentencia o en la misma transacción, solo las filas del lote y con su predicado de vencimiento; mutación nueva: soltar el candado antes de borrar | auditor-fable 1; auditor-de-plan 1 | 24.3; prueba 74 y mutaciones |
+| 2 | `hastaVaciar` cuenta las filas seleccionadas, no las borradas | auditor-de-plan 2 | 24.3; prueba 74 |
+| 3 | Caso (d), alcanzable hoy: dos borrados por lote, y «salir» con la cookie vieja de dos filas vencidas; corregir «vigente» en (b) | auditor-fable 2; auditor-de-plan 3 | 24.3; prueba 74 |
+| 4 | Lotes de enlaces y de la bandeja con `FOR UPDATE SKIP LOCKED` en la subconsulta | auditor-de-plan 4 | 24.3 |
+| 5 | 24.4 contradice ADR-0008 §3, punto 4: nota fechada de David antes de construir; T4 y la cabecera de `cola-de-calculo.ts` se ajustan; «como el despertar de T6b», no «como entrar» | auditor-de-plan 5 | 24.4; decisión de David |
+| 6 | La devolución del 503 restaura el contador **y** `espera_hasta`; función propia para `cambiar_contrasena` y `sesion`; la prueba 75 cubre el borde de 4 fallos | auditor-de-plan 6; auditor-fable (rec.) | 24.4; prueba 75 |
+| 7 | `tomada_hasta` de 30 s; cierre condicionado a su propia toma; candidatas sin bloquear la fila; tomar solo los lugares libres; la cuenta inactiva termina; `ON CONFLICT DO NOTHING` | auditor-fable 3; auditor-de-plan 7 | 24.1, punto 3b; prueba 68 |
+| 8 | RLS fijada ahora; `SELECT` para `labden_respaldo`; filas de la matriz para la bandeja y para `enlaces` | auditor-fable 4; auditor-de-plan 8 | 24.1 y 24.2; prueba 71 |
+| 9 | Pruebas que faltan: tomar con la cuenta ocupada no espera y reintenta (mata la mutación de `SKIP LOCKED`); cierre con la cuenta tomada más de 5 s; sin proveedor no hay fila | auditor-de-plan 9 | pruebas 68 a 70 (abajo) |
+| Rec. | Evidencia de BD de las dos migraciones; `disponible` opcional; sección 18; confirmar en P6 que ACC-033 y `primera_alta` no leen enlaces viejos; reversión con filas pendientes (inocuo); el caso (c) depende de una fila de `enlaces` por transacción; que la revisión experta vea también tomar, mandar y cerrar | ambos | 24.1, 24.6, 24.7 y sección 9 |
+
+**Pruebas, además de la tabla de 24.5:**
+- **68:** un cierre tardío no pisa una toma posterior; con la cuenta tomada más de 5 s al cerrar, la fila queda
+  `tomada`, se retoma y se reenvía una vez.
+- **69:** tomar con la cuenta ocupada por otra conexión no espera y se reintenta en la vuelta siguiente; la cuenta
+  inactiva deja la fila `fallida`.
+- **70:** con `disponible: false`, se comprueba también que no hay fila.
+- **74:** el caso (d); lo saltado se purga en la misma vuelta si el lote salió lleno.
+- **75:** con 4 fallos y la cola llena, el 503 deja la sesión sin espera.
+
+**Riesgos que se suman a 24.6:** un segundo correo cuando el cierre falla dos veces tras un envío exitoso; filas
+`pendiente` sin atender si se revierte el código (inocuo: nadie tiene token).
+
+**Para la revisión experta (§11):** el caso (c) depende de que cada transacción toque una sola fila de `enlaces` (si P6
+marca varias, se revisa), y quien revise ve también el código de la bandeja.
