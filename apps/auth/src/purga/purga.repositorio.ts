@@ -58,3 +58,18 @@ export async function borrarLoteDeIntentos(e: Ejecutor, lote: number): Promise<L
   );
   return { elegidas: filas.length, borradas: filas.length };
 }
+
+/** Propuesta del agente (plan de P5, sección 5): los avisos de reutilización procesados se guardan 7 días. */
+export const RETENCION_DE_AVISOS = '7 days';
+
+export async function borrarLoteDeAvisos(e: Ejecutor, lote: number): Promise<Lote> {
+  const filas = await e.consultar(
+    `DELETE FROM labden.avisos_reutilizacion WHERE token_hash IN (
+       SELECT token_hash FROM labden.avisos_reutilizacion
+        WHERE procesado_en < clock_timestamp() - interval '${RETENCION_DE_AVISOS}'
+        LIMIT $1 FOR UPDATE SKIP LOCKED)
+     RETURNING 1`,
+    [lote],
+  );
+  return { elegidas: filas.length, borradas: filas.length };
+}

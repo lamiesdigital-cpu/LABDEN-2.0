@@ -73,7 +73,7 @@ describe('prueba 26: purga de lo vencido (ADR-0005; T9)', () => {
     await intento('intento-vivo', '1 hour');
 
     const r = await purgarVencidos(grupo);
-    expect(r).toEqual({ tipo: 'hecha', sesiones: 3, intentos: 1 });
+    expect(r).toEqual({ tipo: 'hecha', sesiones: 3, intentos: 1, avisos: 0 });
     expect(await hay(vigente)).toBe(true);
     expect(await hay(vencidaReciente)).toBe(true);
     expect(await hay(pendienteViva)).toBe(true);
@@ -90,7 +90,7 @@ describe('prueba 26: purga de lo vencido (ADR-0005; T9)', () => {
       await abrirSesion(base, t, { persona: ID.dora, laboratorio: ID.labA });
       await mover(t, "vence = clock_timestamp() - interval '25 hours'");
     }
-    expect(await purgarVencidos(grupo, { lote: 2 })).toEqual({ tipo: 'hecha', sesiones: 5, intentos: 0 });
+    expect(await purgarVencidos(grupo, { lote: 2 })).toEqual({ tipo: 'hecha', sesiones: 5, intentos: 0, avisos: 0 });
     for (const t of tokens) expect(await hay(t)).toBe(false);
   });
 

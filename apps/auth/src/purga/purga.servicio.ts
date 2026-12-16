@@ -1,9 +1,10 @@
-// Purga de sesiones e intentos vencidos (plan de P5, T9; ADR-0005). Corre dentro del servicio cada cierto tiempo
+// Purga de sesiones e intentos vencidos y de los avisos de reutilización ya procesados (P5c) (plan de P5, T9; ADR-0005). Corre dentro del servicio cada cierto tiempo
 // (arranque.ts) y con un candado consultivo de sesión, para que dos instancias no la repitan: la que no lo obtiene no
 // hace nada. Trabaja por lotes hasta que no queda nada que borrar.
 // Depende de que el servicio esté vivo: con escala a cero no corre (plan de despliegue, sección 12 del plan de P5).
 import { conConexion, type GrupoDeConexiones } from '../datos/transaccion.ts';
 import {
+  borrarLoteDeAvisos,
   borrarLoteDeIntentos,
   borrarLoteDeSesiones,
   soltarCandado,
@@ -17,7 +18,8 @@ export const LOTE_DE_PURGA = 500;
 /** Cada cuánto corre (propuesta del agente: se ajusta al medir). */
 export const INTERVALO_DE_PURGA_MS = 15 * 60 * 1000;
 
-export type ResultadoPurga = { tipo: 'hecha'; sesiones: number; intentos: number } | { tipo: 'otra_instancia' };
+export type ResultadoPurga =
+  { tipo: 'hecha'; sesiones: number; intentos: number; avisos: number } | { tipo: 'otra_instancia' };
 
 /**
  * Repite el lote mientras salga lleno y devuelve el total borrado. Cuenta las filas **elegidas**, no las borradas
@@ -39,7 +41,8 @@ export function purgarVencidos(grupo: GrupoDeConexiones, o: { lote?: number } = 
     try {
       const sesiones = await hastaVaciar(() => borrarLoteDeSesiones(e, lote), lote);
       const intentos = await hastaVaciar(() => borrarLoteDeIntentos(e, lote), lote);
-      return { tipo: 'hecha', sesiones, intentos };
+      const avisos = await hastaVaciar(() => borrarLoteDeAvisos(e, lote), lote);
+      return { tipo: 'hecha', sesiones, intentos, avisos };
     } finally {
       await soltarCandado(e, CANDADO_DE_PURGA);
     }

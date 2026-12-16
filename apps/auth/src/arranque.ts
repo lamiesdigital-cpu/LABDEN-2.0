@@ -10,6 +10,7 @@ import { cargarConfiguracionAuth, crearAplicacionAuth } from './aplicacion.ts';
 import { motivosDeHilosYMemoria } from './contrasenas/cola-de-calculo.ts';
 import { argon2Disponible, prepararHashDeRelleno } from './contrasenas/contrasenas.logica.ts';
 import { comprobarConexionAuth, crearGrupoAuth } from './datos/grupo.ts';
+import { INTERVALO_DE_LA_BANDEJA_MS, vaciarBandejaDeAvisos } from './interno/reutilizacion.servicio.ts';
 import { INTERVALO_DE_PURGA_MS, purgarVencidos } from './purga/purga.servicio.ts';
 
 /** Memoria que puede usar el proceso: el límite del contenedor o, si no hay (0), la del equipo (lectura del agente). */
@@ -42,6 +43,12 @@ try {
       registro.error('la purga falló', { tipo: e instanceof Error ? e.name : 'desconocido' });
     });
   }, INTERVALO_DE_PURGA_MS).unref();
+  // GEN-042 (D-P5-1): vacía la bandeja de avisos que anotó la API; con escala a cero tampoco corre (sección 6).
+  setInterval(() => {
+    vaciarBandejaDeAvisos(grupo).catch((e: unknown) => {
+      registro.error('el vaciado de la bandeja de avisos falló', { tipo: e instanceof Error ? e.name : 'desconocido' });
+    });
+  }, INTERVALO_DE_LA_BANDEJA_MS).unref();
 } catch (e) {
   if (e instanceof ErrorDeConfiguracion) {
     console.error(`[AUTH] ${e.message}`);
