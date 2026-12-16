@@ -18,3 +18,11 @@ export function claveDeCuenta(correo: string, secreto: Buffer): Buffer {
 export function claveDeOrigen(origen: string, secreto: Buffer): Buffer {
   return hmac('origen', origen, secreto);
 }
+
+/**
+ * Clave del contador de cambiar la contraseña, por sesión (plan de P5, prueba 36): la cadena de la sesión, que no cambia
+ * al renovar el identificador, así que renovar no reinicia los fallos.
+ */
+export function claveDeSesion(cadena: string, secreto: Buffer): Buffer {
+  return hmac('sesion', cadena, secreto);
+}

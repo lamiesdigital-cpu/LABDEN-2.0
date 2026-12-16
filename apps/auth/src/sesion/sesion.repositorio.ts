@@ -10,7 +10,17 @@ export const GRACIA_DE_RETIRO = '30 seconds';
 export const VIGENCIA_PENDIENTE = '10 minutes';
 export const VIGENCIA_SESION = '12 hours';
 
-export type EventoDeCuenta = 'entrada' | 'entrada_fallida' | 'salida' | 'salida_de_todos' | 'cierre_por_reutilizacion';
+export type EventoDeCuenta =
+  | 'entrada'
+  | 'entrada_fallida'
+  | 'salida'
+  | 'salida_de_todos'
+  | 'cierre_por_reutilizacion'
+  | 'recuperacion_pedida'
+  | 'contrasena_cambiada'
+  | 'contrasena_recuperada'
+  | 'enlace_usado'
+  | 'contrasena_sin_revision_de_filtradas';
 
 export interface CuentaParaEntrar {
   id: string;
@@ -104,6 +114,26 @@ export interface SesionPresentada {
   personaId: string;
   cadenaId: string;
   retirada: 'no' | 'en_gracia' | 'fuera_de_gracia';
+}
+
+/**
+ * Orden único de candados (B1, auditor-fable, 2026-12-15): toda transacción que crea, renueva o borra sesiones de una
+ * persona, o cambia su credencial, bloquea antes que nada la fila de su cuenta, el mismo candado que toma el disparador
+ * de la base al insertar una sesión (0003). Así, un `DELETE … WHERE persona_id` que corre después ve también la sesión
+ * que otra transacción renovaba a la vez (en READ COMMITTED cada sentencia ve lo confirmado al empezar), y dos
+ * transacciones de la misma persona nunca se bloquean en orden cruzado.
+ */
+export async function bloquearCuenta(e: Ejecutor, persona: string): Promise<void> {
+  await e.consultar('SELECT 1 FROM labden.cuentas WHERE id = $1 FOR UPDATE', [persona]);
+}
+
+/** Lo mismo, a partir del token presentado; si el token no existe no bloquea nada. */
+export async function bloquearCuentaDelToken(e: Ejecutor, tokenHash: Buffer): Promise<void> {
+  await e.consultar(
+    `SELECT 1 FROM labden.cuentas
+      WHERE id = (SELECT persona_id FROM labden.sesiones WHERE token_hash = $1) FOR UPDATE`,
+    [tokenHash],
+  );
 }
 
 /** La fila del token presentado, bloqueada hasta el fin de la transacción (F4: dos renovaciones no ganan las dos). */

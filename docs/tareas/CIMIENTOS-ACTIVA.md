@@ -138,3 +138,21 @@
   P5b y P6 que los correos cumplen NOT-007, NOT-008, NOT-011 y NOT-017; de #47 (CLI), los cuatro permisos de la
   plantilla de roles (ACC-044) y los cambios a ACC-070 y demás SPEC; de #59 (ARC 1.2), lo que queda para David.
 - **Relevo:** en curso por la sesión principal.
+
+### P5b construido, en revisión · 2026-12-15
+- **Rama:** `agrega/auth-p5b` (worktree `p5b`), sin subir; riesgo alto, espera el OK de David por acción.
+- **Hecho:** enmienda D-P5-14 y sus condiciones (migración 0013 `ver_invitacion`; la siguiente libre es la 0014);
+  lista de comunes de SecLists 2026.2 filtrada (sin «@» ni lo que gitleaks marca, con su prueba); recuperar, canjear,
+  cambiar la contraseña, ver y aceptar invitaciones; plantillas de correo provisionales del guion 7, sin aprobar.
+  Prueba primero; mutaciones de las secciones 8 y 23.3: todas mueren salvo una equivalente (`Referrer-Policy`, que
+  también pone `packages/servidor/src/cabeceras.ts`). `npm run verificar` en verde; `npm run pruebas:base` dos veces,
+  537 pruebas con base, ninguna omitida. Evidencia de BD de 0013 idéntica por los dos caminos.
+- **Decisiones de David (2026-12-15):** D-P5-14 aprobada con las condiciones de las dos auditorías; lista de comunes,
+  opción B sin tocar `.gitleaks.toml`; NOT-011 prevalece el plan con la deuda anotada, y el choque de NOT-013 va a los
+  pendientes de los carriles; el aviso «tu contraseña cambió» (P-PAN-38) entra como requisito en el PR de pendientes y
+  se construye en P6. Detalle en el plan de P5, secciones 13 y 23.
+- **Pendientes de los carriles:** los de P5a, más el choque de NOT-013 con la recuperación, el aviso de P-PAN-38 para P6
+  y la nota del guion 7 («la página no hace nada sola») frente a la excepción de ver la invitación. Se le presentan a
+  David en lenguaje llano después de P5b y antes de P5c, para un solo PR de riesgo alto.
+- **Pendiente declarado para P10:** el comportamiento en el navegador de las páginas del enlace y de la invitación.
+- **Relevo:** en curso por la sesión principal.

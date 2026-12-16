@@ -927,3 +927,28 @@ Enmienda fechada; el texto de arriba no se reescribe.
   de 600 s tras la sexta sesión pendiente, purga cada 15 minutos en lotes de 500, largos máximos del cuerpo (correo
   320, contraseña 1.024, destino 2.048) y rango de parámetros de Argon2id (memoria de 19 a 256 MiB, 1 a 10 pasadas,
   paralelismo de 1 a 4).
+
+## Nota posterior (2026-12-15): ver la invitación antes de aceptar, D-P5-14
+
+- **Sección 12, lista cerrada de funciones de `labden_auth`.** David eligió el 2026-12-15 (D-P5-14) que la página de
+  la invitación muestre el nombre del laboratorio antes de aceptar. Se suma `labden.ver_invitacion(hash)` (migración
+  0013, P5b): devuelve solo el nombre del laboratorio si la invitación sirve, con la misma respuesta y el mismo
+  trabajo para cualquier causa de que no sirva, sin consultar cuentas y con el freno por origen. Detalle en el plan de
+  P5, sección 23.
+- **Numeración.** La bandeja de avisos de reutilización de D-P5-1, que la nota del 2026-12-13 sitúa en la «migración
+  0013», pasa a la **0014** (P5c).
+
+
+## Nota posterior (2026-12-15): decisiones de David sobre D-P5-14
+Enmienda fechada; el texto de arriba no se reescribe. `auditor-de-plan` y `auditor-fable` aprobaron la enmienda con
+condiciones; David la aprobó con ellas el 2026-12-15 (plan de P5, sección 23).
+- **Sección 4, excepción solo para ver.** La página de la invitación manda `POST /auth/invitacion/ver` **sola, al
+  cargar**, sin esperar a que se pulse un botón, para mostrar el nombre del laboratorio antes de «Continuar». La regla
+  de la sección 4 («el POST solo sale cuando la persona pulsa el botón») sigue para todo lo que cambia algo: aceptar la
+  invitación, canjear un enlace y fijar la contraseña. Ver no consume, no cambia ninguna invitación, cuenta ni sesión,
+  y solo escribe en el freno. Un escáner de correo que abra la página gasta cupo del freno de su propia dirección.
+- **Sección 12, lectura de la cuenta del invitador.** `ver_invitacion` no lee la cuenta de quien acepta; para saber si
+  quien invitó conserva el permiso, lee lo mismo que `aceptar_invitacion`, incluida **su** cuenta (por
+  `protegido_vigente`). La nota anterior decía «sin consultar cuentas»; queda corregida así.
+- **Sección 3, freno de ver.** Acción propia `ver_invitacion`; cuenta solo las que no sirven y, pasado el tope, baja el
+  ritmo con el turno de D-P5-2, como en «entrar» (GEN-033 b).

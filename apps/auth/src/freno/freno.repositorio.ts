@@ -10,9 +10,15 @@
 // su última espera o fallo (propuesta del agente; D-P5-9 aceptó las 24 h como punto de partida). Una fila vencida empieza
 // de cero.
 // Números: propuesta del agente aceptada por David el 2026-12-14 como punto de partida para medir.
+// Cada acción lleva sus propios contadores (P5b; D-P5-14 de David, 2026-12-15): `entrar`, `recuperar`, `canjear`,
+// `invitacion` (aceptar), `ver_invitacion` y `cambiar_contrasena` (por sesión), con las mismas reglas.
 import type { Ejecutor } from '../datos/transaccion.ts';
 
-export const ACCION_ENTRAR = 'entrar';
+export type AccionDelFreno =
+  'entrar' | 'recuperar' | 'canjear' | 'invitacion' | 'ver_invitacion' | 'cambiar_contrasena';
+export const ACCION_ENTRAR: AccionDelFreno = 'entrar';
+/** El contador «por cuenta» va por el correo; el de cambiar la contraseña, por la cadena de la sesión (prueba 36). */
+export type TipoDeClave = 'identificador' | 'sesion';
 export const VENTANA_POR_ORIGEN = '15 minutes';
 export const TOPE_POR_ORIGEN = 60;
 export const TOPE_POR_CUENTA = 5;
@@ -27,6 +33,7 @@ export type ReservaDeCuenta = { tipo: 'reservada'; fallos: number } | { tipo: 'e
 
 export async function reservarOrigen(
   e: Ejecutor,
+  accion: AccionDelFreno,
   clave: Buffer,
   turno: { intervaloMs: number; retrasoMaximoMs: number },
 ): Promise<ReservaDeOrigen> {
@@ -45,33 +52,38 @@ export async function reservarOrigen(
            <= clock_timestamp() + ${ms(5)}
      RETURNING i.fallos,
        greatest(0, coalesce(extract(epoch FROM i.turno_hasta - clock_timestamp()) * 1000, 0))::float8 AS espera_ms`,
-    [ACCION_ENTRAR, clave, TOPE_POR_ORIGEN, turno.intervaloMs, turno.retrasoMaximoMs],
+    [accion, clave, TOPE_POR_ORIGEN, turno.intervaloMs, turno.retrasoMaximoMs],
   );
   if (fila) return { tipo: 'reservada', fallos: fila.fallos, esperaMs: fila.espera_ms };
   return { tipo: 'sin_turno', segundos: Math.max(1, Math.ceil(turno.intervaloMs / 1000)) };
 }
 
-export async function reservarCuenta(e: Ejecutor, clave: Buffer): Promise<ReservaDeCuenta> {
+export async function reservarCuenta(
+  e: Ejecutor,
+  clave: Buffer,
+  accion: AccionDelFreno = ACCION_ENTRAR,
+  tipo: TipoDeClave = 'identificador',
+): Promise<ReservaDeCuenta> {
   // Todo sale de la fila ya bloqueada (`i.*`): una lectura previa vería un valor viejo con intentos simultáneos.
   const nuevos = 'CASE WHEN i.vence <= clock_timestamp() THEN 1 ELSE i.fallos + 1 END';
   const hastaCuando = `CASE WHEN ${nuevos} >= $3 THEN clock_timestamp()
       + least(interval '15 minutes', interval '15 seconds' * power(2, least(${nuevos} - $3, 6))) END`;
   const [fila] = await e.consultar<{ fallos: number }>(
     `INSERT INTO labden.intentos AS i (accion, tipo_clave, clave_hash, fallos, espera_hasta, vence)
-     VALUES ($1, 'identificador', $2, 1, NULL, clock_timestamp() + interval '${VIGENCIA_POR_CUENTA}')
+     VALUES ($1, $4, $2, 1, NULL, clock_timestamp() + interval '${VIGENCIA_POR_CUENTA}')
      ON CONFLICT (accion, tipo_clave, clave_hash) DO UPDATE SET
        fallos = ${nuevos},
        espera_hasta = ${hastaCuando},
        vence = coalesce(${hastaCuando}, clock_timestamp()) + interval '${VIGENCIA_POR_CUENTA}'
      WHERE i.vence <= clock_timestamp() OR i.espera_hasta IS NULL OR i.espera_hasta <= clock_timestamp()
      RETURNING i.fallos`,
-    [ACCION_ENTRAR, clave, TOPE_POR_CUENTA],
+    [accion, clave, TOPE_POR_CUENTA, tipo],
   );
   if (fila) return { tipo: 'reservada', fallos: fila.fallos };
   const [espera] = await e.consultar<{ segundos: number }>(
     `SELECT greatest(1, ceil(extract(epoch FROM espera_hasta - clock_timestamp())))::int AS segundos
-       FROM labden.intentos WHERE accion = $1 AND tipo_clave = 'identificador' AND clave_hash = $2`,
-    [ACCION_ENTRAR, clave],
+       FROM labden.intentos WHERE accion = $1 AND tipo_clave = $3 AND clave_hash = $2`,
+    [accion, clave, tipo],
   );
   return { tipo: 'en_espera', segundos: espera?.segundos ?? 1 };
 }
@@ -81,11 +93,22 @@ export async function reservarCuenta(e: Ejecutor, clave: Buffer): Promise<Reserv
  * después cuenta: al revés, un acierto y un fallo simultáneos de la misma dirección y cuenta se interbloquean.
  */
 export async function reiniciarTrasAcierto(e: Ejecutor, origen: Buffer, cuenta: Buffer): Promise<void> {
-  await devolverOrigen(e, origen);
-  await e.consultar(
-    "DELETE FROM labden.intentos WHERE accion = $1 AND tipo_clave = 'identificador' AND clave_hash = $2",
-    [ACCION_ENTRAR, cuenta],
-  );
+  await devolverOrigen(e, ACCION_ENTRAR, origen);
+  await reiniciarCuenta(e, cuenta);
+}
+
+/** La cuenta (o la sesión) empieza de cero: al fijar una contraseña nueva (prueba 34) o al cambiarla (prueba 36). */
+export async function reiniciarCuenta(
+  e: Ejecutor,
+  clave: Buffer,
+  accion: AccionDelFreno = ACCION_ENTRAR,
+  tipo: TipoDeClave = 'identificador',
+): Promise<void> {
+  await e.consultar('DELETE FROM labden.intentos WHERE accion = $1 AND tipo_clave = $3 AND clave_hash = $2', [
+    accion,
+    clave,
+    tipo,
+  ]);
 }
 
 /**
@@ -93,7 +116,7 @@ export async function reiniciarTrasAcierto(e: Ejecutor, origen: Buffer, cuenta: 
  * `espera_hasta`. No es la operación del acierto, que dejaría a un atacante borrar los fallos de la víctima.
  */
 export async function devolverIntento(e: Ejecutor, origen: Buffer, cuenta: Buffer): Promise<void> {
-  await devolverOrigen(e, origen);
+  await devolverOrigen(e, ACCION_ENTRAR, origen);
   await e.consultar(
     `UPDATE labden.intentos SET fallos = greatest(0, fallos - 1)
       WHERE accion = $1 AND tipo_clave = 'identificador' AND clave_hash = $2`,
@@ -101,10 +124,14 @@ export async function devolverIntento(e: Ejecutor, origen: Buffer, cuenta: Buffe
   );
 }
 
-async function devolverOrigen(e: Ejecutor, origen: Buffer): Promise<void> {
+/**
+ * Resta `cuanto` (0 o 1) al contador de origen de la acción, sin reiniciarlo. Con 0 la sentencia corre igual: así el
+ * caso que devuelve y el que no hacen las mismas sentencias (prueba 65, D-P5-14).
+ */
+export async function devolverOrigen(e: Ejecutor, accion: AccionDelFreno, origen: Buffer, cuanto = 1): Promise<void> {
   await e.consultar(
-    `UPDATE labden.intentos SET fallos = greatest(0, fallos - 1)
+    `UPDATE labden.intentos SET fallos = greatest(0, fallos - $3)
       WHERE accion = $1 AND tipo_clave = 'origen' AND clave_hash = $2`,
-    [ACCION_ENTRAR, origen],
+    [accion, origen, cuanto],
   );
 }

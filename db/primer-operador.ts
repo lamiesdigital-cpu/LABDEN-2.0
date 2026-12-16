@@ -3,7 +3,12 @@
 // correo. La función de la base y el envío van en la misma transacción: si el correo no sale, no queda nada escrito.
 // El token y el enlace nunca se escriben en la consola ni en un registro; el mensaje de error tampoco repite el correo.
 import { createHash, randomBytes } from 'node:crypto';
-import type { PuertoCorreo } from '@labden/correo';
+import {
+  ASUNTO_ACTIVACION_OPERADOR,
+  enlaceDeUnSoloUso,
+  textoActivacionOperador,
+  type PuertoCorreo,
+} from '@labden/correo';
 import type pg from 'pg';
 
 export interface DatosPrimerOperador {
@@ -15,21 +20,8 @@ export interface DatosPrimerOperador {
 
 export type ResultadoPrimerOperador = { tipo: 'creado' } | { tipo: 'reemitido' };
 
-export const ASUNTO_PRIMER_OPERADOR = 'Activa tu cuenta de operador de LABDEN';
-
-/**
- * La página que canjea el enlace (P5) es la de ADR-0008 sección 4: «El correo trae `https://…/auth/enlace#<token>`».
- * El token va después de `#`: así no viaja en la URL que llega al servidor.
- */
-export const RUTA_ENLACE = '/auth/enlace';
-
-export function textoPrimerOperador(enlace: string): string {
-  return [
-    'Se creó tu cuenta de operador de LABDEN.',
-    `Para elegir tu contraseña, abre este enlace: ${enlace}`,
-    'Vence en 15 minutos y sirve una sola vez. Si vence, pide que vuelvan a correr la instalación.',
-  ].join('\n\n');
-}
+// El texto es M-7.20 del guion 7 (provisional, sin aprobar: `@labden/correo`, plantillas.ts). La página que canjea
+// el enlace es la de ADR-0008 sección 4 (P5b).
 
 export async function instalarPrimerOperador(
   dueno: pg.Client,
@@ -38,7 +30,7 @@ export async function instalarPrimerOperador(
 ): Promise<ResultadoPrimerOperador> {
   const token = randomBytes(32).toString('base64url');
   const hash = createHash('sha256').update(token, 'utf8').digest();
-  const enlace = `${datos.origen}${RUTA_ENLACE}#${token}`;
+  const enlace = enlaceDeUnSoloUso(datos.origen, token);
   await dueno.query('BEGIN');
   try {
     const r = await dueno.query<{ resultado: string }>(
@@ -49,7 +41,11 @@ export async function instalarPrimerOperador(
     if (resultado !== 'creado' && resultado !== 'reemitido') {
       throw new Error('la base devolvió un resultado inesperado al instalar el primer operador');
     }
-    await correo.enviar({ para: datos.correo, asunto: ASUNTO_PRIMER_OPERADOR, texto: textoPrimerOperador(enlace) });
+    await correo.enviar({
+      para: datos.correo,
+      asunto: ASUNTO_ACTIVACION_OPERADOR,
+      texto: textoActivacionOperador(enlace),
+    });
     await dueno.query('COMMIT');
     return { tipo: resultado };
   } catch (e) {
