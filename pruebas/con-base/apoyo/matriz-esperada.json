@@ -1,5 +1,6 @@
 {
   "tablasGlobales": [
+    "avisos_reutilizacion",
     "codigos_respaldo",
     "concesiones_alta",
     "credenciales",
@@ -20,6 +21,22 @@
     "tipos_accion"
   ],
   "tablas": {
+    "labden.avisos_reutilizacion": {
+      "labden_auth": {
+        "tabla": ["DELETE", "SELECT"],
+        "columnas": {
+          "UPDATE": ["procesado_en"]
+        }
+      },
+      "labden_funciones": {
+        "tabla": ["INSERT", "SELECT"],
+        "columnas": {}
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
     "labden.bitacora": {
       "labden_app": {
         "tabla": [],
@@ -443,6 +460,12 @@
     "labden.aceptar_invitacion(p_token_hash bytea, p_persona uuid)": {
       "dueno": "labden_funciones",
       "ejecutan": ["labden_auth"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.anotar_reutilizacion()": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_app"],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
     },
