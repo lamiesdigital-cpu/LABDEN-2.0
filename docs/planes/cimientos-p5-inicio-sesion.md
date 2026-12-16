@@ -956,6 +956,9 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
 - 2026-12-15: `auditor-de-plan` (9 condiciones) y `auditor-fable` (4) sobre la enmienda: **APROBADO CON
   CONDICIONES** los dos. Incorporadas en 24.1 a 24.4 y 24.8. Falta la decisión de David sobre D-P5-15 y sobre la nota
   de ADR-0008 que pide 24.4.
+- 2026-12-16: decisiones de David (sección 24): D-P5-15 opción A; excepción a ADR-0008 §3, punto 4, solo para
+  cambiar, con nota fechada en el ADR y la condición de tiempos; retención de 24 h para enlaces; números de 24.1
+  aceptados para medir. OK para push, PR y fusión de la enmienda.
 
 ## 22. Condiciones de las auditorías (ronda 1)
 
@@ -1155,6 +1158,17 @@ contador con una que sirve; salir antes con un token mal formado.
 - «Suma el orden de bloqueo al paquete de la revisión experta.»
 - También: «Sin proveedor de correo fuera de local no sale ningún correo: aceptada.»
 
+**Decisiones de David (2026-12-16), sobre los dictámenes de esta enmienda:**
+- 24.4: excepción a ADR-0008 §3, punto 4, **solo para cambiar la contraseña**: se revisa la sesión antes de tomar
+  lugar en la cola; si la respuesta es 503, se devuelven completos el contador y la espera de la sesión. Nota fechada
+  en ADR-0008 (2026-12-16). Se mide antes y después con el criterio de 24.4; si los tiempos cambian, no se aplica y se
+  le llevan las cifras.
+- D-P5-15: **opción A**. La base guarda solo el pedido y el enlace se crea al mandar.
+- 24.2: los enlaces vencidos hace más de 24 h se borran, igual que las sesiones.
+- Números de 24.1 (3 reintentos cada 5 min, 5 envíos a la vez, vaciado cada 5 s, tope de 10.000 pedidos, plazo de
+  30 s por envío): **propuesta del agente aceptada para medir**, no valores finales.
+- OK para push, PR y fusión de esta enmienda, con el CI en verde y leído.
+
 Pide escribir esta enmienda, pasarla por `auditor-de-plan` y `auditor-fable` y traerle los dictámenes antes de
 construir. **Todo lo demás de esta sección es propuesta del agente**, incluidos los números (sección 14 aparte). Las
 deudas de la sección 13 que esta enmienda cierra quedan marcadas allí con «pasa a P5c, sección 24».
@@ -1171,7 +1185,7 @@ no sale, se deshace todo: no queda enlace ni evento (prueba 40). Mientras sale, 
 único de candados, entrar, renovar, salir y cambiar de esa persona lo esperan, y con un proveedor que tarde más que el
 `lock_timeout` de 5 s responden 500.
 
-**Propuesta (D-P5-15, recomendación: opción A).** «El mismo mecanismo de la bandeja» de D-P5-1: una fila durable que
+**D-P5-15: opción A (David, 2026-12-16).** «El mismo mecanismo de la bandeja» de D-P5-1: una fila durable que
 se escribe primero, un camino rápido que la atiende enseguida y un vaciado periódico que la reintenta.
 
 - **Opción A (recomendada): la bandeja no guarda el token; el enlace se emite al mandar.**
@@ -1268,7 +1282,7 @@ NOT-013 sigue en la lista de pendientes de los carriles.
   `enlaces` en `matriz-esperada.json` se editan a propósito para sumar solo ese `DELETE`.
 
 **Qué borra.** Los enlaces de **cualquier tipo** cuyo `vence` pasó hace más de 24 h, usados o no. Es la misma
-retención de las sesiones (D-P5-9). Aplicarla a los enlaces es propuesta del agente: D-P5-9 habló de sesiones.
+retención de las sesiones (D-P5-9); David la extendió a los enlaces el 2026-12-16.
 
 Lo vigente y lo vencido hace menos de 24 h no se toca, por dos razones:
 - `recuperacionReciente` mira `creado_en` de los últimos 5 minutos;
