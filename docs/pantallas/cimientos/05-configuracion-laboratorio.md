@@ -94,7 +94,7 @@ a estos contactos, y cualquiera de ellos puede frenarlo (GEN-051).
 - El cambio vale para **todas** las sesiones del laboratorio, también las que ya están abiertas, desde su siguiente
   clic (LAB-021).
 - **Pide reconfirmar** y queda en la bitácora (LAB-023).
-- **Decidido por David (2026-12-14, P-PAN-26):** se elige en **minutos enteros** y hay un botón **«Usar el de la
+- **Decidido por David (2026-12-14, P-PAN-26):** el tiempo sin uso se elige en **minutos enteros** y hay un botón **«Usar el de la
   plataforma»**, que quita el límite propio. Lectura del agente, **confirmada por David el 2026-12-15**: la duración máxima se
   elige en horas enteras, como está en la tabla de arriba.
 
