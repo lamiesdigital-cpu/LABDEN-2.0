@@ -19,7 +19,12 @@ import type { RevisionDeFiltradas } from '../contrasenas/filtradas.ts';
 import { revisarNueva } from '../contrasenas/nueva-contrasena.ts';
 import { enTransaccion, type GrupoDeConexiones } from '../datos/transaccion.ts';
 import { claveDeCuenta, claveDeSesion } from '../freno/freno.logica.ts';
-import { devolverOrigen, reiniciarCuenta, reservarCuenta } from '../freno/freno.repositorio.ts';
+import {
+  devolverOrigen,
+  devolverReservaDeSesion,
+  reiniciarCuenta,
+  reservarCuenta,
+} from '../freno/freno.repositorio.ts';
 import type { FrenoDeOrigen } from '../freno/freno.servicio.ts';
 import type { crearApoyoDeSesion } from '../sesion/presentada.ts';
 import {
@@ -146,28 +151,49 @@ export function crearServicioDeCuenta(d: DependenciasCuenta) {
     async cambiar(entrada: { token: string | null; actual: string; nueva: string; origen: string }): Promise<string> {
       type Leida =
         | { tipo: 'frenada'; segundos: number }
-        | { tipo: 'leida'; persona: string; cadena: string; correo: string; hash: string | null };
-      // El lugar en la cola va antes de la reserva: un 503 por falta de lugar no evaluó nada y no cuenta contra la
-      // sesión, como en «entrar» (auditor-fable, recomendación 4, 2026-12-15).
-      const soltar = await d.cola.tomar(entrada.origen);
-      let claveSesion: Buffer;
+        | {
+            tipo: 'leida';
+            persona: string;
+            cadena: string;
+            correo: string;
+            hash: string | null;
+            esperaHasta: string | null;
+          };
+      // Primero la sesión y su reserva, después la cola (excepción a ADR-0008 §3, punto 4, solo para cambiar: David,
+      // 2026-12-16; plan de P5, 24.4). Una cookie que no sirve responde 401 sin ocupar un lugar de su dirección; un 503
+      // por falta de lugar devuelve entera la reserva, así que no cuenta contra la sesión (recomendación 4 de Fable).
+      const leida = await conPresentada<Leida>(entrada.token, false, async (e, p) => {
+        const activa = await sesionActiva(e);
+        if (activa?.modo !== 'normal') return { tipo: 'sin_sesion', reutilizada: false };
+        const r = await reservarCuenta(e, claveDeSesion(p.cadenaId, d.llaveFreno), 'cambiar_contrasena', 'sesion');
+        if (r.tipo === 'en_espera') return { tipo: 'ok', valor: { tipo: 'frenada', segundos: r.segundos } };
+        const c = await credencialParaCambiar(e, p.personaId);
+        return {
+          tipo: 'ok',
+          valor: {
+            tipo: 'leida',
+            persona: p.personaId,
+            cadena: p.cadenaId,
+            correo: c.correo,
+            hash: c.hash,
+            esperaHasta: r.esperaHasta,
+          },
+        };
+      });
+      if (leida.tipo === 'frenada') throw errorDemasiadosIntentos(leida.segundos);
+      const claveSesion = claveDeSesion(leida.cadena, d.llaveFreno);
+      let soltar: () => void;
+      try {
+        soltar = await d.cola.tomar(entrada.origen);
+      } catch (e) {
+        // Recuperación: sin lugar no se evaluó nada; la reserva se devuelve y el 503 sigue.
+        await enTransaccion(d.grupo, (ej) => devolverReservaDeSesion(ej, claveSesion, leida));
+        throw e;
+      }
       let anterior: string;
       let calculado: string;
       let sinRevision: boolean;
       try {
-        const leida = await conPresentada<Leida>(entrada.token, false, async (e, p) => {
-          const activa = await sesionActiva(e);
-          if (activa?.modo !== 'normal') return { tipo: 'sin_sesion', reutilizada: false };
-          const r = await reservarCuenta(e, claveDeSesion(p.cadenaId, d.llaveFreno), 'cambiar_contrasena', 'sesion');
-          if (r.tipo === 'en_espera') return { tipo: 'ok', valor: { tipo: 'frenada', segundos: r.segundos } };
-          const c = await credencialParaCambiar(e, p.personaId);
-          return {
-            tipo: 'ok',
-            valor: { tipo: 'leida', persona: p.personaId, cadena: p.cadenaId, correo: c.correo, hash: c.hash },
-          };
-        });
-        if (leida.tipo === 'frenada') throw errorDemasiadosIntentos(leida.segundos);
-        claveSesion = claveDeSesion(leida.cadena, d.llaveFreno);
         const v = await d.contrasenas.verificar(entrada.actual, leida.hash, entrada.origen);
         if (v.tipo === 'invalida' || !leida.hash) throw errorCredencialesInvalidas();
         anterior = leida.hash;

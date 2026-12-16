@@ -4,6 +4,8 @@
 // (2) reserva del intento, (3) cálculo: `conLugarEnLaCola` toma el lugar y después corre el trabajo, que hace la reserva
 // y el cálculo. Sin lugar en el tiempo límite (propuesta: 2 s) responde 503 con `Retry-After` **sin haber corrido el
 // trabajo**, así que ningún contador sube.
+// Excepción solo para cambiar la contraseña (ADR-0008 §3, punto 4, nota de David del 2026-12-16; plan de P5, 24.4):
+// revisa la sesión y reserva antes de pedir lugar, y si no hay lugar devuelve la reserva entera antes del 503.
 // Al arrancar: `UV_THREADPOOL_SIZE` debe valer N + 4 (libuv la lee una sola vez; con N justo no quedaría hilo libre para
 // DNS, archivos y la demás criptografía) y N × 46 MiB no puede pasar del 80 % de la memoria disponible (números de la
 // sección 14: propuesta del agente aceptada por David el 2026-12-14 como punto de partida para medir).
