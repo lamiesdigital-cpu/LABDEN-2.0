@@ -77,8 +77,8 @@ con su rama, su PR, sus revisores y su prueba de punta a punta. Cada parte se pu
 |---|---|---|---|
 | **P5-0** (previa, no es código de P5) | `engines` a `>=24.7 <25` (ADR-0008 §1 y §12 piden un PR aparte de riesgo alto). La comprobación de `crypto.argon2` al arrancar va en P5a (prueba 7), porque `apps/auth` todavía no existe | ninguna | `npm ci` con Node 24.7 o mayor |
 | **P5a: contraseñas, freno y sesión** | configuración y conexión de `labden_auth`; Argon2id y regla GEN-034; cola de cálculo; origen §3.1; freno; entrar, salir, salir de todos lados, elegir laboratorio y renovar; antifalsificación atada a la sesión; registro de la cuenta; purga | **0012** | Una cuenta creada en la base entra por `POST /auth/entrar`, recibe la cookie, la **API real** la reconoce (`GET` de una ruta de prueba con permiso responde 200 y con otra cookie, 401), elige laboratorio y la API ve ese laboratorio; salir borra la cadena y la API responde 401 |
-| **P5b: enlaces, correo e invitaciones** | puerto de correo y su implementación local; recuperar la contraseña; canjear enlaces (A11); cambiar la propia contraseña; aceptar invitaciones; cascarón técnico de `/auth/enlace` | ninguna (usa lo de 0012) | Corre el script real del primer operador, el enlace sale del correo local, se canjea, se fija la contraseña, se entra y la API lo reconoce; el mismo enlace no sirve dos veces ni vencido |
-| **P5c: GEN-042 y topología** | ruta interna, identidad entre servicios, cliente HTTP real del puerto de aviso, cola de reintentos con tiempo máximo, reenvío local de Next.js | **0013** (opción A de D-P5-1, elegida por David el 2026-12-13) | Un token retirado fuera de la gracia, usado contra la **API real**, cierra todas las sesiones de esa persona por la ruta interna; con el servicio de inicio de sesión caído y vuelto a levantar, el aviso llega igual; la ruta interna responde 404 por el reenvío del navegador |
+| **P5b: enlaces, correo e invitaciones** | puerto de correo y su implementación local; recuperar la contraseña; canjear enlaces (A11); cambiar la propia contraseña; aceptar invitaciones; cascarón técnico de `/auth/enlace`; ver la invitación antes de aceptar (D-P5-14, sección 23) | **0013**: `ver_invitacion` (D-P5-14; enmienda del 2026-12-15) | Corre el script real del primer operador, el enlace sale del correo local, se canjea, se fija la contraseña, se entra y la API lo reconoce; el mismo enlace no sirve dos veces ni vencido |
+| **P5c: GEN-042 y topología** | ruta interna, identidad entre servicios, cliente HTTP real del puerto de aviso, cola de reintentos con tiempo máximo, reenvío local de Next.js | **0014** (opción A de D-P5-1, elegida por David el 2026-12-13; era 0013 hasta la enmienda del 2026-12-15) | Un token retirado fuera de la gracia, usado contra la **API real**, cierra todas las sesiones de esa persona por la ruta interna; con el servicio de inicio de sesión caído y vuelto a levantar, el aviso llega igual; la ruta interna responde 404 por el reenvío del navegador |
 
 Orden: P5-0, P5a, P5b, P5c. P5c puede ir antes que P5b si David prefiere cerrar GEN-042 primero: no dependen entre
 sí. P5b necesita P5a (sesión y freno). Cada parte repite la evidencia de BD de la sección 9 si toca SQL.
@@ -279,7 +279,10 @@ Ninguna es decisión de David. Las que él debe ver van en la sección 15.
 - **Si falta algo al construir** (por ejemplo, una función para contar enlaces por cuenta sin leer su contenido), se
   agrega en 0012 antes de fusionarla; una vez fusionada no se edita (`AGENTS.md` §4).
 
-**0013: bandeja de avisos de reutilización** (P5c; opción A de D-P5-1, elegida por David el 2026-12-13).
+**0013: ver la invitación antes de aceptar** (P5b; D-P5-14, elegida por David el 2026-12-15). Detalle en la sección 23.
+
+**0014: bandeja de avisos de reutilización** (P5c; opción A de D-P5-1, elegida por David el 2026-12-13; era 0013 hasta
+la enmienda del 2026-12-15).
 - Tabla `labden.avisos_reutilizacion (token_hash bytea PK, recibido_en, procesado_en)`: solo el `sha256`, nunca el token.
   Tabla global; nace con `ENABLE` y `FORCE ROW LEVEL SECURITY` y política solo para `labden_auth` y `labden_funciones`,
   o entra en la lista cerrada de tablas globales de la cobertura de RLS (`pruebas/con-base/apoyo/matriz-esperada.json`):
@@ -439,7 +442,7 @@ de ADR-0003 **no cabe en P5**: invitar es de P8 (ACC-050); se anota como deuda d
 | 49 | `anotar_reutilizacion()`: escribe solo si `sesion_retirada()` es verdadera; solo `labden_app` la ejecuta; no recibe argumentos ni devuelve datos; PUBLIC y `labden_auth` no la ejecutan; la bandeja guarda hashes, no tokens | A2; D-P4-4 (a) | cb |
 | 50 | **La ruta interna no se alcanza por el reenvío del navegador:** la configuración de reenvío de Next.js no tiene ningún origen que cubra `/interno`; con `apps/auth` levantado, `/auth/interno/reutilizacion` responde 404 y `/interno/…` solo responde por la red interna con identidad | plan general P5; ADR-0008 §5 | sb (configuración) y cb |
 | 51 | El servicio de inicio de sesión no está detrás de Next.js: `apps/auth` responde `/auth/*` por sí mismo y no importa nada de `apps/web` | ADR-0008 §5 | sb |
-| 52 | La bandeja y su función entran en la matriz y en la evidencia de BD; 0013 aplica desde cero por los dos caminos | A9, A10 | cb |
+| 52 | La bandeja y su función entran en la matriz y en la evidencia de BD; 0014 aplica desde cero por los dos caminos | A9, A10 | cb |
 | 53 | **Cierre de P5c, de punta a punta** (sección 3) | A2 | cb |
 | 54 | **Renovar y elegir laboratorio rechazan una fila retirada, también dentro de la gracia** (la víctima cambia su contraseña y el tercero con la cookie vieja no obtiene un identificador nuevo); dos renovaciones simultáneas con el mismo identificador: una gana | F4; GEN-014, GEN-042 | cb (P5a) |
 | 55 | Salir, elegir laboratorio, renovar, cambiar contraseña y aceptar invitación con un identificador retirado **fuera** de la gracia responden 401 igual que sin sesión, cierran todo por el mismo procedimiento y no tardan distinto; salir no borra la cadena en silencio | F5; GEN-042 | cb (P5a y P5b) |
@@ -496,10 +499,10 @@ la bandeja dentro de la petición; no liberar el lugar del despachador al vencer
 
 ## 9. Evidencia de BD
 
-Es cambio grande (`GRANT` nuevo en 0012 y, en su caso, tabla y función en 0013). Cada PR con migración pega la salida de
+Es cambio grande (`GRANT` nuevo en 0012, función nueva en 0013 y tabla y función en 0014). Cada PR con migración pega la salida de
 `docs/plantillas/EVIDENCIA-BD.sql` por los dos caminos desde cero, atendiendo a: privilegios por columna de
 `labden_auth` sobre `intentos` (y que `retos_webauthn`, `codigos_respaldo` y `concesiones_alta` siguen cerradas),
-`mis_laboratorios()` con `labden_auth` en `ejecutan` y nadie más nuevo, y, en 0013, `SECURITY DEFINER` con
+`mis_laboratorios()` con `labden_auth` en `ejecutan` y nadie más nuevo, y, en 0013 y 0014, `SECURITY DEFINER` con
 `search_path` fijo, nada para PUBLIC y la bandeja con RLS o en la lista de globales. Se actualiza
 `pruebas/con-base/apoyo/matriz-esperada.json`. No se desactiva RLS ni se borra ninguna política.
 
@@ -521,7 +524,7 @@ Es cambio grande (`GRANT` nuevo en 0012 y, en su caso, tabla y función en 0013)
    4. Prueba 30 de punta a punta. Mutaciones, `verificar`, `pruebas:base` dos veces, revisores.
 3. **P5b:** pruebas 31 a 41, 55 y 57 en el mismo orden → correo, enlaces, cambio de contraseña, invitaciones, cascarón de la
    página → mutaciones y revisores.
-4. **P5c:** pruebas 42 a 53, 58 y 61 → identidad, ruta, cliente real, bandeja (0013 si A), tiempo máximo, reenvío local →
+4. **P5c:** pruebas 42 a 53, 58 y 61 → identidad, ruta, cliente real, bandeja (0014), tiempo máximo, reenvío local →
    mutaciones y revisores.
 5. Tras cada PR: ajustes al plan general y a ADR-0008 como notas fechadas (sección 13) y corte de
    `docs/tareas/CIMIENTOS-ACTIVA.md`.
@@ -535,7 +538,7 @@ Es cambio grande (`GRANT` nuevo en 0012 y, en su caso, tabla y función en 0013)
   laboratorio del cuerpo.
 - Con P5a: el login real funciona contra la API real. Con P5c: GEN-042 de punta a punta y la ruta interna sin alcance
   desde el navegador.
-- 0012 (y 0013) aplican desde cero por los dos caminos; la evidencia de BD está en el PR.
+- 0012, 0013 y 0014 aplican desde cero por los dos caminos; la evidencia de BD está en el PR.
 - El nivel de riesgo de cada PR sale de `git diff --name-only --no-renames origin/dev...HEAD`, pegado en el PR.
 - Lo que no se pudo verificar (sección 19) se reporta como pendiente, no como hecho.
 
@@ -791,8 +794,8 @@ algoritmos** y la prueba 61. Además (propuesta del agente, como en ADR-0008 §1
 | Este plan | alto | plan que toca autenticación, permisos y aislamiento; con las enmiendas de ADR-0008 y ADR-0005 y las filas de `docs/AMENAZAS.md` y `docs/DECISIONES-DISCREPANCIAS-SPEC.md` | `revisor-spec`, `revisor-seguridad` | `auditor-de-plan` y `auditor-fable` |
 | P5-0 | alto | `package.json` | `revisor-spec`, `revisor-seguridad` | la de este plan |
 | P5a | alto | autenticación, migración 0012, lint, `packages/servidor`, `package.json` | `revisor-spec`, `revisor-seguridad`, `verificador` (toca la API de un módulo) | la de este plan; `auditor-fable` sobre el código (como en P3 y P4) |
-| P5b | alto | autenticación, correo, invitaciones | los mismos | `auditor-fable` sobre el código |
-| P5c | alto | identidad entre servicios, migración 0013, ruta interna | los mismos | `auditor-fable` sobre el código |
+| P5b | alto | autenticación, correo, invitaciones, migración 0013 | los mismos | la enmienda de la sección 23 (`auditor-de-plan` y `auditor-fable`); `auditor-fable` sobre el código |
+| P5c | alto | identidad entre servicios, migración 0014, ruta interna | los mismos | `auditor-fable` sobre el código |
 
 `revisor-seguridad` es obligatorio (riesgo alto). Los niveles se recalculan con la lista de archivos antes de fusionar
 (`AGENTS.md` §1). Las pruebas de la API, con el módulo tocado, las corre el `verificador` en aislamiento. Antes de
@@ -809,7 +812,7 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
 - `apps/web/next.config.ts` (reenvío local de `/auth/*` y `/api/*`)
 - `packages/servidor/src/antifalsificacion.ts` y su prueba (T10), `aplicacion.ts` y `permisos.ts` (T18: clases de ruta y exención de `/interno/*`), y `errores.ts` (códigos de P5)
 - `packages/config/src/base-de-datos.ts` (solo si se mueve algo compartido), `packages/correo/**` (cableado)
-- `db/migraciones/0012_*.sql`, `db/migraciones/0013_*.sql` (si A), `db/roles.ts` (solo si hace falta algún tiempo)
+- `db/migraciones/0012_*.sql`, `db/migraciones/0013_*.sql` (P5b, D-P5-14), `db/migraciones/0014_*.sql` (P5c), `db/roles.ts` (solo si hace falta algún tiempo)
 - `eslint.config.js` (excepción de `pg` y regla de `set_config` y `app.sesion` para `apps/auth/src/datos/**`, y las reglas simétricas)
 - `package.json` y `package-lock.json` (`engines`; `jose` solo si David)
 - `pruebas/con-base/auth/`, `pruebas/sin-base/auth/`, `pruebas/con-base/apoyo/` (levantar `apps/auth`),
@@ -830,7 +833,7 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
 - Verificación de tokens de Google, servidor de metadatos y número de saltos de confianza: solo en staging.
 - Have I Been Pwned real: solo con puerto falso en las pruebas.
 - Si la prueba de cobertura de RLS acepta una tabla global nueva sin listarla: no se leyó a fondo; se decide con ella en
-  la mano al escribir 0013.
+  la mano al escribir 0014.
 - Los datos de `jose` salen de `npm view` del 2026-12-13, sin auditoría.
 
 **Contradicciones o huecos entre fuentes**
@@ -896,6 +899,9 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
 - 2026-12-13: correcciones menores de la ronda 2 (sin ronda nueva): sección 10 (P5-0), sección 14 (cupo de espera),
   T4 y T6b (topes antes de confirmar, soltar el lugar, devolver solo la propia reserva, concurrencia de la instancia),
   sección 5 (`turno_hasta`), secciones 12 y pruebas 7 y 59; una frase de `docs/AMENAZAS.md`.
+- 2026-12-15: **enmienda D-P5-14** (sección 23), pedida por David: ver la invitación antes de aceptar, con la migración
+  0013 en P5b; la bandeja de P5c pasa a 0014 (secciones 3, 5, 8, 9, 10, 11, 17, 18 y 19). Va a `auditor-de-plan` y
+  `auditor-fable` antes de programar esa parte.
 
 ## 22. Condiciones de las auditorías (ronda 1)
 
@@ -921,3 +927,82 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
 | P5 | `pg` no está en `apps/auth`: OK de David; ampliar la regla de `set_config` | auditor-de-plan | T2, D-P5-12, secciones 16 y 18 | P5a |
 | P6 | Falta `pgaudit.log_parameter` en las guardas de arranque | auditor-de-plan | T2, prueba 7 | P5a |
 | Rec. P | D-P5-11 (nombre del laboratorio); `UV_THREADPOOL_SIZE` en `dev`; token de Google; retención de 24 h; bandeja llena; puertas de P5b y P5c; revisión experta | auditor-de-plan | T2, T4, secciones 6, 10, 12, 15, 17 y 20 | P5a a P5c |
+
+## 23. Enmienda del 2026-12-15: ver la invitación antes de aceptar (D-P5-14)
+
+**Decisión de David (2026-12-15), literal en lo esencial:** «opción A. Función nueva que, con el hash del token,
+devuelve solo el nombre del laboratorio si la invitación sigue sirviendo; misma respuesta y mismo trabajo para
+cualquier causa de que no sirva; sin consultar cuentas; con el freno por origen». Pide escribir esta enmienda
+(incluido el cambio de numeración), pasarla por `auditor-de-plan` y `auditor-fable` y traerle sus dictámenes antes de
+programar esta parte. Lo demás de esta sección es **propuesta del agente**.
+
+**Por qué.** El guion 2 de pantallas muestra «Te invitaron a trabajar con {laboratorio}» antes de aceptar (P-PAN-11,
+aceptada por David el 2026-12-14) y la variante «Esta invitación ya no sirve» al abrir (M-2.01). Hoy `labden_auth`
+solo ejecuta `aceptar_invitacion(hash, persona)`, que exige persona y consume la invitación; no lee `invitaciones` ni
+`laboratorios` (T14). Sin una fuente, la página no puede mostrar ninguna de las dos cosas.
+
+### 23.1 Migración 0013 (aditiva, una por tema)
+- `labden.ver_invitacion(p_token_hash bytea) RETURNS text`: `STABLE`, `SECURITY DEFINER`, dueña `labden_funciones`,
+  `SET search_path = pg_catalog, pg_temp`, `LANGUAGE sql` (una sola sentencia). Devuelve el **nombre del laboratorio**
+  si la invitación con ese hash sirve, y `NULL` en cualquier otro caso. Nada más: ni correo, ni tipo, ni roles, ni
+  quién invitó, ni vencimiento.
+- **«Sirve»** = las condiciones de `aceptar_invitacion` (0006) que **no dependen de la persona**: fila con ese hash y
+  `estado = 'pendiente'`; `vence > clock_timestamp()`; todos los roles propuestos siguen existiendo en ese
+  laboratorio; y, si `origen = 'titular'`, quien invitó conserva el permiso que la daba (`administrar_accesos` para
+  personal, `gestionar_clientes_portal` para portal) y todos los permisos de los roles que propuso, con
+  `permisos_de_relacion`. Las condiciones que dependen de la persona (cuenta activa, mismo correo, no operador, sin
+  relación previa) **no se miran** al ver: no hay persona, y mirarlas exigiría consultar `cuentas`, que David excluyó.
+  Si al aceptar falla una de esas, la respuesta es la de siempre (M-2.03, «la misma en todos los casos»).
+- **Mismo trabajo:** una sola sentencia con el hash como único dato; no lanza excepción, no escribe, no bloquea
+  (`FOR UPDATE` no: ver no reserva). Para un token inexistente, usado, vencido, revocado, reemplazado o con el
+  invitador sin permiso, el servicio hace lo mismo (una llamada, sin Argon2id) y responde lo mismo. Las diferencias
+  de tiempo dentro de la sentencia solo las puede medir quien ya tiene el token (256 bits), y lo único que revelarían
+  es la causa por la que su propio enlace no sirve; se acepta y se anota (lectura del agente, por confirmar en la
+  auditoría).
+- **Sin cuentas:** la función no lee `cuentas`, `credenciales`, `operadores` ni `persona_laboratorio` salvo lo que
+  `permisos_de_relacion` necesita para el invitador (su relación y sus roles, nunca los de la persona invitada). La
+  prueba 64 lo comprueba leyendo el cuerpo de la función en el catálogo.
+- **Permisos:** `REVOKE EXECUTE ... FROM PUBLIC`; `GRANT EXECUTE` **solo** a `labden_auth`. `labden_funciones` ya
+  tiene `SELECT` con política sobre `invitaciones`, `laboratorios`, `roles` y lo que usa `permisos_de_relacion`; si
+  falta alguno, se agrega en 0013 y se declara en la evidencia de BD. `labden_app` no gana nada. Amplía la lista
+  cerrada de funciones de `labden_auth` (ADR-0008 §12): nota fechada en ADR-0008, como D-P5-3.
+- Ningún dato de ejemplo. Aplica desde cero por los dos caminos (prueba 52 la amplía).
+
+### 23.2 Ruta del servicio
+- `POST /auth/invitacion/ver` en `apps/auth`, con `{ token }` en el cuerpo: el token viaja en el **fragmento** del
+  enlace (`…/auth/invitacion#<token>`, como los enlaces de T12) y la página lo envía por POST; nunca va en una URL,
+  registro ni respuesta. Antifalsificación de las rutas sin sesión (la misma que entrar).
+- **Validación:** largo máximo del token (el mismo de T12c); un token con forma inválida **también** se calcula y se
+  consulta, para que la ruta haga lo mismo con cualquier entrada (sin salida temprana).
+- **Respuesta:** `200 { laboratorio: <nombre> }` si sirve; si no, el error común
+  `{ error: { codigo: 'INVITACION_NO_VALIDA', mensaje } }` con un solo status (404) para toda causa. `Cache-Control:
+  no-store` y `Referrer-Policy: no-referrer` (prueba 39).
+- **Freno por origen**, acción propia `ver_invitacion`, separada de `invitacion` (aceptar) y de las demás (prueba 38).
+  **Toda** petición cuenta, sirva o no la invitación: ver no tiene «acierto» que reinicie el contador, y así nadie
+  prueba tokens sin gastar cupo. Tope y ventana: los mismos por origen que las demás acciones (GEN-033, sección 14),
+  como punto de partida para medir. **Sin freno por cuenta**: no hay cuenta.
+- **No consume, no registra en la bitácora ni en los eventos de la cuenta** (no hay persona); el registro técnico
+  solo dice la ruta y el status, nunca el token ni el nombre del laboratorio.
+- **La sesión no cambia nada:** con o sin cookie, la ruta responde igual y no lee la sesión.
+
+### 23.3 Pruebas nuevas (prueba primero)
+| # | Qué garantiza | Requisito | Dónde |
+|---|---|---|---|
+| 62 | `ver_invitacion` devuelve el nombre de una invitación pendiente y vigente, y `NULL` para inexistente, usada, vencida, revocada, reemplazada, con un rol propuesto borrado y con el invitador titular sin el permiso; no cambia la fila (sigue `pendiente`, el mismo `aceptar_invitacion` la acepta después) | P-PAN-11, M-2.01; GEN-031 | cb |
+| 63 | **Paridad:** para cada causa que no depende de la persona, `ver_invitacion` da `NULL` si y solo si `aceptar_invitacion` con la persona correcta rechaza; si se agrega una condición a una sin la otra, la prueba falla | D-P5-14 | cb |
+| 64 | Permisos y catálogo: solo `labden_auth` la ejecuta (ni `labden_app` ni `PUBLIC`); `SECURITY DEFINER` con `search_path` fijo; su cuerpo no nombra `cuentas`, `credenciales` ni `operadores` | A9, A10; D-P5-14 | cb |
+| 65 | La ruta: misma respuesta (status, cuerpo y cabeceras) y mismo número de sentencias para inexistente, usada, vencida, revocada y token con forma inválida; el token no aparece en ningún registro; cada petición gasta el tope por origen de `ver_invitacion` y no el de `invitacion`; al pasar el tope, 429 con `Retry-After` | D-P5-14; GEN-033 | cb |
+
+Mutaciones nuevas: quitar la condición de vencimiento; quitar la del invitador; devolver el nombre aunque esté
+usada; dar `EXECUTE` a `labden_app`; no contar la petición en el freno; salir antes con un token mal formado.
+
+### 23.4 Riesgos y cómo se deshace
+- **El nombre del laboratorio lo ve quien tenga el enlace**, también si la persona lo reenvía. Es lo que pide P-PAN-11;
+  el nombre ya va en el correo de la invitación (guion 7).
+- **Divergencia entre ver y aceptar** si una de las dos funciones cambia: la prueba 63 la detecta. Una enmienda
+  futura a `aceptar_invitacion` cambia las dos en la misma migración.
+- **Deshacer:** 0013 no se edita una vez fusionada; se quita con una migración nueva que revoque y borre la función.
+  Sin la función, la página vuelve al texto genérico y sabe si sirve solo al aceptar.
+- **Numeración:** la bandeja de P5c pasa de 0013 a 0014. Ninguna de las dos está fusionada, así que renumerar está
+  permitido (`AGENTS.md` §4). ADR-0008 citaba «migración 0013» para la bandeja: nota fechada en ADR-0008.
+

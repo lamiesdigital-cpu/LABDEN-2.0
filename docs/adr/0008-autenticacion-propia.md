@@ -927,3 +927,14 @@ Enmienda fechada; el texto de arriba no se reescribe.
   de 600 s tras la sexta sesión pendiente, purga cada 15 minutos en lotes de 500, largos máximos del cuerpo (correo
   320, contraseña 1.024, destino 2.048) y rango de parámetros de Argon2id (memoria de 19 a 256 MiB, 1 a 10 pasadas,
   paralelismo de 1 a 4).
+
+## Nota posterior (2026-12-15): ver la invitación antes de aceptar, D-P5-14
+
+- **Sección 12, lista cerrada de funciones de `labden_auth`.** David eligió el 2026-12-15 (D-P5-14) que la página de
+  la invitación muestre el nombre del laboratorio antes de aceptar. Se suma `labden.ver_invitacion(hash)` (migración
+  0013, P5b): devuelve solo el nombre del laboratorio si la invitación sirve, con la misma respuesta y el mismo
+  trabajo para cualquier causa de que no sirva, sin consultar cuentas y con el freno por origen. Detalle en el plan de
+  P5, sección 23.
+- **Numeración.** La bandeja de avisos de reutilización de D-P5-1, que la nota del 2026-12-13 sitúa en la «migración
+  0013», pasa a la **0014** (P5c).
+
