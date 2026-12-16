@@ -1,0 +1,274 @@
+# SPEC — Módulo Cobranza: cuentas por cobrar y caja (prefijo COB)
+
+- **Versión:** 0.1 (borrador del carril B, sin aprobar) · **Fecha:** 2026-12-16 · **Depende de:** ORD (importe y
+  entrega de la orden), CLI (la ficha del cliente y su plazo), ACC (permisos), AUD (bitácora), NOT (avisos), LAB
+  (zona horaria). Ola 1b.
+- **Base elegida por David (2026-12-16):** la base es **LID** (su registro de cargos, pagos, aplicaciones, reversos y
+  notas, donde nada se borra) y la enriquecen las pantallas y reportes de **Web-LABDEN (WL)**. De WL se conservan: la
+  antigüedad de saldos en 5 columnas con fecha de corte y exportación, el reporte «Cobrado», lo que ve el dentista y
+  el vencimiento ligado a la entrega. Fuera de la ola 1b: la figura «por decidir», los anticipos con descuento (propios
+  del cliente de LID), el seguimiento de cobranza y la caja del mensajero. No se hereda de LID: que una sola persona
+  anule un pago o perdone una deuda sin más control, ni los pagos con cualquier fecha pasada. **Límite de crédito y
+  bloqueo por adeudo:** fuera de la ola 1b, como dice CLI-061; pendiente para revisar después de migrar.
+- **Fuentes:** minado de LID `docs/specs/minado/cobranza-lid-2026-12-15.md` (MIN-COB-LID-001 a 092, riesgos R-01 a
+  R-16), sobre LID `dev` `803d37e`; minado de WL `docs/specs/minado/cobranza-web-labden-2026-12-15.md`
+  (MIN-COB-WL-001 a 062, riesgos RIE-COB-WL-01 a 16), sobre WL `origin/main` `4c0a32d`. SPEC aprobadas: SPEC-GENERAL
+  (GEN-004, GEN-011, GEN-017, GEN-021, GEN-022, GEN-024, GEN-038, GEN-101, GEN-104, GEN-120 a GEN-122, GEN-130,
+  GEN-140), SPEC-CLIENTES (CLI-007, CLI-060, CLI-061; D-CLI-16), SPEC-ORDENES (ORD-043, ORD-046, ORD-050, ORD-053,
+  ORD-063, ORD-070, ORD-079, ORD-121, ORD-126), SPEC-AUDITORIA (AUD-010, AUD-023, AUD-035), SPEC-NOTIFICACIONES
+  (NOT-001, NOT-005, NOT-006, NOT-010, NOT-014) y SPEC-LABORATORIO (LAB-014). **Todo lo minado está «por validar».**
+- **Convenciones:** las de SPEC-PRODUCCION: «LID lo hace (MIN-COB-LID-n)» y «WL lo hace (MIN-COB-WL-n)» son evidencia;
+  «Decidido por David (2026-12-16)»; «Propuesta (D-COB-n)»; «Lectura por confirmar»; «Pendiente».
+
+## 1. Objetivo
+COB lleva **lo que cada cliente le debe al laboratorio y lo que le ha pagado**: cargos, pagos, cómo se aplican, sus
+correcciones, el saldo, el vencimiento, la antigüedad de saldos, el estado de cuenta, el reporte de lo cobrado y lo
+que el dentista ve de su cuenta.
+
+**Dos reglas de fondo:**
+1. **El dinero solo cambia con un cambio guardado que deja rastro** (David). Nada se edita ni se borra: un error se
+   corrige con otro movimiento (reverso o nota) que dice quién, cuándo y por qué. Los saldos **no se guardan**: salen
+   de los movimientos.
+2. **Las consultas solo leen** (David): saldos, antigüedad, estado de cuenta y reportes no guardan nada.
+
+**Qué entra en la ola 1b:** cargos (3.1), pagos y su aplicación (3.2), correcciones (3.3), plazo y vencimiento (3.4),
+saldos y antigüedad (3.5), estado de cuenta (3.6), reporte «Cobrado» (3.7), lo que ve el dentista (3.8), avisos
+(3.9) y bitácora (3.10).
+
+**Qué no entra** (3.12): «por decidir», anticipos con descuento, seguimiento de cobranza (casos, gestiones,
+promesas, aviso de vencidos), caja del mensajero, corte de caja, límite de crédito y bloqueo por adeudo, facturación
+fiscal (FAC), devolución de dinero y cuentas por pagar.
+
+## 2. Usuarios y permisos
+El dinero es un permiso aparte (GEN-017). Roles de partida: **propuesta (D-COB-06)**.
+
+| Permiso | Qué deja hacer | Roles de partida propuestos | Qué hace hoy |
+|---|---|---|---|
+| Ver saldos y pagos | Ver cargos, pagos, saldos, antigüedad, estado de cuenta y el reporte «Cobrado» | Administrador, Ver finanzas, Contabilidad, Recepción, Recepción y aprobación | WL: igual (MIN-COB-WL-059). LID: `finanzas.leer` |
+| Registrar pagos | Registrar un pago y aplicarlo a cargos | Administrador, Contabilidad | WL: Administrador, Contabilidad, y Gerente si además ve finanzas (MIN-COB-WL-021). LID: una concesión por persona, propia de su cliente |
+| Corregir saldos | Pedir un reverso de pago, una nota de crédito o una nota de cargo (3.3) | Administrador, Contabilidad | WL: solo el Administrador borra pagos (MIN-COB-WL-025). LID: `finanzas.reversar` y `finanzas.facturar` (MIN-COB-LID-081) |
+| Aprobar correcciones | Aprobar o rechazar la corrección que pidió **otra** persona (D-COB-02) | Administrador | No existe en ninguno (LID R-06, R-07) |
+| Configurar cobranza | Plazo del laboratorio y encender los cuatro ojos (D-COB-02, D-COB-04) | Administrador | LID: `finanzas.configurar` |
+| Desactivar los cuatro ojos | Apagar la regla de cuatro ojos de cobranza (GEN-021 pide un permiso propio) | Administrador | No existe en ninguno |
+
+- Quien tiene «registrar pagos», «corregir saldos» o «ver saldos» lleva **segundo factor obligatorio** (GEN-038).
+- Quien no tiene «ver saldos y pagos» no ve cifras de cobranza, tampoco en la bitácora (AUD-035) ni en los avisos.
+- El cliente sale siempre de la sesión o del cargo, nunca del navegador para elegir laboratorio (GEN-003). Ajeno e
+  inexistente responden 404 idénticos (GEN-004).
+
+| Operación | Personal | Portal |
+|---|---|---|
+| Leer saldos, cargos, pagos, antigüedad, estado de cuenta, «Cobrado» | «Ver saldos y pagos» | Lo suyo, por 3.8 |
+| Registrar un pago y aplicarlo | «Registrar pagos» | No |
+| Aplicar el saldo a favor de un pago ya registrado | «Registrar pagos» | No |
+| Pedir reverso, nota de crédito o nota de cargo | «Corregir saldos» | No |
+| Aprobar o rechazar una corrección pedida por otro | «Aprobar correcciones», nunca sobre la suya | No |
+| Fijar el plazo del laboratorio y encender los cuatro ojos | «Configurar cobranza» | No |
+| Apagar los cuatro ojos | «Desactivar los cuatro ojos» | No |
+| Exportar antigüedad y «Cobrado» | «Ver saldos y pagos» | No |
+
+## 3. Requisitos
+
+### 3.1 Cargos: cuándo nace la deuda (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-001 | Lo que un cliente debe se registra como **cargos**. Cada orden tiene **a lo más un cargo**, por el importe de la orden que calculó ORD (ORD-070), con decimales exactos (GEN-140). Una orden sin importe o con importe 0 no tiene cargo. | Prueba: una orden no puede tener dos cargos (la base lo impide); una orden de importe 0 no genera cargo. | LID lo hace (MIN-COB-LID-001, 003, 005) |
+| COB-002 | **Cuándo nace el cargo:** **propuesta (D-COB-01)**. Recomendación del agente: en la misma operación en que ORD pasa la orden a **Entregada** (ORD-046); si el cargo no se puede guardar, la orden no pasa a Entregada. | Prueba (con la opción b): la orden entregada tiene su cargo con el importe de la orden; con el cargo fallando, la orden sigue Terminada. | LID: al pasar a producción (MIN-COB-LID-001). WL no tiene cargos: el saldo se calcula de la orden en cualquier estado (MIN-COB-WL-001, 009), y el vencimiento se fija al entregar (MIN-COB-WL-029) |
+| COB-003 | **Un cargo no se edita ni se borra:** importe, cliente y vencimiento quedan fijos. Se corrige solo con una nota de crédito o de cargo (3.3). | Prueba en SQL: UPDATE y DELETE de un cargo fallan con la cuenta de la aplicación. | LID lo hace (MIN-COB-LID-006) |
+
+### 3.2 Pagos y su aplicación (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-010 | **Registrar un pago** de un cliente: importe mayor que 0 con dos decimales exactos (viaja como texto, nunca como número de coma flotante), forma de pago, fecha (COB-013) y una nota interna opcional con largo máximo. Queda quién lo registró. | Prueba: importe 0, negativo o con tres decimales, 422; nota más larga que el máximo, 422 (nunca 500). | LID (MIN-COB-LID-013, 017). WL lo hace sin tope en la nota y con errores 500 (MIN-COB-WL-010, 011, RIE-COB-WL-12) |
+| COB-011 | **Formas de pago:** **propuesta (D-COB-07)**. | Según la decisión. | WL: efectivo, transferencia y tarjeta, método opcional (MIN-COB-WL-014). LID: efectivo y transferencia, con referencia obligatoria en la transferencia (MIN-COB-LID-015) |
+| COB-012 | **Aplicar el pago:** al registrarlo se dice a qué cargos se aplica y cuánto a cada uno. Cada cargo debe ser del mismo cliente; ninguna aplicación pasa del saldo del cargo; la suma no pasa del importe del pago; sin cargos repetidos; con un máximo de aplicaciones (LID: 100). **La forma de WL se conserva:** registrar un pago «a una orden» es un pago con una sola aplicación a su cargo. | Prueba: un pago de 500 aplicado 300 y 200 a dos órdenes del mismo cliente baja los dos saldos; aplicar a un cargo de otro cliente, 404; pasar el saldo del cargo, 422. | LID lo hace (MIN-COB-LID-018). WL solo deja un pago por orden (MIN-COB-WL-016) |
+| COB-013 | **Fecha del pago:** **propuesta (D-COB-03).** Recomendación del agente: la fecha que cuenta es **el día del laboratorio en que se registra** (LAB-014); el día en que el cliente dice que pagó se guarda aparte, solo como dato, y no mueve saldos ni reportes de días ya pasados. | Prueba (con la opción a): un pago registrado hoy con «depósito del día 3» cuenta hoy en saldo, estado de cuenta y «Cobrado». | **Decidido por David (2026-12-16): no se hereda** registrar pagos con cualquier fecha pasada. LID solo rechaza la futura (MIN-COB-LID-016, R-08); WL acepta cualquiera (MIN-COB-WL-012) |
+| COB-014 | **Lo que sobra queda a favor del cliente:** si un pago es mayor que lo aplicado, la diferencia queda como **saldo a favor** de ese cliente, visible, y se aplica después a otros cargos suyos (COB-015). El sistema no devuelve dinero. | Prueba: un pago de 900 aplicado 700 deja 200 a favor, visibles en la cuenta del cliente. | LID lo hace (MIN-COB-LID-019, 020). Corrige a WL, donde el excedente desaparece (RIE-COB-WL-02) |
+| COB-015 | **Pago antes de que haya cargo** (por ejemplo, el dentista paga una orden antes de la entrega): se registra ligado a esa orden y queda a favor; cuando nace el cargo de esa orden, se le aplica solo, en la misma operación. Si la orden se cancela, el pago deja de estar ligado y queda a favor del cliente (COB-016). Aplicar a otro cargo un saldo a favor que no está ligado a una orden lo hace una persona con «registrar pagos». | Prueba: un pago de 300 a una orden En proceso queda a favor; al entregarla, su cargo de 1000 queda con 700 de saldo. | LID aplica sola la parte a favor al cargo nuevo, empezando por la ligada a esa orden (MIN-COB-LID-011). WL acepta el pago a una orden sin importe o no entregada (MIN-COB-WL-018). Que solo se aplique solo el pago ligado a esa orden: lectura por confirmar |
+| COB-016 | **Lo pagado de una orden cancelada** queda **a favor del cliente**, sin aplicarse solo a otra orden; la orden cancelada no cuenta en saldos (ORD-053). Qué pasa si la orden ya tenía cargo depende de D-COB-01 (sección 7). | Prueba: un pago a una orden que después se cancela aparece como saldo a favor del cliente y la orden no suma en su saldo. | WL lo hace con el «a favor» de la orden cancelada (MIN-COB-WL-004). **Decidido por David (2026-12-16): «por decidir» queda fuera** (LID MIN-COB-LID-045 a 054) |
+| COB-017 | **Una operación repetida no hace nada dos veces:** cada operación de dinero lleva su identificador de operación; la misma petición dos veces deja un solo pago. Todo cambio en la cuenta de un cliente compara la versión de la cuenta con la que se leyó: si cambió entre tanto, conflicto y no se guarda nada. | Prueba: el mismo registro de pago enviado dos veces deja un pago; dos aplicaciones simultáneas que juntas pasan el saldo, una se rechaza. | LID lo hace (MIN-COB-LID-075, 076). Corrige a WL, donde un pago se registra dos veces (RIE-COB-WL-01) |
+| COB-018 | Se pueden registrar pagos de un cliente **dado de baja** (CLI-007: sus saldos no se tocan); no se le hacen notas de cargo. | Prueba: registrar un pago a una ficha dada de baja, se guarda; una nota de cargo, 422. | Lectura por confirmar. LID no revisa el estado (duda DU-11 de su minado) |
+
+### 3.3 Correcciones: reverso, nota de crédito y nota de cargo (ola 1b)
+**Una sola regla de control para las tres** (D-COB-02): toda corrección manual del saldo la **pide** una persona con
+«corregir saldos», con motivo, y no cambia el dinero hasta que se **aplica**. Si el laboratorio exige cuatro ojos, la
+aplica otra persona con «aprobar correcciones»; si no, se aplica en la misma operación. En los dos casos queda quién
+la pidió, quién la aplicó, cuándo y por qué.
+
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-020 | **Reverso de pago** (sustituye al borrado de WL): devuelve el saldo a cada cargo al que se aplicó, con aplicaciones de signo contrario; el pago queda marcado como reversado, nunca se borra. Un pago se reversa una sola vez. El reverso cuenta en el día en que se aplica. | Prueba: reversar un pago de 500 aplicado a un cargo devuelve 500 al saldo; reversarlo otra vez, 409; el pago sigue en la lista, marcado. | LID lo hace (MIN-COB-LID-027, 028, 034). Corrige a WL, que borra la fila y puede no dejar rastro (MIN-COB-WL-024, RIE-COB-WL-04) |
+| COB-021 | **Nota de crédito** sobre un cargo: baja su saldo; no pasa del saldo vigente; puede haber varias por cargo. Es la única forma de perdonar una deuda. No se anula: se compensa con una nota de cargo. | Prueba: una nota de 150 sobre un saldo de 400 lo deja en 250; una de 500, 422. | LID lo hace (MIN-COB-LID-032, 033) |
+| COB-022 | **Nota de cargo:** **propuesta (D-COB-08)**. Si entra, es un cargo sin orden, con concepto e importe, que sigue el mismo control. | Según la decisión. | LID lo hace (MIN-COB-LID-010). WL no tiene nada parecido |
+| COB-023 | **Motivo obligatorio** de 3 a 500 caracteres en las tres. Es texto libre: la pantalla avisa de no escribir datos del paciente; no va a los avisos ni a registros técnicos; la bitácora guarda solo «hubo motivo». | Prueba: sin motivo, 422; el aviso de un reverso no trae el motivo. | LID pide de 1 a 500 (MIN-COB-LID-027, 032; su R-07 señala el motivo de un carácter). El mismo criterio de ORD-052 y GEN-130 |
+| COB-024 | **Control:** **propuesta (D-COB-02)**. Recomendación del agente: cuatro ojos como **configuración del laboratorio sin valor de fábrica** (GEN-021). Mientras el laboratorio no elija, las correcciones se pueden **pedir** pero no **aplicar** (fila en `docs/LISTA-ARRANQUE.md`). Con cuatro ojos, quien pidió no puede aplicar la suya (403). Apagar los cuatro ojos exige el permiso propio «desactivar los cuatro ojos» y queda en la bitácora (GEN-021). | Prueba: con cuatro ojos, la misma persona pide y aplica, 403; otra con «aprobar correcciones» la aplica; sin elegir, aplicar responde 422 y el saldo no cambia. | **Decidido por David (2026-12-16): no se hereda** que una sola persona anule un pago o perdone una deuda sin más control (LID R-06, R-07). GEN-021 |
+| COB-025 | Una corrección **pedida y no aplicada no mueve el dinero**: no cambia saldos, antigüedad ni reportes. Se puede retirar quien la pidió o rechazar quien aprueba, con motivo. Si mientras tanto el saldo cambió y la corrección ya no cabe (por ejemplo, la nota pasa del saldo), al aplicarla se rechaza. | Prueba: una nota pedida no baja el saldo; aplicarla después de un pago que dejó el saldo por debajo, 422. | Lectura por confirmar (sigue la regla de David: el dinero solo cambia con un cambio guardado que deja rastro) |
+
+### 3.4 Plazo y vencimiento (ola 1b; CLI-060, ORD-121)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-030 | **El vencimiento va ligado a la entrega:** vencimiento = día de entrega en la zona del laboratorio (LAB-014) + días de plazo. Se fija al nacer el cargo y no cambia aunque después cambie el plazo. | Prueba: entregada el 10 con 15 días, vence el 25; cambiar después el plazo del cliente no mueve ese vencimiento. | **Decidido por David (2026-12-16):** como WL (MIN-COB-WL-029). Que no cambie después: LID (MIN-COB-LID-009) |
+| COB-031 | **De dónde sale el plazo:** primero el de la orden, luego el del cliente (en su ficha, CLI-060), luego el del laboratorio. El valor 0 vence el mismo día. Qué pasa si no hay ninguno: **propuesta (D-COB-04)**. | Prueba: orden sin plazo y cliente con 20 días, vence a los 20; con plazo 0, el mismo día. | WL lo hace con 30 días si no hay ninguno (MIN-COB-WL-028); D-CLI-16: los 30 días no están confirmados. LID: cliente y luego laboratorio; sin política configurada no nace el cargo (MIN-COB-LID-008) |
+| COB-032 | **Quién fija cada plazo:** el del laboratorio, con «configurar cobranza»; el del cliente, en su ficha, con el permiso de fijar condiciones comerciales (CLI-031); el de la orden, quien ajusta precios (ORD-R08), antes de la entrega. Enteros de 0 a un máximo (lo fija el plan). | Prueba: un plazo negativo, 422; sin el permiso, 403. | WL: el de la orden lo fija quien fija precios (MIN-COB-WL-031); el del cliente y el del laboratorio no se pueden capturar (MIN-COB-WL-032). Lectura por confirmar |
+| COB-033 | **Cambiar el vencimiento a mano:** **propuesta (D-COB-05)**. | Según la decisión. | WL deja cambiarlo o quitarlo, también en una entregada (MIN-COB-WL-030), y una orden sin vencimiento nunca vence (RIE-COB-WL-10). LID: fijo (MIN-COB-LID-009) |
+
+### 3.5 Saldos y antigüedad (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-040 | **Saldo de un cargo** = importe − aplicaciones (con signo) − notas de crédito. **Saldo del cliente** = suma de sus cargos − notas de crédito − pagos + reversos; el saldo a favor se muestra aparte. Nada de esto se guarda: se calcula en la base con decimales exactos. | Prueba: un cliente con un cargo de 1000, un pago de 300 y una nota de 100 debe 600. | LID lo hace (MIN-COB-LID-022, 077) |
+| COB-041 | **Estado de un cargo**, al día del laboratorio: pagado (saldo 0), vencido (saldo mayor que 0 y vencimiento anterior a hoy; el día del vencimiento todavía no vence) o corriente. Días de atraso = hoy − vencimiento, mínimo 0. | Prueba: un cargo que vence hoy es corriente; mañana, vencido con 1 día. | LID (MIN-COB-LID-055) y WL (MIN-COB-WL-039) coinciden |
+| COB-042 | **Antigüedad de saldos en 5 columnas:** Corriente, 1 a 30, 31 a 60, 61 a 90 y más de 90 días, por cliente y en total. | Prueba: un cargo con 45 días de atraso cae en «31 a 60». | **Decidido por David (2026-12-16):** como WL (MIN-COB-WL-035). LID usa tramos configurables sin valor de fábrica (MIN-COB-LID-057) |
+| COB-043 | **Fecha de corte:** por omisión, hoy del laboratorio; se puede elegir otra, no futura. Qué muestra en una fecha pasada: **propuesta (D-COB-11)**. | Prueba: una fecha de corte futura, 422. | WL: la fecha de corte solo mueve los días, y descuenta también los pagos posteriores (MIN-COB-WL-036, 037) |
+| COB-044 | **Exportar** la antigüedad a PDF y Excel con las mismas columnas y una fila de total. Las cifras salen del servidor como texto exacto; el archivo no las vuelve a sumar en coma flotante. | Prueba: el total exportado coincide al centavo con el de la base. | **Decidido por David (2026-12-16):** como WL (MIN-COB-WL-041), que hoy suma en el navegador en coma flotante (RIE-COB-WL-07): eso no se hereda (GEN-140) |
+| COB-045 | **Qué entra en la cartera:** solo los cargos con saldo; una orden sin cargo no está en cuentas por cobrar. Una cifra de «por cobrar», la misma en todas las pantallas. | Prueba: la cartera y el total del tablero dan la misma cifra. | Corrige a WL, que tiene tres cifras distintas (RIE-COB-WL-09) |
+| COB-046 | **Lista de cuentas** por cliente: saldo, vencido, corriente, saldo a favor, cargos abiertos y días máximos de atraso, por páginas, con filtros por estado. | Prueba: un cliente con un cargo vencido sale con el filtro «vencidos». | LID (MIN-COB-LID-058); WL agrupa por dentista (MIN-COB-WL-007, 038) |
+
+### 3.6 Estado de cuenta (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-050 | **Estado de cuenta** de un cliente por periodo: saldo inicial; cada movimiento con su signo (cargos y notas de cargo suman; notas de crédito y pagos restan; reversos suman); saldo corrido y saldo final. El servidor comprueba que saldo final = saldo inicial + movimientos. Lo ve el personal con «ver saldos y pagos». | Prueba: el saldo final coincide con la suma; un periodo «desde» posterior a «hasta», 422. | LID lo hace (MIN-COB-LID-059). WL no tiene estado de cuenta (MIN-COB-WL-046) |
+
+### 3.7 Reporte «Cobrado» (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-060 | **«Cobrado»** por periodo (fecha desde y hasta, como máximo 366 días con los dos extremos), con filtro opcional por cliente y por forma de pago: los pagos del periodo con fecha, orden y folio (o «varias órdenes» si se repartió), cliente, forma de pago, estado de la orden e importe; totales general, por forma de pago y por cliente, todos de la misma consulta. Cuenta lo recibido, también de órdenes canceladas. Los reversos restan en el día en que se aplican. Exporta a PDF y Excel con las cifras exactas del servidor. | Prueba: un periodo de 367 días, 422; un pago reversado en el periodo resta; el total exportado coincide al centavo. | **Decidido por David (2026-12-16):** como WL (MIN-COB-WL-048 a 054). Que los reversos resten en su día: lectura por confirmar (en WL no hay reversos) |
+
+### 3.8 Lo que ve el dentista (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-070 | El dentista ve, **solo del laboratorio de su sesión** (GEN-006): por cada orden suya, el importe, lo pagado, el saldo y la marca de **saldo vencido**; los pagos de cada orden (importe, fecha, forma de pago) **sin la nota interna**; y su **saldo a favor**. Las órdenes sin importe dicen «por cotizar». Una orden de otro cliente responde 404. | Prueba: el dentista no recibe la nota interna ni quién registró el pago; un dentista con dos laboratorios ve en cada sesión solo lo de ese. | **Decidido por David (2026-12-16):** como WL (MIN-COB-WL-055, 056), con el saldo a favor del cliente en lugar del «a favor» por orden cancelada |
+| COB-071 | El dentista **no ve** reversos pedidos y no aplicados, motivos, notas internas ni quién registró. Un pago reversado deja de salir en su lista y su saldo refleja el reverso. | Prueba: tras un reverso, el dentista ve el saldo nuevo y no ve el motivo. | LID (MIN-COB-LID-088, 089). Lectura por confirmar |
+| COB-072 | **Estado de cuenta para el dentista:** **propuesta (D-COB-09)**. | Según la decisión. | LID le muestra «Mi cuenta» (MIN-COB-LID-086); WL no (MIN-COB-WL-057) |
+| COB-073 | El dentista **no registra ni corrige** pagos; no hay pago en línea en la ola 1b. | Prueba: registrar un pago desde el portal, 403. | WL (MIN-COB-WL-057); LID (MIN-COB-LID-084) |
+
+### 3.9 Avisos (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-080 | **Aviso de pago al dentista:** al registrarse un pago a sus órdenes, aviso dentro del sistema con el folio de la orden. Si es por correo o push, sin importe (NOT-006). Un mismo pago no avisa dos veces (NOT-014). Se anota en la misma operación (NOT-010); si el envío falla, el pago no se deshace. | Prueba: un pago genera un aviso; el mismo pago reintentado no genera otro. | WL lo hace dentro del sistema, con el monto (MIN-COB-WL-058). Que el aviso dentro del sistema lleve el monto: lectura por confirmar (el dentista ve sus importes, GEN-024) |
+| COB-081 | **Aviso de corrección:** cuando se pide una corrección y el laboratorio exige cuatro ojos, aviso dentro del sistema a quienes tienen «aprobar correcciones», menos a quien la pidió, sin importes ni motivo. Al aplicarse un reverso de un pago del dentista, se le avisa que su saldo cambió, sin motivo. | Prueba: pedir una nota avisa a quien aprueba y no a quien la pidió. | LID avisa del reverso a quien lee finanzas (MIN-COB-LID-031). Lectura por confirmar |
+
+### 3.10 Bitácora (ola 1b)
+| ID | Requisito | Criterio de aceptación | Fuente |
+|---|---|---|---|
+| COB-090 | **Toda acción de dinero** (nacer un cargo, registrar y aplicar un pago, pedir, aplicar, rechazar o retirar una corrección, cambiar plazos y la regla de cuatro ojos) deja su entrada en la bitácora **en la misma operación**; si no se puede escribir, la acción no ocurre. La entrada lleva folios e importes como texto, «hubo motivo» y nunca datos del paciente. Quien no ve saldos no ve sus cifras (AUD-035). | Prueba por tipo: con la bitácora fallando, el pago no se guarda. | GEN-120, GEN-122, AUD-010. LID lo hace (MIN-COB-LID-079). Corrige a WL (RIE-COB-WL-04, 05) |
+| COB-091 | Cargos, pagos, aplicaciones, reversos, notas y correcciones guardan cada uno su `laboratorio_id` y son de **solo anexar**: la base impide cambiarlos o borrarlos, también por borrado en cascada. | Prueba en SQL con la cuenta de la aplicación; prueba de aislamiento por operación (GEN-104). | GEN-101; LID (MIN-COB-LID-024). Corrige a WL, cuyos pagos no llevan laboratorio (RIE-COB-WL-06) |
+
+### 3.11 Lo que queda pendiente después de migrar
+- **Límite de crédito y bloqueo por adeudo** (CLI-061): **decidido por David (2026-12-16)**: fuera de la ola 1b, se
+  revisa después de migrar. LID los tiene (MIN-COB-LID-061, 062); WL no (MIN-COB-WL-042).
+
+### 3.12 Fuera de la ola 1b
+| ID | Tema | Fuente |
+|---|---|---|
+| COB-100 | **«Por decidir»** y la decisión de cobranza sobre órdenes canceladas. | Decidido por David (2026-12-16). LID (MIN-COB-LID-045 a 054) |
+| COB-101 | **Anticipos con descuento** y su validación por Caja (propios del cliente de LID). Un pago antes de la entrega sí existe (COB-015), sin descuento. | Decidido por David (2026-12-16). LID (MIN-COB-LID-035 a 044) |
+| COB-102 | **Seguimiento de cobranza:** casos, gestiones, promesas de pago y el aviso de saldos vencidos. | Decidido por David (2026-12-16). LID (MIN-COB-LID-063 a 067). Que el aviso de vencidos vaya con el seguimiento: lectura por confirmar |
+| COB-103 | **Caja del mensajero** (custodia y conciliación del efectivo): logística, ola 2. **Corte de caja:** no existe en ninguno de los dos y no se inventa. | Decidido por David (2026-12-16). LID (MIN-COB-LID-068 a 074); WL (MIN-COB-WL-047) |
+| COB-104 | **Comprobante del pago** (archivo adjunto): **propuesta (D-COB-10)**. | LID (MIN-COB-LID-025) |
+| COB-105 | **Devolver dinero** de un saldo a favor: no existe en ninguno; se hace fuera del sistema. Pendiente. | LID (duda DU-16); WL |
+| COB-106 | **Facturación fiscal (CFDI):** módulo FAC, pendiente de David. **Cuentas por pagar:** PAG, ola 2. | SPEC general §5 |
+| COB-107 | **Tablero financiero de WL** (ingresos, ticket promedio, crecimiento, tendencia, mejores clientes): es un reporte; va a REP (ola 1b). | WL (MIN-COB-WL-043 a 045). Sección 8 |
+
+## 4. Datos
+- **Cuenta del cliente** (con `laboratorio_id`): una por ficha de CLI, con su versión (COB-017).
+- **Cargo** (con `laboratorio_id`): cliente, orden (o ninguna en una nota de cargo), importe, fecha, vencimiento,
+  folio del cargo. Inmutable.
+- **Pago** (con `laboratorio_id`): cliente, importe, forma de pago, fecha que cuenta, fecha que dice el cliente
+  (si D-COB-03 queda en a), nota interna, orden ligada si se pagó antes del cargo, quién lo registró, marca de reverso.
+- **Aplicación** (con `laboratorio_id`): pago, cargo, importe con signo.
+- **Nota de crédito y nota de cargo** (con `laboratorio_id`): cargo o cliente, importe, motivo.
+- **Corrección pedida** (con `laboratorio_id`): tipo, lo que pide, motivo, quién pidió, estado (pedida, aplicada,
+  rechazada, retirada), quién aplicó o rechazó.
+- **Ajustes de cobranza** (con `laboratorio_id`): plazo del laboratorio, regla de cuatro ojos.
+- **Dinero:** decimal exacto en la base y texto en la API; nunca coma flotante (GEN-140). Folios de cobranza con
+  numeración **por laboratorio**: una secuencia global deja ver el volumen de otros (LID R-04).
+- **Datos personales:** las notas y los motivos son texto libre (COB-023); no se busca por paciente en cobranza
+  (LID R-14).
+
+## 5. Casos de error
+Forma: `{ error: { codigo, mensaje } }`. Sin sesión, 401. Sin permiso, 403, antes de buscar nada; aplicar la
+corrección propia con cuatro ojos, 403. Cliente, cargo, pago u orden de otro laboratorio o inexistente, 404,
+idénticos. Importe inválido, aplicación que pasa un saldo, nota que pasa el saldo, plazo fuera de rango, periodo
+inválido, corrección sin regla de control elegida, 422. Versión de la cuenta cambiada o reverso repetido, 409, sin
+cifras. Bitácora sin escribir: 500 y la acción no ocurre. Ningún error trae datos del paciente ni el texto de un motivo;
+a quien no ve saldos, ninguno trae cifras.
+
+## 6. Fuera de alcance
+- El importe de la orden y sus cambios: ORD. La ficha del cliente y su permiso de condiciones: CLI. Avisos: NOT.
+  Bitácora: AUD. Pantallas del portal: POR.
+- Todo lo de 3.12.
+
+## 7. Decisiones para David (paquete D-COB)
+| ID | Qué decido | Qué hace LID | Qué hace Web-LABDEN | Opciones | Riesgo | Recomendación del agente |
+|---|---|---|---|---|---|---|
+| D-COB-01 | **Cuándo nace la deuda** (COB-002). Lo pediste con tres opciones; abajo, qué pasa en cada una con un pago anticipado y con una orden cancelada que ya tenía pagos | El cargo nace al pasar la orden a producción y vence ese día más el plazo (MIN-COB-LID-001, 008); su importe ya está congelado | No hay cargo: el saldo sale de la orden en cualquier estado y el vencimiento se fija al entregar (MIN-COB-WL-009, 029) | (a) Como LID, al pasar a producción (En proceso); (b) como WL, todo ligado a la entrega: el cargo nace al pasar a Entregada; (c) el cargo nace al aprobar la orden y el vencimiento se cuenta desde la entrega | Ver la tabla de abajo. (a) y (c) necesitan reglas extra porque el importe de la orden todavía puede cambiar después de que nace el cargo (ORD-061, ORD-075 a ORD-077) y porque una orden con cargo se puede cancelar (ORD-050) | **(b)** |
+| D-COB-02 | **Cómo se cierra que una sola persona anule un pago o perdone una deuda** (COB-024) | Una sola persona reversa, hace notas de crédito y valida anticipos (R-06, R-07) | Solo el Administrador borra pagos, sin motivo, y puede no quedar rastro (RIE-COB-WL-04) | (a) Cuatro ojos como configuración sin valor de fábrica (GEN-021): sin elegir, las correcciones se piden pero no se aplican; si el laboratorio la apaga, queda en la bitácora con quién; (b) cuatro ojos siempre, sin poder apagarse; (c) sin cuatro ojos: permiso propio, motivo y aviso a quien ve saldos | (a) deja que un laboratorio de una sola persona la apague, a sabiendas y con rastro. **(b) choca con GEN-021** (tabla de abajo) y bloquea a un laboratorio de una persona. (c) vuelve a dejarlo en una sola persona | **(a)** |
+| D-COB-03 | **Cómo se cierra el pago con cualquier fecha pasada** (COB-013) | Solo rechaza la fecha futura (R-08) | Acepta cualquier fecha (MIN-COB-WL-012) | (a) Cuenta el día en que se registra; la fecha que dice el cliente se guarda solo como dato; (b) hasta N días atrás, N del laboratorio sin valor de fábrica; (c) cierre de periodo: nada se registra con fecha de un mes cerrado | (a) cambia la costumbre de WL de elegir la fecha, y «Cobrado» de un mes cuenta lo registrado ese mes. (b) todavía cambia lo ya informado dentro de los N días. (c) agrega el cierre de periodo, que ninguno de los dos tiene | **(a)** |
+| D-COB-04 | **Qué pasa si no hay plazo** en la orden, el cliente ni el laboratorio (COB-031) | Sin política configurada no nace el cargo (MIN-COB-LID-008); la instalación carga 30 días de fábrica (MIN-COB-LID-085) | 30 días (MIN-COB-WL-028), un valor que nadie confirmó (D-CLI-16) | (a) Sin valor de fábrica: el laboratorio fija su plazo antes de entregar órdenes; si falta, la entrega se rechaza (fila en `docs/LISTA-ARRANQUE.md`); (b) 30 días como WL; (c) sin plazo vence el mismo día | (a) detiene entregas en un laboratorio que no configuró. (b) inventa el plazo. (c) hace vencidas todas las órdenes sin plazo | **(a)**: la migración trae el plazo de cada laboratorio de WL |
+| D-COB-05 | **¿Se puede cambiar a mano el vencimiento?** (COB-033) | No: queda fijo (MIN-COB-LID-009) | Sí, también en una entregada, y se puede quitar (MIN-COB-WL-030; RIE-COB-WL-10) | (a) No: para dar más tiempo se cambia el plazo de la orden antes de entregarla; (b) sí, con «corregir saldos», motivo y la misma regla de control de D-COB-02, sin poder quitarlo | (a) quita una herramienta que WL tiene. (b) mueve la antigüedad de saldos | **(a)** |
+| D-COB-06 | **Permisos y roles de partida** (sección 2) | Siete permisos de finanzas y una concesión por persona para registrar pagos (propia de su cliente) | Ver saldos, registrar, borrar (solo Administrador), cambiar la fecha de pago (MIN-COB-WL-059) | (a) Los seis de la sección 2 con sus roles; (b) otro reparto | Con (a) Contabilidad pide correcciones y el Administrador las aprueba | **(a)** |
+| D-COB-07 | **Formas de pago** (COB-011) | Efectivo y transferencia; la transferencia pide referencia (MIN-COB-LID-015) | Efectivo, transferencia y tarjeta; puede quedar «sin método» (MIN-COB-WL-014) | (a) Las tres de WL, forma obligatoria, referencia opcional; (b) las dos de LID | (b) deja fuera la tarjeta, que WL ofrece hoy | **(a)** |
+| D-COB-08 | **Nota de cargo** (un cargo sin orden; COB-022) | Existe (MIN-COB-LID-010) | No existe | (a) Sí, con el mismo control de D-COB-02; (b) no en la 1b | Con (b), lo que faltó cobrar en una orden ya entregada (que no se edita, ORD-063) o el trabajo hecho en una orden cancelada no se puede cargar | **(a)** |
+| D-COB-09 | **¿El dentista ve un estado de cuenta?** (COB-072) | Sí, «Mi cuenta» (MIN-COB-LID-086) | No (MIN-COB-WL-057) | (a) Sí, el mismo del laboratorio sin notas ni motivos; (b) no en la 1b: ve lo de COB-070 | (a) suma una pantalla al portal | **(b)** |
+| D-COB-10 | **Comprobante del pago** (archivo; COB-104) | Sí (MIN-COB-LID-025) | No | (a) No en la 1b; (b) sí, con las reglas de ARC | (a) obliga a guardar el comprobante fuera del sistema | **(a)** |
+| D-COB-11 | **Qué muestra la antigüedad en una fecha de corte pasada** (COB-043) | El registro deja calcular el saldo de cualquier día | La fecha solo mueve los días de atraso y descuenta también los pagos posteriores (MIN-COB-WL-037) | (a) El saldo como era ese día; (b) como WL | (b) mezcla pagos de después con atrasos de antes | **(a)** |
+
+**D-COB-01: qué pasa en cada opción** (lectura del agente sobre lo que cada opción implica):
+
+| | (a) Al pasar a producción | (b) Al entregar | (c) Cargo al aprobar, vencimiento desde la entrega |
+|---|---|---|---|
+| **Vencimiento** | LID lo cuenta desde ese día; como decidiste el vencimiento ligado a la entrega (COB-030), el cargo existiría sin vencer hasta entregar | Desde la entrega, como WL | Desde la entrega |
+| **Si el importe cambia después** (editar, ajustes, urgencia: ORD-061, ORD-075 a ORD-077) | El cargo ya nació: cada cambio de importe necesita una nota automática que lo siga | No pasa: una Entregada no se edita (ORD-063) | Igual que (a), y desde antes |
+| **Con un pago anticipado** | El pago queda a favor ligado a la orden y se aplica solo al nacer el cargo, al pasar a producción | Igual, pero se aplica al entregar | Igual, pero se aplica al aprobar |
+| **Orden cancelada que ya tenía pagos** | Se puede cancelar En proceso (ORD-050) con el cargo ya nacido: hace falta una regla más (anular el cargo con nota automática y dejar los pagos a favor, u otra) | Nunca tiene cargo (no se cancela una Entregada, ORD-050): los pagos quedan a favor del cliente, sin más regla (COB-016) | Igual que (a), también en Aprobada |
+| **Qué entra en «por cobrar»** | Lo que está en producción, como la cartera de WL hoy (MIN-COB-WL-009) | Solo lo entregado, como la tarjeta «Entregadas por cobrar» de WL | Lo aprobado |
+| **Reglas que hacen falta** | Dos parches: seguir el importe y anular al cancelar | Ninguna extra | Los mismos dos parches |
+
+**Lo que choca con una SPEC aprobada** (no se resuelve aquí):
+
+| Tema | SPEC aprobada | Lo que pediría la opción | Quién decide |
+|---|---|---|---|
+| Cuatro ojos que no se pueden apagar (D-COB-02, opción b) | GEN-021: «Desactivar esa regla exige un permiso propio y queda en la bitácora. Qué acciones la llevan y si viene activa: lo dice la SPEC de cada módulo, como configuración sin valor de fábrica» | Que en COB los cuatro ojos no se puedan apagar | David; si elige (b), cambia GEN-021 en su PR |
+| Rechazar la entrega si falta el plazo (D-COB-04, opción a) | ORD-043: al avanzar, el servidor solo revisa y cambia el estado «con lo que ese cambio lleva por su requisito»; no incluye el plazo ni el cargo | Que pasar a Entregada se rechace sin plazo (y, con D-COB-01 b, que cree el cargo) | No contradice: agrega una comprobación; va en «Para la sesión principal» |
+
+**Lecturas por confirmar** (interpretaciones del agente, no decisiones de David):
+1. Solo se aplica solo, al nacer el cargo, el pago ligado a esa orden; el resto del saldo a favor lo aplica una persona (COB-015).
+2. Se registran pagos a un cliente dado de baja, pero no notas de cargo (COB-018).
+3. Una corrección pedida no mueve el dinero hasta aplicarse; se puede retirar o rechazar (COB-025).
+4. Quién fija cada plazo y su máximo (COB-032).
+5. Los reversos restan en «Cobrado» el día en que se aplican (COB-060).
+6. El dentista no ve reversos pedidos ni motivos, y un pago reversado sale de su lista (COB-071).
+7. El aviso de pago dentro del sistema lleva el monto (COB-080).
+8. Avisos de corrección a quien aprueba y al dentista cuyo pago se reversa (COB-081).
+9. El aviso de saldos vencidos va con el seguimiento de cobranza, fuera de la 1b (COB-102).
+
+## 8. Para la sesión principal
+Son propuestas: lo que cambia otro documento lo aplica la sesión principal.
+
+- **Fila de la tabla §5 de la SPEC general:** COB, `SPEC-COBRANZA.md`, depende de ORD y CLI, ola 1b. Estado:
+  **borrador del carril B** hasta que David la apruebe.
+- **Plan de cimientos §6:** falta la ruta `docs/specs/SPEC-COBRANZA.md` entre las asignadas al carril B.
+- **ORD:** con D-COB-01 (b), la transición de Terminada a Entregada crea el cargo en la misma operación y se rechaza
+  si falta el plazo (D-COB-04 a); ORD-121 queda cubierto.
+- **CLI-060:** el plazo del cliente vive en su ficha, con el permiso de condiciones comerciales (COB-032).
+- **CLI-061:** límite de crédito y bloqueo, pendientes para revisar después de migrar (David, 2026-12-16).
+- **Permisos nuevos para la plantilla de roles (ACC-044):** los seis de la sección 2, con sus roles de partida.
+- **AUD-023:** los tipos de acción de COB-090 para la lista cerrada.
+- **NOT:** tipos «pago registrado» (al dentista), «corrección por aprobar» y «pago reversado» (COB-080, COB-081).
+- **`docs/LISTA-ARRANQUE.md`:** filas «plazo de pago del laboratorio» (si falta, la entrega se rechaza; D-COB-04 a) y
+  «cuatro ojos en las correcciones» (si falta, las correcciones no se aplican; D-COB-02 a).
+- **GEN-039:** si las correcciones deben pedir volver a confirmar la identidad; hoy no están en su lista y esta SPEC
+  no lo propone.
+- **REP:** el tablero financiero de WL (MIN-COB-WL-043 a 045) y los contadores de LID (MIN-COB-LID-060).
+- **MIG** (trampas de los minados): los pagos de WL no guardan laboratorio ni quién los registró (RIE-COB-WL-06);
+  hay pagos sin fecha, que hoy no cuentan (MIN-COB-WL-002), y pagos sin forma de pago; los pagos de órdenes
+  canceladas pasan a saldo a favor; los sobrepagos de órdenes activas, que WL no muestra (RIE-COB-WL-02), también;
+  las órdenes entregadas sin fecha de vencimiento (MIN-COB-WL-034) y las de la migración vieja con creación + 30 días
+  (MIN-COB-WL-033); los pagos de órdenes eliminadas siguen contando como cobrado (MIN-COB-WL-027, 049); las órdenes
+  entregadas sin importe (ORD-063); las órdenes en producción con pagos (con D-COB-01 b, quedan como pago a favor
+  ligado a la orden); el plazo por orden de WL (`net_days`).
+- **`docs/PREGUNTAS-CLIENTE.md`, filas propuestas:** si el laboratorio usa la tarjeta como forma de pago (D-COB-07);
+  si necesita estado de cuenta para el dentista (D-COB-09).
+
+## 9. Registro de cambios
+- 0.1 (2026-12-16): borrador del carril B sobre las bases que eligió David (LID base, WL enriquece).
