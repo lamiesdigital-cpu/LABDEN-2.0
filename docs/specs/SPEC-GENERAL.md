@@ -251,8 +251,8 @@ Olas decididas por David el 2026-12-10. El estado de cada SPEC está en la tabla
 | Notificaciones | NOT | `SPEC-NOTIFICACIONES.md` | ACC, LAB, AUD | 1a | aprobada (David, 2026-12-14) |
 | Archivos | ARC | `SPEC-ARCHIVOS.md` | LAB, ACC, AUD | 1a | aprobada (David, 2026-12-14) |
 | Clientes del laboratorio (dentistas, crédito, condiciones) | CLI | `SPEC-CLIENTES.md` | LAB, ACC | 1a (plazo de pago: ola 1b; importación: no por ahora) | aprobada (David, 2026-12-14) |
-| Catálogo y precios | CAT | `SPEC-CATALOGO.md` | LAB, CLI | 1a | por escribir |
-| Órdenes de trabajo | ORD | `SPEC-ORDENES.md` | CLI, CAT, ARC | 1a | por escribir |
+| Catálogo y precios | CAT | `SPEC-CATALOGO.md` | LAB, CLI | 1a | aprobada (David, 2026-12-15) |
+| Órdenes de trabajo | ORD | `SPEC-ORDENES.md` | CLI, CAT, ARC | 1a | aprobada (David, 2026-12-15) |
 | Mensajes de la orden | MEN | `SPEC-MENSAJES.md` | ORD, NOT | 1a | por escribir |
 | Portal de los clientes (dentista independiente) | POR | `SPEC-PORTAL.md` | ACC, ORD | 1a | por escribir |
 | Producción por estaciones | PRO | `SPEC-PRODUCCION.md` | ORD | 1b | por escribir |

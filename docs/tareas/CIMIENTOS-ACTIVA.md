@@ -156,3 +156,28 @@
   David en lenguaje llano después de P5b y antes de P5c, para un solo PR de riesgo alto.
 - **Pendiente declarado para P10:** el comportamiento en el navegador de las páginas del enlace y de la invitación.
 - **Relevo:** en curso por la sesión principal.
+
+### P5b fusionado · 2026-12-15
+- **Hecho:** P5b fusionado en `dev` como a4d967b (#69), con el OK de David por acción. Migración 0013; la siguiente
+  libre es la 0014. CI barato de la corrida 49718658762 en verde, leído completo (incluida la prueba de gitleaks con
+  Docker en Linux); pre-push con 546 pruebas con base, ninguna omitida. Revisión en 2 rondas: `auditor-fable`
+  RECHAZADO en la ronda 1 por B1 (una sesión que se renovaba a la vez sobrevivía al canje, al cambio de contraseña,
+  a «salir de todos lados» y al cierre por reutilización; también en código de P5a) y APROBADO en la ronda 2 con el
+  orden único de candados.
+- **Decisiones de David (2026-12-15, después de la revisión):**
+  - freno al canjear un enlace: opción (b), el freno se queda. GEN-033 (b) se aclara: solo cuentan los canjes con un
+    enlace que no sirve; al pasar el tope la dirección se retrasa, no se bloquea; un enlace válido nunca se rechaza
+    por el tope. Va como enmienda fechada de la SPEC en la lista de pendientes de los carriles;
+  - aceptadas: sin proveedor de correo fuera de local no sale ningún correo; el contador de la sesión vuelve a cero
+    si se rechaza la contraseña nueva;
+  - aceptado por ahora: el correo de recuperación dentro de la transacción. El cambio a «guardar primero y mandar
+    después» se hace **en P5c**, con el mismo mecanismo de la bandeja;
+  - aceptado por ahora: el lugar en la cola antes de revisar la sesión al cambiar la contraseña. Se corrige en P5c si
+    no cambia los tiempos de respuesta; si los cambia, se le dice a David;
+  - el orden de bloqueo se suma al paquete de la revisión experta;
+  - la purga de enlaces vencidos va en P5c, con su migración;
+  - la sospecha de interbloqueo entre la purga y los borrados de sesiones se comprueba en P5c con una prueba de dos
+    conexiones y, si existe, se corrige.
+- **Siguiente:** la lista de pendientes de los carriles en lenguaje llano para David (incluye #53 y #66); la enmienda
+  del plan para P5c con lo que se suma, auditada por `auditor-de-plan` y `auditor-fable`, antes de construir.
+- **Relevo:** en curso por la sesión principal.

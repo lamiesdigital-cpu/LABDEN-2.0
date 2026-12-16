@@ -1,8 +1,8 @@
 # Avance de LABDEN 2.0
 
-**Cimientos 41.7 % · Ola 1a 30.0 % · Requisitos probados 0.0 %** (citados 23.0 %: pasan en local, falta el CI completo)
+**Cimientos 41.7 % · Ola 1a 40.0 % · Requisitos probados 0.0 %** (citados 15.8 %: pasan en local, falta el CI completo)
 
-Corte: 2026-12-14, sobre `dev` 2e1a22c (P5a fusionado en #57; SPEC de NOT, CLI y ARC 1.2 en #49, #47 y #59). Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
+Corte: 2026-12-15, sobre `dev` a4d967b (P5b fusionado en #69; SPEC de CAT y ORD aprobadas, en #53 y #66). Se actualiza al cerrar cada paso del plan y se reporta en cada corte de
 sesión (`guardar-sesion`). Pedido por David el 2026-12-10. El estado real sale de Git y de las pruebas; este archivo
 solo lo resume. Por ahora lo actualiza la sesión principal a mano. Agregar el recordatorio a la skill `guardar-sesion`
 o al plan es un cambio de nivel alto (`.claude/`) que va aparte.
@@ -17,7 +17,7 @@ Plan: `docs/planes/cimientos-ola-1a-2026-12-10.md`. Un paso está terminado cuan
 | P2 | Investigación de Better Auth | ✅ terminado (#17; salida 1: autenticación propia, ADR-0008 aceptado en #20) |
 | P3 | Base, permisos e instalación | ✅ terminado: P3a (#23: migraciones 0001 a 0003), P3b (#27: 0004 a 0008) y P3c (#32: 0009 y 0010) |
 | P4 | Capa de datos de la API | ✅ terminado (plan en #36, código en #38: migración 0011) |
-| P5 | Servicio de inicio de sesión | 🟨 parcial: P5-0 (#51) y P5a (#57: entrar, freno, sesión y purga; migración 0012) fusionados; faltan P5b y P5c |
+| P5 | Servicio de inicio de sesión | 🟨 parcial: P5-0 (#51), P5a (#57: entrar, freno, sesión y purga; migración 0012) y P5b (#69: recuperar, cambiar la contraseña, ver y aceptar invitaciones; migración 0013) fusionados; falta P5c |
 | P6 | Segundo factor, reconfirmación y operaciones con comprobante | ⬜ pendiente |
 | P7 | LAB (API) | ⬜ pendiente |
 | P8 | ACC: personal, invitaciones, roles y permisos | ⬜ pendiente |
@@ -34,7 +34,7 @@ Cada módulo tiene cuatro etapas, cada una vale 25 %:
 
 El porcentaje de la ola es el promedio de sus módulos. Los módulos y sus olas salen de `docs/specs/SPEC-GENERAL.md` §5.
 
-### Ola 1a: 30.0 % (12 de 40 etapas)
+### Ola 1a: 40.0 % (16 de 40 etapas)
 | Módulo | Escrita | Aprobada | Construida | Probada | % |
 |---|---|---|---|---|---|
 | LAB Laboratorio | ✅ | ✅ | ⬜ | ⬜ | 50 |
@@ -43,8 +43,8 @@ El porcentaje de la ola es el promedio de sus módulos. Los módulos y sus olas 
 | NOT Notificaciones | ✅ | ✅ (David, 2026-12-14; #49) | ⬜ | ⬜ | 50 |
 | ARC Archivos | ✅ | ✅ (David, 2026-12-14; #48) | ⬜ | ⬜ | 50 |
 | CLI Clientes del laboratorio | ✅ | ✅ (David, 2026-12-14; #47) | ⬜ | ⬜ | 50 |
-| CAT Catálogo y precios | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
-| ORD Órdenes de trabajo | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
+| CAT Catálogo y precios | ✅ | ✅ (David, 2026-12-15; #53) | ⬜ | ⬜ | 50 |
+| ORD Órdenes de trabajo | ✅ | ✅ (David, 2026-12-15; #66 y #67) | ⬜ | ⬜ | 50 |
 | MEN Mensajes de la orden | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | POR Portal de los clientes | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 
@@ -61,7 +61,7 @@ estados de LAB; el rescate de ACC; y la consulta del operador de AUD.
 | SUS Suscripción y cobro (Stripe) | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | MIG Migración de clientes de WL | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 
-## 3. Avance real: requisitos probados (0.0 %; citados 23.0 %)
+## 3. Avance real: requisitos probados (0.0 %; citados 15.8 %)
 Salida de `node scripts/avance-requisitos.mjs`. Un requisito cuenta como **probado** si una prueba lo cita y el CI del
 mismo commit sale en verde: el script mide la cita y el «pasa» sale del CI. El total cuenta solo las SPEC aprobadas.
 
@@ -73,16 +73,23 @@ prueba que los cite. Corregir el manifiesto es un cambio de nivel alto (`scripts
 
 | Módulo | SPEC | Citados por una prueba / requisitos | % |
 |---|---|---|---|
-| GEN | no aprobada | 35 / 72 | — % |
+| GEN | no aprobada | 37 / 72 | — % |
 | LAB | aprobada | 13 / 23 | 56.5 % |
-| ACC | aprobada | 20 / 40 | 50.0 % |
+| ACC | aprobada | 23 / 40 | 57.5 % |
 | AUD | aprobada | 10 / 24 | 41.7 % |
-| NOT | aprobada | 0 / 29 | 0.0 % |
+| NOT | aprobada | 2 / 29 | 6.9 % |
 | ARC | aprobada | 0 / 37 | 0.0 % |
 | CLI | aprobada | 0 / 34 | 0.0 % |
-| **Total (solo SPEC aprobadas)** | | **43 / 187** | **23.0 %** |
+| CAT | aprobada | 0 / 31 | 0.0 % |
+| ORD | aprobada | 0 / 86 | 0.0 % |
+| **Total (solo SPEC aprobadas)** | | **48 / 304** | **15.8 %** |
 
 Notas:
+- **Corte del 2026-12-15:** CAT y ORD entran en el total (David las aprobó el 2026-12-15; sus filas de la tabla §5 de
+  la SPEC general pasan a «aprobada» en este corte, y el script las suma). Por eso el porcentaje de citados baja de
+  25.7 % a 15.8 %: son 117 requisitos sin código todavía. P5b sumó citas de ACC (de 20 a 23) y de NOT (de 0 a 2), y
+  la suite con base de P5b, 546 pruebas, pasó en el pre-push de bf30000 sin omitidas; siguen sin contar como probadas
+  hasta la corrida completa del CI.
 - **Citados no es probados (P3a #23, P3b #27, P3c #32, P4 #38, P5a #57):** las 43 citas de LAB, ACC y AUD vienen de
   las pruebas contra base de `pruebas/con-base/`. Pasaron en local con el arnés aislado: 496 aprobadas y ninguna
   omitida, en el pre-push del commit 1866a69 de P5a. Entre 1866a69 y `dev` 124a7ec (el squash de #57) solo
