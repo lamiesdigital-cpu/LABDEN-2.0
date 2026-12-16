@@ -385,3 +385,31 @@ describe('prueba 48: la respuesta al token retirado no espera a la bandeja ni al
     }
   });
 });
+
+describe('prueba 53: cierre de P5c de punta a punta (plan de P5, sección 3; A2)', () => {
+  it('con apps/auth caído el aviso queda; al levantarlo cierra todo lo de la persona, y la ruta interna no se alcanza por /auth/', async () => {
+    const api = apiHacia(await direccionCaida(), { despachador: { reintentos: 1 } });
+    const { url: urlApi, servidor } = await servir(api.fetch);
+    abiertas.push({ cerrar: () => cerrarServidor(servidor) });
+    const t = await retirada(ID.ana, ID.labA);
+    await abrirSesion(base, nuevoToken(), { persona: ID.ana, laboratorio: null });
+    await abrirSesion(base, nuevoToken(), { persona: ID.beto, laboratorio: ID.labB });
+    const r = await pedirPorHttp(urlApi, t);
+    expect(r.status).toBe(401);
+    await vi.waitFor(() => {
+      expect(api.despachador.enVuelo).toBe(0);
+    });
+    expect(await sesionesDe(ID.ana)).toBe(2);
+    expect(await enBandeja(t, false)).toBe(1);
+
+    // apps/auth vuelve a levantarse: otra instancia, con su propio grupo, vacía la bandeja.
+    const otra = levantarAuth(base);
+    abiertas.push(otra);
+    await vaciarBandejaDeAvisos(otra.grupo);
+    expect(await sesionesDe(ID.ana)).toBe(0);
+    expect(await sesionesDe(ID.beto)).toBe(1);
+    expect(await cierresDe(ID.ana)).toBeGreaterThanOrEqual(1);
+    // Como llegaría del navegador por el reenvío de /auth/*: no existe.
+    expect((await otra.pedir('/auth/interno/reutilizacion', { cuerpo: { token: t } })).status).toBe(404);
+  });
+});
