@@ -1,6 +1,6 @@
 # SPEC — Módulo Catálogo de servicios y precios (prefijo CAT)
 
-- **Versión:** 0.9 (ronda 5 hecha: queda una decisión pendiente de David en CAT-041) · **Fecha:** 2026-12-15 · **Depende de:** LAB y CLI (los segmentos de clientes). De él
+- **Versión:** 0.10 (decisión de David del 2026-12-15 sobre CAT-041 aplicada; ronda 6 autorizada, la última) · **Fecha:** 2026-12-15 · **Depende de:** LAB y CLI (los segmentos de clientes). De él
   depende ORD (el precio de cada orden).
 - **Estado de CLI:** SPEC-CLIENTES está aprobada por David (2026-12-14) y en `dev` (PR #47), con D-CLI-13 (quien ve
   precios ve las condiciones de un cliente) y D-CLI-15 (los segmentos viven en CLI) decididas.
@@ -118,8 +118,8 @@ Decidido por David (D-CAT-07, 2026-12-14), a partir de lo que WL hace (MIN-CAT-0
 ### 3.5 Catálogo inicial (ola 1a)
 | ID | Requisito | Criterio de aceptación | Fuente |
 |---|---|---|---|
-| CAT-040 | **Catálogo inicial de un laboratorio nuevo:** se le ofrece la lista de conceptos de WL **sin ningún precio** (tampoco los cinco que WL deja en 0.00) como **plantilla que el laboratorio acepta o no**. Si no la acepta, empieza con el catálogo vacío. Aceptarla vale **una sola vez y solo sobre un catálogo vacío**; solo inserta, nunca cambia conceptos que ya existan; la acepta quien tiene «gestionar catálogo» y queda en la bitácora. La plantilla no va en una migración; dónde vive lo fija el plan. | Prueba: aceptar la plantilla crea los conceptos sin precio; rechazarla deja el catálogo vacío; aceptarla dos veces, o con conceptos ya cargados, 409. | Decidido por David (D-CAT-06, opción b, sin los cinco en 0.00). WL siembra la lista siempre, con cinco en 0.00 y sin ortodoncia (MIN-CAT-035). `AGENTS.md` §4: sin datos de ejemplo en migraciones. Las condiciones de la aceptación (una vez, catálogo vacío, permiso): lectura del agente, por confirmar todavía. En qué momento se ofrece lo fija LAB |
-| CAT-041 | Ningún laboratorio nace **con precios**, tampoco en cero. **Qué pasa si falla la carga de la plantilla: pendiente de David** (ver sección 8): D-CAT-06 dice que el alta del laboratorio falla entera, pero CAT-040 (confirmada por David el 2026-12-15) hace que la plantilla la acepte, después del alta, quien tiene «gestionar catálogo»; las dos no se cumplen a la vez. Hasta que David decida, esta parte no se construye. | Prueba: un laboratorio nuevo no tiene ningún precio. La prueba de la carga fallida se fija con la decisión. | Decidido por David (D-CAT-06), salvo la parte pendiente. WL nace sin precios salvo cinco en 0.00 (MIN-CAT-035), y si la carga falla sigue en silencio (error E8): no se hereda. Toca el alta del laboratorio, que es de LAB (sección 8) |
+| CAT-040 | **Catálogo inicial de un laboratorio nuevo:** se le ofrece la lista de conceptos de WL **sin ningún precio** (tampoco los cinco que WL deja en 0.00) como **plantilla que el laboratorio acepta o no**. Si no la acepta, empieza con el catálogo vacío. Aceptarla vale **una sola vez y solo sobre un catálogo vacío**; solo inserta, nunca cambia conceptos que ya existan; la acepta quien tiene «gestionar catálogo» y queda en la bitácora. La plantilla no va en una migración; dónde vive lo fija el plan. | Prueba: aceptar la plantilla crea los conceptos sin precio; rechazarla deja el catálogo vacío; aceptarla dos veces, o con conceptos ya cargados, 409. | Decidido por David (D-CAT-06, opción b, sin los cinco en 0.00). WL siembra la lista siempre, con cinco en 0.00 y sin ortodoncia (MIN-CAT-035). `AGENTS.md` §4: sin datos de ejemplo en migraciones. Confirmado por David el 2026-12-15: una vez, catálogo vacío, con «gestionar catálogo», **después del alta** del laboratorio (enmienda de D-CAT-06). Lectura del agente, por confirmar todavía: que solo inserte y que quede en la bitácora. En qué momento de la puesta en marcha se ofrece lo fija LAB |
+| CAT-041 | Ningún laboratorio nace **con precios**, tampoco en cero. La plantilla se acepta **después del alta**; si su carga falla, **no queda ningún concepto de ella** y el laboratorio sigue creado, con el catálogo vacío y la posibilidad de volver a aceptarla. | Prueba: un laboratorio nuevo no tiene ningún precio; con la carga de la plantilla fallando, no queda ningún concepto de ella, el laboratorio sigue existiendo y se puede volver a aceptar. | Decidido por David (D-CAT-06, enmendada el 2026-12-15: opción b de la pregunta CAT-041 frente a CAT-040). WL nace sin precios salvo cinco en 0.00 (MIN-CAT-035), y si la carga falla sigue en silencio (error E8): no se hereda. No toca el alta del laboratorio |
 
 ### 3.6 Bitácora (ola 1a)
 | ID | Requisito | Criterio de aceptación | Fuente |
@@ -169,6 +169,11 @@ Sobre la 09, David dijo: importes en pesos tal como se capturan, como hoy; queda
 facturación electrónica (entonces cada laboratorio declarará si sus precios incluyen IVA); no va como pregunta al
 cliente por ahora. David confirmó además las nueve lecturas por confirmar que el agente le presentó.
 
+**Enmienda de D-CAT-06 (David, 2026-12-15).** La recomendación aceptada el 2026-12-14 decía que, si la carga del
+catálogo inicial falla, falla entera el alta del laboratorio. Eso chocaba con que la plantilla la acepte quien tiene
+«gestionar catálogo». David eligió: la plantilla se acepta **después del alta**, por quien tiene ese permiso; si su
+carga falla, no queda ningún concepto de ella y el laboratorio sigue creado (CAT-040, CAT-041).
+
 La tabla se conserva como registro de las opciones y riesgos que David tuvo a la vista; la última columna es la
 recomendación del agente, que en la 09 **no** es lo decidido.
 
@@ -179,7 +184,7 @@ recomendación del agente, que en la 09 **no** es lo decidido.
 | D-CAT-03 | **Unidad de cobro** | No es un dato: la decide el cálculo según la categoría | (a) Dato visible del concepto, con cuatro unidades (simplificación del agente sobre el cálculo de WL); (b) como WL, escondida en el cálculo | Con (b) nadie puede saber cómo se cobra un concepto sin leer el programa | **(a)** |
 | D-CAT-04 | **Concepto sin precio en una orden** | El total guardado suma solo lo que tiene precio; lo demás queda en una lista informativa | (a) La orden queda «sin importe», avisa qué concepto falta y no se puede aprobar hasta ponerle precio; (b) queda «sin importe» pero se puede aprobar; (c) como WL | (c) guarda como total una suma incompleta. (a) detiene la aprobación en un laboratorio que aún no llena su catálogo | **(a)**; se cierra en ORD |
 | D-CAT-05 | **Eliminar definitivamente** conceptos | Se puede si nada lo usa | (a) Solo desactivar; (b) eliminar si nada lo usa, como WL | (a) deja en la lista los conceptos creados por error | **(b)** |
-| D-CAT-06 | **Catálogo inicial** de un laboratorio nuevo | Lista de fábrica sin precios (cinco en 0.00); ortodoncia vacía | (a) Catálogo vacío; (b) la lista de WL sin precios, como plantilla que el laboratorio puede aceptar o no; (c) la lista de WL sembrada siempre | (a) obliga a capturar cientos de conceptos. (c) impone nombres y códigos que no todos usan | **(b)**, sin los cinco en 0.00. Con (b) o (c) va también CAT-041: si la carga del catálogo inicial falla, falla entera el alta del laboratorio (toca a LAB) |
+| D-CAT-06 | **Catálogo inicial** de un laboratorio nuevo | Lista de fábrica sin precios (cinco en 0.00); ortodoncia vacía | (a) Catálogo vacío; (b) la lista de WL sin precios, como plantilla que el laboratorio puede aceptar o no; (c) la lista de WL sembrada siempre | (a) obliga a capturar cientos de conceptos. (c) impone nombres y códigos que no todos usan | **(b)**, sin los cinco en 0.00. Con (b) o (c) va también CAT-041: si la carga del catálogo inicial falla, falla entera el alta del laboratorio (toca a LAB). **Enmendado por David el 2026-12-15:** la plantilla se acepta después del alta y, si falla, el laboratorio sigue creado |
 | D-CAT-07 | **Permisos** «gestionar catálogo» y «ver precios», sus roles, y si «ver precios» se define aquí o en ORD | Los mismos dos permisos y roles; pero tres consultas no piden permiso y el dentista recibe el precio base de todo | (a) Como la sección 2, y «ver precios» se define aquí porque CAT llega antes que ORD; (b) «ver precios» en ORD | Con (b), CAT no puede ocultar precios hasta que exista ORD | **(a)**. Cambia a WL en dos cosas: fijar precios pide los dos permisos (en WL basta `lab.configure`, MIN-CAT-023) y todo el personal puede leer el catálogo sin precios |
 | D-CAT-08 | ¿**Cambiar precios** pide comprobación extra? | Nada, ni bitácora | (a) Permiso y bitácora; (b) cada laboratorio puede exigir cuatro ojos (GEN-021) | Con (a), un error o una sesión robada cambia precios; se ve después en la bitácora | **(a)** ahora; ofrecer (b) cuando exista cuatro ojos |
 | D-CAT-09 | **IVA y moneda** | Ni impuesto ni moneda en el precio; la plantilla dice «MXN» | (a) Los precios son importes sin más, en pesos; lo fiscal llega con facturación; (b) cada laboratorio declara si sus precios llevan IVA (sin valor de fábrica); (c) preguntarlo al cliente | Decidirlo mal obliga a recapturar precios cuando llegue la facturación | **(c)**: es regla fiscal y nadie la ha confirmado |
@@ -196,7 +201,9 @@ recomendación del agente, que en la 09 **no** es lo decidido.
   laboratorios que ya existen, a más tardar al cierre de la ola 1b. Ese plazo falta escribirlo en ACC-044.
 - **ORD** (su SPEC aún no está en `dev`): recibe la regla de «sin importe» (CAT-012), los riesgos R1 y R3 del
   minado, que la orden apunte al concepto por identificador (CAT-031) y el modelo «trabajo × material» (CAT-005).
-- **LAB:** en qué momento se ofrece la plantilla del catálogo (CAT-040, CAT-041).
+- **LAB:** en qué momento de la puesta en marcha se ofrece la plantilla del catálogo (CAT-040). El alta del
+  laboratorio **no** depende de la plantilla: se acepta después y, si su carga falla, el laboratorio sigue creado
+  (CAT-041; enmienda de D-CAT-06, David, 2026-12-15).
 - **CLI:** CLI-044 (eliminar un segmento) se cierra con CAT-024; quien tiene «ver precios» lee el nombre del segmento
   junto al precio (sección 2), aunque CLI-041 reserve la lista de segmentos.
 - **AUD-023:** los cambios de precio, la aceptación de la plantilla y los tipos de CAT-050 entran en la lista cerrada de la bitácora.
@@ -210,9 +217,6 @@ recomendación del agente, que en la 09 **no** es lo decidido.
   David, 2026-12-14). No es pregunta al cliente por ahora.
 - **`docs/PREGUNTAS-CLIENTE.md`, fila propuesta:** si el cliente necesita vigencia programada de precios (D-CAT-12,
   opción a: «preguntar al cliente»).
-- **Decisión pendiente de David (CAT-041 frente a CAT-040):** si la carga de la plantilla falla, ¿(a) falla entera el
-  alta del laboratorio (D-CAT-06), y entonces la plantilla se ofrece dentro del alta; o (b) la plantilla se acepta
-  después del alta y, si falla, no queda ningún concepto de ella (cambia D-CAT-06)?
 - **Carga masiva con filas malas** (CAT-052): decidido por David el 2026-12-15: se guardan las buenas y se informa de
   cada mala, como WL.
 
@@ -244,3 +248,6 @@ recomendación del agente, que en la 09 **no** es lo decidido.
   aplicados: vista previa, atomicidad, concurrencia y respuesta sin filas buenas en CAT-052 (lectura del agente);
   residuos «propuestos», no «aceptados»; filas de la carga masiva y de la plantilla en la tabla de permisos; 413 y
   429; la aceptación de la plantilla va a la bitácora.
+- 0.10 (2026-12-15): David enmienda D-CAT-06: la plantilla se acepta después del alta, por quien tiene «gestionar
+  catálogo»; si su carga falla, no queda ningún concepto de ella y el laboratorio sigue creado (CAT-040, CAT-041,
+  sección 8). Ronda 6 autorizada por David sobre estas correcciones; es la última.
