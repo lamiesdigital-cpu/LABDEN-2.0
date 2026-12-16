@@ -517,6 +517,17 @@ describe('71 permisos de la bandeja (A9, A10; AGENTS.md §4)', () => {
     ]);
   });
 
+  it('la llave foránea a cuentas tiene un índice completo (revisor-seguridad, ronda 1)', async () => {
+    const indices = await filas<{ indexdef: string }>(
+      base.admin,
+      `SELECT indexdef FROM pg_indexes
+        WHERE schemaname = 'labden' AND tablename = 'correos_de_cuenta' AND indexdef NOT LIKE '%WHERE%'`,
+    );
+    expect(indices.map((i) => i.indexdef)).toContain(
+      'CREATE INDEX correos_de_cuenta_cuenta ON labden.correos_de_cuenta USING btree (cuenta_id)',
+    );
+  });
+
   it('labden_app y PUBLIC no tienen nada; labden_auth no escribe creado_en ni el id', async () => {
     const sinNada = await filas<{ grantee: string }>(
       base.admin,

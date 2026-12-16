@@ -33,10 +33,13 @@ export type Toma =
   | { tipo: 'no_toca' }
   | { tipo: 'fallida' };
 
-/** Cuántas filas vivas hay (para el tope); cuenta sobre el índice único parcial. */
+/** Cuántas filas vivas hay, hasta el tope y no más; cuenta sobre el índice único parcial. */
 export async function correosVivos(e: Ejecutor): Promise<number> {
   const [fila] = await e.consultar<{ n: number }>(
-    "SELECT count(*)::int AS n FROM labden.correos_de_cuenta WHERE estado IN ('pendiente', 'tomada')",
+    `SELECT count(*)::int AS n FROM (
+       SELECT 1 FROM labden.correos_de_cuenta WHERE estado IN ('pendiente', 'tomada') LIMIT $1
+     ) t`,
+    [TOPE_DE_CORREOS_VIVOS],
   );
   return fila?.n ?? 0;
 }

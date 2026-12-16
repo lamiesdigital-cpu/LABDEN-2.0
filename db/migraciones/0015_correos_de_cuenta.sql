@@ -35,6 +35,8 @@ CREATE UNIQUE INDEX correos_de_cuenta_una_viva ON labden.correos_de_cuenta (cuen
 CREATE INDEX correos_de_cuenta_pendientes ON labden.correos_de_cuenta (proximo_en) WHERE estado = 'pendiente';
 CREATE INDEX correos_de_cuenta_tomadas ON labden.correos_de_cuenta (tomada_hasta) WHERE estado = 'tomada';
 CREATE INDEX correos_de_cuenta_terminadas ON labden.correos_de_cuenta (terminada_en) WHERE terminada_en IS NOT NULL;
+-- La llave foránea a `cuentas` con su índice completo (el único parcial no le sirve; revisor-seguridad, ronda 1).
+CREATE INDEX correos_de_cuenta_cuenta ON labden.correos_de_cuenta (cuenta_id);
 
 REVOKE ALL ON labden.correos_de_cuenta FROM PUBLIC;
 GRANT SELECT, DELETE ON labden.correos_de_cuenta TO labden_auth;

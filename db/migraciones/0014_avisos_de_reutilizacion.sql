@@ -42,7 +42,8 @@ BEGIN
   IF NOT labden.sesion_retirada() THEN
     RETURN;
   END IF;
-  IF (SELECT count(*) FROM labden.avisos_reutilizacion WHERE procesado_en IS NULL) >= 10000 THEN
+  -- Cuenta hasta el tope y no más (revisor-seguridad, ronda 1).
+  IF (SELECT count(*) FROM (SELECT 1 FROM labden.avisos_reutilizacion WHERE procesado_en IS NULL LIMIT 10000) t) >= 10000 THEN
     RAISE WARNING 'labden: bandeja de avisos llena; aviso descartado';
     RETURN;
   END IF;
