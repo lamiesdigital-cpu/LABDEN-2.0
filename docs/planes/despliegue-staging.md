@@ -1,6 +1,6 @@
 # Plan de despliegue de staging
 
-- **Estado:** borrador para decisión de David. **Nada de este plan está decidido ni ejecutado.**
+- **Estado:** borrador para decisión de David. **Nada de este plan está ejecutado.** Lo decidido por David está en la sección 3.1.
 - **Decisiones y preguntas de las series D-STG y P-STG: David las contestó el 2026-12-15** (sección 3.1). El 2026-12-15
   resolvió también el choque entre D-STG-15 y P-STG-11 y confirmó las lecturas de D-STG-3 y P-STG-14: **no queda
   ninguna abierta**. La nota del 2026-12-14 («siguen
@@ -64,7 +64,7 @@ Staging **nunca** lleva datos reales de laboratorios ni de pacientes (`AGENTS.md
 | 2 | Conexión a la base | IP privada, con el **conector oficial de Cloud SQL para Node** y **cuentas por IAM** (sin contraseñas) para la API y el inicio de sesión. La cuenta dueña sigue con contraseña | ~27 (la base) + ~7 (red privada, sin verificar) |
 | 3 | pgaudit y registros | La lista de ajustes de la sección 4.3, comprobada al crear la instancia; registros copiados a otro proyecto | 0 (dentro de lo gratuito, por confirmar) |
 | 4 | Secretos | Secret Manager, como variables y con versión fija; un secreto por permiso | menos de 1 |
-| 5 | Un solo origen | Balanceador de aplicaciones externo **global** de Google, con rutas por camino | ~18 |
+| 5 | Un solo origen | Balanceador de aplicaciones externo **global** de Google, con rutas por camino. **David eligió el regional en México** (3.1, D-STG-3): costo y disponibilidad por confirmar | ~18 (global) |
 | 6 | Límite de peticiones en el borde | Cloud Armor sobre ese balanceador, por dirección real del cliente | ~9 |
 | 7 | Identidad entre servicios | Token de identidad de Google, verificado por el propio servicio, con lista cerrada de cuentas | 0 |
 | 8 | Correo | Amazon SES; en staging se queda en su modo de pruebas (solo manda a direcciones verificadas) | ~0 |
@@ -137,7 +137,7 @@ alertas) no se anotan aquí.
 |---|---|---|
 | D-STG-1 | (a) conector oficial con cuentas por IAM | Faltan el ADR, revisado por alguien que conozca Cloud SQL, y el OK de David a la dependencia nueva (`AGENTS.md` §2.3) |
 | D-STG-2 | (a) calcular la huella fuera de la base y fijarla directo | — |
-| D-STG-3 | Otra: «Debo ser lo más cercano. México» | **Lectura del agente, confirmada por David el 2026-12-15 («Ok»):** (b) balanceador **regional**, en la región de México. Distinta de la recomendación. Antes de crearlo se verifica, repitiendo las mediciones 1 y 2 de la sección 8 sobre el regional: que exista en Querétaro y acepte la entrada «interno y balanceador» (4.5, hoy NV); que Cloud Armor pueda rechazar `/interno/*` con 404 y la regla del camino en bruto (4.5, ADR-0008 §5); que dé el límite por dirección real (4.6, GEN-033); el recuento de saltos de `X-Forwarded-For` (`LABDEN_SALTOS_CONFIABLES`, 4.5 y 4.13), que se midió para el global; y su costo. Si falta algo, se le consulta a David antes de crearlo |
+| D-STG-3 | Otra: «Debo ser lo más cercano. México» | **Lectura del agente, confirmada por David el 2026-12-15 («Ok»):** (b) balanceador **regional**, en la región de México. Distinta de la recomendación. Antes de crearlo (en S5) se comprueba por la documentación vigente, y después se mide en S7 repitiendo las mediciones 1 y 2 de la sección 8 sobre el regional: que exista en Querétaro y acepte la entrada «interno y balanceador» (4.5, hoy NV); que Cloud Armor pueda rechazar `/interno/*` con 404 y la regla del camino en bruto (4.5, ADR-0008 §5); que dé el límite por dirección real (4.6, GEN-033); el recuento de saltos de `X-Forwarded-For` (`LABDEN_SALTOS_CONFIABLES`, 4.5 y 4.13), que se midió para el global; y su costo. Si la documentación no lo confirma, se le consulta a David antes de crearlo; si una medición de S7 falla, no se sigue: se vuelve al global (opción a) o se consulta a David |
 | D-STG-4 | (a) Cloud Armor | Ver D-STG-3 |
 | D-STG-5 | Otra: «Resend» | Distinta de la recomendación (SES). Por verificar en la documentación vigente de Resend: dónde procesa y guarda los correos, si reescribe enlaces y cómo se prueba sin mandar a direcciones reales. Los correos llevan los enlaces de invitación y recuperación con su token: una reescritura o un seguimiento de clics los pasaría por Resend, así que van apagados. La llave de su API va a Secret Manager y la crea David. Opera fuera de México: entra en P-STG-7 |
 | D-STG-6 | (a) cifrado de Google, en otro proyecto, en staging | Producción, con el asesor (arrastre de la recomendación) |
@@ -149,7 +149,7 @@ alertas) no se anotan aquí.
 | D-STG-12 | (a) por trozos, a través de la aplicación | La decisión formal sigue siendo del ADR del almacenamiento |
 | D-STG-13 | (a) en staging y (b) en producción | Condicionada a P-STG-13, ya contestada |
 | D-STG-14 | (a) cifrado de Google | En staging. Producción, junto con D-STG-6 (arrastre de la recomendación) |
-| D-STG-15 | (C) en staging y (A) en producción. Después dijo «Quiero la opción C» y pidió que se le explicara qué implica que la llamada salga de México | **Producción, (A):** sin choque conocido (CPU siempre asignada; cabe en México). **Staging, (C): decidida** el 2026-12-15, al aceptar David el despertador en Estados Unidos (P-STG-11). Antes chocaba con su primera respuesta a P-STG-11 («todo en México»); con (C) cabe en el tope de P-STG-8. La ruta interna que dispara Cloud Scheduler y la nota en ADR-0008 siguen pendientes (sección 4.13) |
+| D-STG-15 | (C) en staging y (A) en producción. Después dijo «Quiero la opción C» y pidió que se le explicara qué implica que la llamada salga de México | **Producción, (A):** sin choque conocido (CPU siempre asignada; cabe en México). **Staging, (C): decidida** el 2026-12-15, al aceptar David el despertador en Estados Unidos (P-STG-11). Antes chocaba con su primera respuesta a P-STG-11 («todo en México»); con (C) cabe en el tope de P-STG-8. Lo que David decidió es dónde vive la tarea. **Siguen por confirmar con David**, porque su respuesta no los menciona: aceptar con (C) las pérdidas posibles de 4.13 (algún correo de recuperación y eventos T12 o T8) y la ventana de hasta un minuto en el vaciado de la bandeja, y que la identidad del llamante sea la única autorización de esa ruta. Eso amplía lo aceptado en `docs/AMENAZAS.md` (2026-12-12 y 2026-12-13) y lleva su fila allí (sesión principal). Vale solo para staging, sin datos reales; producción sigue en (A). La ruta interna que dispara Cloud Scheduler y la nota en ADR-0008 siguen pendientes (sección 4.13). Si la medición 17 muestra que la tarea de otra región no cuenta como tráfico interno, **no se abre la entrada de `labden-auth`**: se vuelve a (A) o (E), o se consulta a David |
 | D-STG-16 | (b) 2 GiB y cola de 35 | Medir antes de fijar producción |
 | P-STG-1 | Otra: «labden.mx» | Falta decir cuál será el nombre de staging dentro de ese dominio |
 | P-STG-2 | Otra: abrir una cuenta de facturación nueva, con ayuda del agente | El agente no crea cuentas ni recursos: prepara una guía y David la abre |
@@ -166,7 +166,7 @@ alertas) no se anotan aquí.
 | P-STG-11 | Primero contestó «no, todo en México». Después de que se le explicara qué viaja, cambió: «despertador en E.U.» | Cloud Scheduler en una región de Estados Unidos, para la opción (C) de D-STG-15, que es de staging. Solo dispara una llamada, sin datos de laboratorios ni de pacientes; en Estados Unidos quedan la configuración de la tarea y el registro de cada llamada |
 | P-STG-12 | Otra: «Que lo borre pasando 2 semanas» | El almacén borra solo, a los 14 días, lo rechazado después de guardarse completo. El mecanismo (reglas de borrado por antigüedad) es **NV** (4.12, punto 2): la regla no puede ser solo por antigüedad, porque borraría también lo aceptado; tiene que distinguir lo rechazado (por ejemplo, por su lugar en el almacén), y la cuenta de la aplicación no puede borrar (ARC-053). Con el borrado suave de 30 días (P-STG-10), lo borrado sigue recuperable unos 44 días en total. Se prueba en staging con un archivo aceptado y uno rechazado. Lo recoge el ADR del almacenamiento |
 | P-STG-13 | Se acepta el límite para los archivos | Que D-ARC-12 no se cumple tal cual para un archivo recién subido ni si cae la región: ajustarlo en la SPEC de ARC y anotarlo en la tabla de hallazgos aceptados de `docs/AMENAZAS.md`, con su fecha y la respuesta de David, lo hace la sesión principal |
-| P-STG-14 | Otra: «escoge la más segura!!!» | David delegó la elección. **Lectura del agente, confirmada:** la más segura es que las pantallas llamen a la API **solo desde el navegador**, para que haya un solo camino y el freno por dirección funcione. **Confirmada por David el 2026-12-15 («Ok»).** La sesión principal la tiene en cuenta al diseñar las pantallas |
+| P-STG-14 | Otra: «escoge la más segura!!!» | David delegó la elección. **Lectura del agente, confirmada:** la más segura es que las pantallas llamen a la API **solo desde el navegador**, para que haya un solo camino y el freno por dirección funcione. **Confirmada por David el 2026-12-15 («Ok»).** Para que se cumpla, la sesión principal la anota en la SPEC de las pantallas o en `docs/AMENAZAS.md`, con una prueba o una regla que lo compruebe |
 
 ---
 
@@ -921,7 +921,7 @@ base): se decide una sola vez, con el asesor. Las dos opciones cumplen D-ARC-06.
   ✔ [R10].
 - Para HTTP/2 de punta a punta el contenedor tiene que atender HTTP/2 sin cifrar (h2c) y el servicio lo declara; si
   no, Cloud Run baja la petición a HTTP/1 ✔ [R11]. Que entonces aplique el límite de 32 MiB es (lectura).
-- Si el balanceador global habla HTTP/2 con un servicio de Cloud Run: **NV**. Si el balanceador limita el tamaño del
+- Si el balanceador (global o regional) habla HTTP/2 con un servicio de Cloud Run: **NV**. Si el balanceador limita el tamaño del
   cuerpo: **NV** (no aparece en su página de límites).
 - Una **respuesta** HTTP/1 también tiene el máximo de 32 MiB, salvo que se mande por partes («chunked») ✔ [R10].
   **Afecta a las descargas:** un modelo de 80 MiB tiene que salir de la API por partes, nunca armado entero.
@@ -1149,8 +1149,8 @@ balanceador agrega dos (la del cliente y la suya) y no verifica lo que venga ant
    como riesgo a aceptar en `docs/AMENAZAS.md` (exige haber tomado antes un recurso de la red privada o tener permisos de
    administración del proyecto); aceptarlo es decisión suya.
 2. **Si las pantallas llamaran a la API desde el servidor** y no desde el navegador, esa llamada no trae la
-   dirección de la persona y el freno por dirección no sirve en ese camino. Hoy ningún documento lo decide: es la
-   pregunta P-STG-14, antes de P7.
+   dirección de la persona y el freno por dirección no sirve en ese camino. David lo decidió el 2026-12-15 (P-STG-14,
+   sección 3.1): solo desde el navegador.
 
 ---
 
@@ -1232,7 +1232,7 @@ Modelo sugerido según `AGENTS.md` §2.10. «Plan auditado» quiere decir `audit
 | S11 | **Primer operador en un ambiente real. Va antes de S6.** Hoy `db/entorno.ts` lo rechaza fuera de local | S0 (respuesta a P-STG-5), S1 | `db/instalar.ts`, `db/entorno.ts`, sus pruebas; `docs/AMENAZAS.md` | Alto, plan auditado |
 
 **Dónde entran las secciones 4.12 y 4.13** (2026-12-14; no agregan pasos a este plan, salvo la ruta de tareas de la
-opción C de D-STG-15, que sería un paso nuevo de la sesión principal si David la elige): el almacén de archivos se crea en S6 con
+opción C de D-STG-15, que sería un paso nuevo de la sesión principal; David la eligió para staging el 2026-12-15): el almacén de archivos se crea en S6 con
 la guía de S5, **solo después** de que el ADR del almacenamiento esté aceptado (lo escribe la sesión principal; no es
 un paso de este plan). El tamaño de `labden-auth`, sus peticiones a la vez y el trabajo de fondo van en la guía de
 S5. El token de identidad de la API es código de P5c. Las mediciones 13 a 18 son de S7.
@@ -1421,7 +1421,7 @@ Se confirma en S5 (con la calculadora o la documentación abierta en un navegado
 | P-STG-4 | **¿Quién recibe las alertas** (uso de la cuenta dueña, presupuesto, respaldo fallido) y por dónde? |
 | P-STG-5 | **¿Cómo se crea el primer operador en staging?** Hoy ese paso solo corre en local y deja el enlace en un archivo local (D-STG-11) |
 | P-STG-6 | ¿Staging se crea **después de P6**, como propone la sección 6, o antes? |
-| P-STG-7 | ¿El tránsito del tráfico por la red mundial de Google (balanceador global) y un proveedor de correo fuera de México **esperan al asesor legal** (GEN-131), o staging puede avanzar sin datos reales? |
+| P-STG-7 | ¿El tránsito del tráfico por la red mundial de Google (balanceador global; David eligió después el regional, D-STG-3) y un proveedor de correo fuera de México **esperan al asesor legal** (GEN-131), o staging puede avanzar sin datos reales? |
 | P-STG-8 | ¿Tope de gasto mensual que consideras aceptable para staging? |
 | P-STG-9 | Fijaste pgaudit con las clases de DDL, de roles y de escritura. Con ellas, un `SET ROLE` de la cuenta dueña (y lo que lea después) no quedaría registrado (sección 4.3; por verificar). **¿Se amplía el registro**, al menos para la cuenta `labden_dueno`? |
 | P-STG-10 | **¿Cuántos días se puede recuperar un archivo borrado por fuera de la aplicación** (borrado suave del almacén)? Va de 3 a 90; por defecto, 7 (sección 4.12) |
