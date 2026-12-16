@@ -958,8 +958,10 @@ Enmienda fechada; el texto de arriba no se reescribe. Plan de P5, sección 24.4.
 - **Sección 3, punto 4, excepción solo para «cambiar la contraseña»** (David, 2026-12-16). En
   `POST /auth/contrasena/cambiar` se revisa la sesión y se reserva su contador **antes** de tomar lugar en la cola de
   Argon2. **Condición:** si la respuesta es 503 por falta de lugar, se devuelven completos el contador y la espera de la
-  sesión (`espera_hasta`), de modo que una espera en la cola nunca deja un intento contado. Para «entrar» y lo demás,
+  sesión (`espera_hasta`), de modo que una espera en la cola nunca deja un intento contado. La devolución es relativa
+  y atómica sobre la fila bloqueada (el contador baja en 1; `espera_hasta` se restituye solo si esa reserva la fijó),
+  para no borrar los fallos de una petición paralela (plan de P5, 24.4). Para «entrar» y lo demás,
   el punto 4 sigue como está.
-- **Condición de tiempos** (David, 2026-12-16). Se mide antes y después (prueba 75 del plan). Si el p95 del caso
+- **Condición de tiempos** (David, 2026-12-16, con el criterio que propuso el agente). Se mide antes y después (prueba 75 del plan). Si el p95 del caso
   válido sube más de 5 ms o más del 10 %, el cambio no se aplica y la excepción queda sin uso hasta que David vea las
   cifras.

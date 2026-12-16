@@ -1147,16 +1147,17 @@ contador con una que sirve; salir antes con un token mal formado.
 
 ## 24. Enmienda del 2026-12-15: lo que P5c suma tras P5b
 
-**Decisiones de David (2026-12-15), literal en lo esencial:**
-- «Correo de recuperación dentro de la transacción: aceptada por ahora. El cambio a "guardar primero y mandar
+**Decisiones de David (2026-12-15), literal en lo esencial.** El número es el de su mensaje; las citas «decisión N
+de David» de esta sección lo usan:
+- (3) «Correo de recuperación dentro de la transacción: aceptada por ahora. El cambio a "guardar primero y mandar
   después" se hace en P5c, con el mismo mecanismo de la bandeja; no queda para "antes de conectar un proveedor".»
-- «Lugar en la cola antes de revisar la sesión al cambiar la contraseña: aceptada por ahora. Corrígelo en P5c si no
+- (3) «Lugar en la cola antes de revisar la sesión al cambiar la contraseña: aceptada por ahora. Corrígelo en P5c si no
   cambia los tiempos de respuesta; si los cambia, dímelo.»
-- «Purga de enlaces vencidos: en P5c, con su migración.»
-- «La sospecha de interbloqueo entre la purga y los borrados de sesiones no se queda en nota: en P5c compruébala con
+- (5) «Purga de enlaces vencidos: en P5c, con su migración.»
+- (6) «La sospecha de interbloqueo entre la purga y los borrados de sesiones no se queda en nota: en P5c compruébala con
   una prueba de dos conexiones y, si existe, corrígela.»
-- «Suma el orden de bloqueo al paquete de la revisión experta.»
-- También: «Sin proveedor de correo fuera de local no sale ningún correo: aceptada.»
+- (4) «Suma el orden de bloqueo al paquete de la revisión experta.»
+- (3) «Sin proveedor de correo fuera de local no sale ningún correo: aceptada.»
 
 **Decisiones de David (2026-12-16), sobre los dictámenes de esta enmienda:**
 - 24.4: excepción a ADR-0008 §3, punto 4, **solo para cambiar la contraseña**: se revisa la sesión antes de tomar
@@ -1188,7 +1189,7 @@ no sale, se deshace todo: no queda enlace ni evento (prueba 40). Mientras sale, 
 **D-P5-15: opción A (David, 2026-12-16).** «El mismo mecanismo de la bandeja» de D-P5-1: una fila durable que
 se escribe primero, un camino rápido que la atiende enseguida y un vaciado periódico que la reintenta.
 
-- **Opción A (recomendada): la bandeja no guarda el token; el enlace se emite al mandar.**
+- **Opción A (elegida por David, 2026-12-16): la bandeja no guarda el token; el enlace se emite al mandar.**
   1. **Pedido** (después de responder, como hoy; T12b no cambia). Una transacción corta: bloquea la cuenta, comprueba
      el tope de un correo cada 5 minutos y escribe una fila en `labden.correos_de_cuenta` (`tipo = 'recuperacion'`,
      `estado = 'pendiente'`). Sin enlace, sin correo y sin evento todavía.
@@ -1240,7 +1241,7 @@ se escribe primero, un camino rápido que la atiende enseguida y un vaciado peri
      pendientes de los carriles: decide David y no entra aquí.
 - **Opción B: la bandeja guarda el token cifrado** (con una llave nueva del servicio) y el envío lo descifra. Es más
   simple al reintentar (el mismo enlace), pero guarda en la base un secreto vivo durante 15 minutos y suma una llave y
-  su rotación. No la recomiendo.
+  su rotación. Descartada (David eligió A, 2026-12-16).
 
 **Lo que cambia para quien usa.** Si un intento venció por tiempo, pero el proveedor sí lo entregó tarde, el
 reintento emite un enlace nuevo y el del primer correo deja de servir. La persona usa el más reciente o pide otro.
@@ -1257,9 +1258,12 @@ NOT-013 sigue en la lista de pendientes de los carriles.
     `'recuperacion'`), `estado` (con `CHECK`), `intentos smallint`, `proximo_en`, `tomada_hasta` y `terminada_en`;
   - `creado_en` con `DEFAULT clock_timestamp()`: lo pone la base y `labden_auth` no lo escribe;
   - el índice único parcial del punto 5;
+  - índices parciales para el vaciado y la purga: `(proximo_en) WHERE estado = 'pendiente'`,
+    `(tomada_hasta) WHERE estado = 'tomada'` y `(terminada_en) WHERE terminada_en IS NOT NULL` (revisor-seguridad 3);
   - **sin token, sin destinatario y sin texto**.
-- Es global, sin `laboratorio_id`. Nace con `ENABLE` y `FORCE ROW LEVEL SECURITY`, con una política para
-  `labden_auth` y la de lectura del respaldo (`respaldo_lee`, como en 0003). La decisión queda fijada aquí, no al
+- Es global, sin `laboratorio_id`. Nace con `ENABLE` y `FORCE ROW LEVEL SECURITY`, con una política
+  `FOR ALL TO labden_auth USING (true) WITH CHECK (true)` (cubre también `DELETE`: con `FORCE`, una política que no lo
+  cubra haría que la purga borre 0 filas sin error; revisor-seguridad 4) y la de lectura del respaldo (`respaldo_lee`, como en 0003). La decisión queda fijada aquí, no al
   escribirla (auditor-de-plan 8). Lleva su fila en `pruebas/con-base/apoyo/matriz-esperada.json`.
 - `REVOKE ALL … FROM PUBLIC`. `labden_auth` recibe:
   - `SELECT`;
@@ -1276,8 +1280,8 @@ NOT-013 sigue en la lista de pendientes de los carriles.
 **Migración (siguiente número libre al crearla; 0016 en el orden de arriba).** Va aditiva.
 - `GRANT DELETE ON labden.enlaces TO labden_auth` y nada más. Hoy `labden_auth` tiene `SELECT`, `INSERT` y `UPDATE`
   por columna (0002).
-- Un índice sobre `vence`, si el plan de la consulta lo pide al medirlo con 10.000 filas. Si no, se queda sin índice
-  y el PR pega el `EXPLAIN`.
+- Un índice sobre `vence`, en la misma migración: la primera purga carga todo el historial y una medición con
+  10.000 filas no lo representa (revisor-seguridad 3). El PR pega el `EXPLAIN ANALYZE` del lote.
 - **Ningún otro privilegio.** La prueba de permisos por columna de P3 (`factores-y-enlaces.prueba.ts`) y la fila de
   `enlaces` en `matriz-esperada.json` se editan a propósito para sumar solo ese `DELETE`.
 
@@ -1323,8 +1327,11 @@ sesiones de la persona. Para el caso (a), la fila de acompañamiento se crea con
 no crea acompañamientos.
 - **Si falla** (aparece `40P01` o `55P03`): es el rojo, se guarda en `test-results/rojos/` y se corrige así. La purga
   respeta el orden único de candados: por cada lote, **en una sola sentencia (un CTE) o una transacción corta**, primero
-  bloquea las cuentas de las personas del lote con `FOR UPDATE SKIP LOCKED` y después borra **solo las sesiones
-  seleccionadas del lote**, con su predicado de vencimiento intacto (nunca `WHERE persona_id`). Si el bloqueo y el
+  elige el lote con un `JOIN` a `cuentas … FOR NO KEY UPDATE OF c SKIP LOCKED LIMIT 500`, así que las cuentas
+  ocupadas no entran en el lote ni ocupan cupo, y después borra **solo las sesiones de ese lote**, con su predicado de
+  vencimiento intacto (nunca `WHERE persona_id`). `FOR NO KEY UPDATE` choca con el `FOR UPDATE` de `bloquearCuenta`,
+  pero no con el `FOR KEY SHARE` de las llaves foráneas: no frena las escrituras de bitácora de `labden_app`
+  (revisor-seguridad 2). La prueba 74 suma un lote lleno de una sola cuenta ocupada, que debe avanzar. Si el bloqueo y el
   borrado fueran dos sentencias en autocommit, el candado se soltaría entre las dos (auditor-fable 1, auditor-de-plan 1).
   `hastaVaciar` deja de salir con «borradas < lote»: cuenta las filas **seleccionadas**, para que una cuenta saltada no
   corte la vuelta (auditor-de-plan 2). Así nunca espera a una petición: las
@@ -1344,20 +1351,22 @@ no crea acompañamientos.
 un 503 por falta de lugar no cuente contra el contador de la sesión. Lo malo es que una cookie inventada ocupa unos
 milisegundos un lugar de su propia dirección.
 
-**Propuesta: como el despertar de T6b** (no como «entrar», que toma la cola primero; auditor-de-plan 5). Primero la transacción que revisa la sesión y reserva el contador:
+**Aceptado por David (2026-12-16): como el despertar de T6b** (no como «entrar», que toma la cola primero; auditor-de-plan 5). Primero la transacción que revisa la sesión y reserva el contador:
 - la cookie inventada o sin sesión responde 401 sin tocar la cola;
 - la retirada fuera de la gracia cierra todo y responde 401, sin tocar la cola (F5);
 - la vigente reserva y confirma.
 
 Después, **sin transacción abierta**, se toma el lugar en la cola. Si no hay lugar, responde 503 y **la reserva de la
-sesión se devuelve entera**: el contador vuelve a su valor y `espera_hasta` también (con 4 fallos y tope de 5, la
+sesión se devuelve entera**, de forma relativa y atómica sobre la fila bloqueada: el contador baja en 1 (nunca se
+restaura un valor leído antes, que borraría los fallos de una petición paralela; revisor-seguridad 1) y
+`espera_hasta` se restituye solo si esa reserva la fijó y nadie la movió desde entonces (con 4 fallos y tope de 5, la
 reserva fija una espera; devolver solo el contador, como hace hoy `devolverIntento`, dejaría la sesión frenada sin
 haber evaluado nada; auditor-de-plan 6, auditor-fable). Hace falta una función de devolución para
 `cambiar_contrasena` y `sesion`, distinta de la de `entrar`.
 
 **Contradice ADR-0008 §3, punto 4** («la reserva ocurre después de tomar lugar en la cola»; auditor-de-plan 5). Por
 `AGENTS.md` §3 no se construye sin una nota fechada de David en ADR-0008 que lo exceptúe para `cambiar`, con la
-devolución entera como condición; se le pide junto con estos dictámenes. La recomendación 4 de Fable
+devolución entera como condición. David la dio el 2026-12-16 (nota en ADR-0008). La recomendación 4 de Fable
 se sigue cumpliendo: un 503 no cuenta contra la sesión.
 
 Una alternativa que descarto: revisar antes si la cookie existe, sin reservar. Con la cola llena por la propia
@@ -1365,12 +1374,14 @@ dirección, una cookie inventada daría 401 y una retirada que existe daría 503
 F5 y D-P4-1. La propuesta no lo abre: con la cola llena, las tres cookies que no sirven dan 401, igual que hoy dan
 503 las tres, y solo la vigente puede dar 503; que una cookie sirve ya lo dice cualquier ruta con cookie.
 
-**Tiempos de respuesta (condición de David).** Prueba 75, en dos partes:
+**Tiempos de respuesta (condición de David).** Prueba 75, en tres partes (la tercera: reserva A, reserva B,
+devolución de A; `fallos` conserva el intento de B; revisor-seguridad 1). También mide p50 y p95 de la cookie retirada
+fuera de la gracia frente a la inventada (falla que ya estaba, D-P4-1; revisor-seguridad):
 1. **Mismo trabajo.** En el caso normal, el número de sentencias no cambia; la devolución solo ocurre en el 503.
 2. **Medición antes y después, en el mismo equipo.** Se mide antes de tocar el código y después. Son 200 cambios
    válidos sin contención y 200 con una cookie inventada, con p50 y p95 de cada uno.
 
-El criterio, como número de partida, es que el p95 del caso válido no suba más de 5 ms ni más del 10 %. Las cifras
+El criterio, propuesto por el agente y aceptado por David el 2026-12-16, es que el p95 del caso válido no suba más de 5 ms ni más del 10 %. Las cifras
 van en el PR.
 
 **Si los tiempos cambian, no se corrige: se para y se le dice a David** con las cifras. La cookie inventada sí se
@@ -1388,7 +1399,7 @@ espera que salga más rápida, porque ya no pasa por la cola; eso también se le
 | 71 | Permisos de la bandeja: privilegios por columna exactos, nada para `labden_app` ni `PUBLIC`, RLS o fila de la matriz; evidencia de BD; la migración aplica desde cero por los dos caminos | A9, A10; `AGENTS.md` §4 | cb |
 | 72 | **Purga de enlaces:** borra solo los vencidos hace más de 24 h, de cualquier tipo, usados o no; no toca los vigentes ni los vencidos hace menos; el tope de 5 minutos y `instalar_primer_operador` siguen funcionando; `labden_auth` gana solo `DELETE` sobre `enlaces`; la migración aplica desde cero por los dos caminos | revisor-seguridad M4; decisión 5 de David | cb |
 | 73 | Purga de las filas terminadas de la bandeja con más de 24 h; las vivas no se tocan | 24.1 | cb |
-| 74 | **Interbloqueo, dos conexiones** (24.3): los casos (a), (b) y (c), contra el código actual primero; si aparece `40P01` o `55P03`, se corrige y lo saltado se purga en la vuelta siguiente | decisión 6 de David; B1 | cb |
+| 74 | **Interbloqueo, dos conexiones** (24.3): los casos (a) a (d), contra el código actual primero; si aparece `40P01` o `55P03`, se corrige y lo saltado se purga en la vuelta siguiente | decisión 6 de David; B1 | cb |
 | 75 | **Cola en cambiar** (24.4): con la cola de la dirección llena, una cookie inventada, sin sesión o retirada responde 401, no 503; la retirada cierra todo; la vigente responde 503 y su contador no cambia. El caso normal hace el mismo número de sentencias, y la medición de tiempos va en el PR | decisión 3 de David; recomendación 4 de Fable; F5 | cb |
 
 **Cambia a propósito:** la prueba 40 pasa a probar el nuevo camino (el enlace del intento fallido no sirve y no queda
@@ -1421,7 +1432,7 @@ evento) en vez de «se deshace la transacción». Su garantía para la persona e
   borre la tabla, y el código vuelve al envío dentro de la transacción (la versión de P5b). La de la purga de enlaces
   se quita revocando el `DELETE`. El orden de la cola se revierte en el código.
 - **Revisión experta:** el orden único de candados entra en el paquete (`docs/planes/revision-experta-postgres.md`
-  §11; decisión 4 de David), con la purga y estos casos.
+  §11; decisión 4 de David del 2026-12-15), con la purga y estos casos.
 
 ### 24.7 Dónde queda en el resto del plan
 
@@ -1435,7 +1446,7 @@ evento) en vez de «se deshace la transacción». Su garantía para la persona e
   `apps/auth/src/cuenta/cuenta.servicio.ts`, `packages/correo/src/index.ts` (`disponible`) y las dos migraciones.
 - **Sección 18, además:** `docs/planes/revision-experta-postgres.md`, `pruebas/con-base/apoyo/matriz-esperada.json`,
   `pruebas/con-base/auth/candados.prueba.ts` (`TOCA_A_LA_PERSONA` incluye `correos_de_cuenta`) y la nota de ADR-0008
-  de 24.4, si David la da.
+  de 24.4 (dada el 2026-12-16).
 - **`docs/AMENAZAS.md`** (en el PR de código de P5c): la fila de la bandeja de correo y del enlace muerto, y el orden
   único de candados con la purga.
 - **`docs/LISTA-ARRANQUE.md`:** la fila del correo sin proveedor ya está en la lista de pendientes de los carriles
