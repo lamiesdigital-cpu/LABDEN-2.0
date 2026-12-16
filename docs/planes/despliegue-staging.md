@@ -2,10 +2,12 @@
 
 - **Estado:** borrador para decisión de David. **Nada de este plan está decidido ni ejecutado.**
 - **Decisiones y preguntas de las series D-STG y P-STG: David las contestó el 2026-12-15** (sección 3.1), salvo
-  **D-STG-15 y P-STG-11, que siguen abiertas** porque sus respuestas chocan entre sí. La nota del 2026-12-14 («siguen
+  **la parte de staging de D-STG-15 y P-STG-11, que siguen abiertas** porque sus respuestas chocan entre sí. La nota del 2026-12-14 («siguen
   sin decidir hasta que P6 esté cerca») queda sustituida por esas respuestas. Lo que el plan llama «lo ya decidido» son
   decisiones anteriores de David, con su fuente. Donde una respuesta de 3.1 difiere de la recomendación que el resto
-  del plan da por hecha (D-STG-3 y D-STG-5), **manda la sección 3.1**; las demás secciones se ajustan al ejecutar el
+  del plan da por hecha, **manda la respuesta de David tal como la dio** (D-STG-5: Resend en lugar de SES). En
+  D-STG-3 manda su texto literal («lo más cercano, México»): la traducción a «balanceador regional» es lectura del
+  agente y no sustituye a la recomendación hasta que David la confirme. Las demás secciones se ajustan al ejecutar el
   paso que las usa. Nada está ejecutado.
 - **Fecha:** 2026-12-13; ampliado el 2026-12-14 con las secciones 4.12 y 4.13 · **Autor:** carril D (documentos), por
   encargo de David (2026-12-13 y 2026-12-14).
@@ -100,7 +102,7 @@ buscador; todos se confirman en staging):
 
 ## 3. Decisiones que necesita David
 
-**Estado:** David las contestó el 2026-12-15, salvo D-STG-15 (sección 3.1). La columna «Recomendación del agente» se
+**Estado:** David las contestó el 2026-12-15, salvo la parte de staging de D-STG-15, que choca con P-STG-11 (sección 3.1). La columna «Recomendación del agente» se
 deja como estaba, para ver qué se recomendó.
 
 | # | Decisión | Opciones | Recomendación del agente |
@@ -126,17 +128,19 @@ deja como estaba, para ver qué se recomendó.
 
 Las dio en la página de decisiones del carril D, con dos opciones y un campo libre por punto. Entre comillas, lo que
 David escribió con sus palabras. «Lectura del agente» marca cómo se traduce una respuesta libre a las opciones del
-plan: no es decisión de David hasta que él la confirme. Los datos personales (como la dirección de correo de las
+plan: no es decisión de David hasta que él la confirme. «Arrastre de la recomendación» marca lo que viene de la
+recomendación del agente y no de la respuesta de David. Esta tabla se anota por encargo expreso de David del
+2026-12-15. Los datos personales (como la dirección de correo de las
 alertas) no se anotan aquí.
 
 | # | Respuesta de David | Lo que cambia o falta |
 |---|---|---|
 | D-STG-1 | (a) conector oficial con cuentas por IAM | Faltan el ADR, revisado por alguien que conozca Cloud SQL, y el OK de David a la dependencia nueva (`AGENTS.md` §2.3) |
 | D-STG-2 | (a) calcular la huella fuera de la base y fijarla directo | — |
-| D-STG-3 | Otra: «Debo ser lo más cercano. México» | **Lectura del agente:** (b) balanceador **regional**, en la región de México. Distinta de la recomendación. Por verificar en staging qué funciones de Cloud Armor tiene el balanceador regional (D-STG-4) y su costo; si falta alguna importante, se le consulta a David antes de fijarlo |
+| D-STG-3 | Otra: «Debo ser lo más cercano. México» | **Lectura del agente, por confirmar con David:** (b) balanceador **regional**, en la región de México. Distinta de la recomendación. Antes de fijarlo se verifica, repitiendo las mediciones 1 y 2 de la sección 8 sobre el regional: que exista en Querétaro y acepte la entrada «interno y balanceador» (4.5, hoy NV); que Cloud Armor pueda rechazar `/interno/*` con 404 y la regla del camino en bruto (4.5, ADR-0008 §5); que dé el límite por dirección real (4.6, GEN-033); el recuento de saltos de `X-Forwarded-For` (`LABDEN_SALTOS_CONFIABLES`, 4.5 y 4.13), que se midió para el global; y su costo. Si falta algo, se le consulta a David |
 | D-STG-4 | (a) Cloud Armor | Ver D-STG-3 |
-| D-STG-5 | Otra: «Resend» | Distinta de la recomendación (SES). Por verificar en la documentación vigente de Resend: dónde procesa y guarda los correos, si reescribe enlaces y cómo se prueba sin mandar a direcciones reales. Opera fuera de México: entra en P-STG-7 |
-| D-STG-6 | (a) cifrado de Google, en otro proyecto | En staging. Producción, con el asesor |
+| D-STG-5 | Otra: «Resend» | Distinta de la recomendación (SES). Por verificar en la documentación vigente de Resend: dónde procesa y guarda los correos, si reescribe enlaces y cómo se prueba sin mandar a direcciones reales. Los correos llevan los enlaces de invitación y recuperación con su token: una reescritura o un seguimiento de clics los pasaría por Resend, así que van apagados. La llave de su API va a Secret Manager y la crea David. Opera fuera de México: entra en P-STG-7 |
+| D-STG-6 | (a) cifrado de Google, en otro proyecto, en staging | Producción, con el asesor (arrastre de la recomendación) |
 | D-STG-7 | (a) crear la organización ya | Con el dominio de P-STG-1, que hay que verificar |
 | D-STG-8 | (a) GitHub Pro al crear staging | Cambia lo decidido el 2026-12-10 (antes del primer pase real a `main`) |
 | D-STG-9 | (b) `db-g1-small` | — |
@@ -144,12 +148,12 @@ alertas) no se anotan aquí.
 | D-STG-11 | Que el agente proponga un diseño y se lo traiga | Va con P-STG-5 |
 | D-STG-12 | (a) por trozos, a través de la aplicación | La decisión formal sigue siendo del ADR del almacenamiento |
 | D-STG-13 | (a) en staging y (b) en producción | Condicionada a P-STG-13, ya contestada |
-| D-STG-14 | (a) cifrado de Google | En staging. Producción, junto con D-STG-6 |
-| D-STG-15 | **Abierta.** David eligió (C), la tarea programada cada minuto | **Choca con P-STG-11:** Cloud Scheduler no existe en México y David contestó «todo en México». La opción (A), que sí cabe en México, rebasa el tope de P-STG-8. Se le explicó el 2026-12-15; falta que confirme |
+| D-STG-14 | (a) cifrado de Google | En staging. Producción, junto con D-STG-6 (arrastre de la recomendación) |
+| D-STG-15 | (C) en staging y (A) en producción. Después dijo «Quiero la opción C» y pidió que se le explicara qué implica que la llamada salga de México | **Producción, (A):** sin choque conocido (CPU siempre asignada; cabe en México). **Staging, (C): abierta**, porque choca con P-STG-11: Cloud Scheduler no existe en México y David contestó «todo en México»; la opción (A) en staging rebasaría el tope de P-STG-8. Se le explicó el 2026-12-15; falta que confirme P-STG-11 |
 | D-STG-16 | (b) 2 GiB y cola de 35 | Medir antes de fijar producción |
 | P-STG-1 | Otra: «labden.mx» | Falta decir cuál será el nombre de staging dentro de ese dominio |
 | P-STG-2 | Otra: abrir una cuenta de facturación nueva, con ayuda del agente | El agente no crea cuentas ni recursos: prepara una guía y David la abre |
-| Cuenta dueña | Hay que crearla (con segundo factor) | La crea David |
+| Cuenta dueña | Hay que crearla | La crea David. Con segundo factor, como pide la sección 4.10 (arrastre del plan) |
 | Cuenta de correo | Hay que crearla, al elegir proveedor | En Resend (D-STG-5); la crea David |
 | P-STG-3 | Que el agente proponga plazos y quién lee los registros, y David los aprueba | Pendiente de la propuesta |
 | P-STG-4 | Solo David, por correo | La dirección no va en el repositorio |
@@ -157,12 +161,12 @@ alertas) no se anotan aquí.
 | P-STG-6 | Staging se crea después de P6 | Como propone la sección 6 |
 | P-STG-7 | Staging avanza sin datos reales; producción espera al asesor legal | Cubre el balanceador y el correo fuera de México en staging |
 | P-STG-8 | Tope de 65 USD al mes | Ver D-STG-15 |
-| P-STG-9 | Sí: se amplía el registro de auditoría, al menos para la cuenta dueña | — |
-| P-STG-10 | 30 días de borrado suave | — |
+| P-STG-9 | Sí: se amplía el registro de auditoría, al menos para la cuenta dueña | Sin sumar las clases `misc` ni `function` y con `pgaudit.log_parameter` apagado (`docs/AMENAZAS.md`, hallazgo del 2026-12-11, defensa 3); se comprueba con `SHOW` y `pg_db_role_setting` |
+| P-STG-10 | 30 días de borrado suave | Ver P-STG-12 |
 | P-STG-11 | **Abierta.** David contestó «no, todo en México» | Ver D-STG-15 |
-| P-STG-12 | Otra: «Que lo borre pasando 2 semanas» | El almacén borra solo, a los 14 días, lo rechazado después de guardarse completo. Lo recoge el ADR del almacenamiento |
-| P-STG-13 | Se acepta el límite para los archivos | Que D-ARC-12 no se cumple tal cual para un archivo recién subido ni si cae la región: ajustarlo en la SPEC de ARC lo hace la sesión principal |
-| P-STG-14 | Otra: «escoge la más segura!!!» | **Lectura del agente:** las pantallas llaman a la API **solo desde el navegador**, para que haya un solo camino y el freno por dirección funcione. La confirma la sesión principal al diseñar las pantallas |
+| P-STG-12 | Otra: «Que lo borre pasando 2 semanas» | El almacén borra solo, a los 14 días, lo rechazado después de guardarse completo. El mecanismo (reglas de borrado por antigüedad) es **NV** (4.12, punto 2): la regla no puede ser solo por antigüedad, porque borraría también lo aceptado; tiene que distinguir lo rechazado (por ejemplo, por su lugar en el almacén), y la cuenta de la aplicación no puede borrar (ARC-053). Con el borrado suave de 30 días (P-STG-10), lo borrado sigue recuperable unos 44 días en total. Se prueba en staging con un archivo aceptado y uno rechazado. Lo recoge el ADR del almacenamiento |
+| P-STG-13 | Se acepta el límite para los archivos | Que D-ARC-12 no se cumple tal cual para un archivo recién subido ni si cae la región: ajustarlo en la SPEC de ARC y anotarlo en la tabla de hallazgos aceptados de `docs/AMENAZAS.md`, con su fecha y la respuesta de David, lo hace la sesión principal |
+| P-STG-14 | Otra: «escoge la más segura!!!» | David delegó la elección. **Lectura del agente:** la más segura es que las pantallas llamen a la API **solo desde el navegador**, para que haya un solo camino y el freno por dirección funcione. Se la presentó a David el 2026-12-15; falta que la confirme. La sesión principal la tiene en cuenta al diseñar las pantallas |
 
 ---
 
@@ -440,6 +444,8 @@ puede leer sus secretos por ese camino (lectura [S5]): el despliegue es parte de
 
 ### 4.5 Un solo origen: balanceador y rutas (D4, ADR-0007, ADR-0008)
 
+> Ver la sección 3.1: para D-STG-3 David respondió «lo más cercano, México». Esta sección recomienda el global.
+
 **Lo ya decidido:** el navegador ve un solo dominio. `/auth/*` va directo al inicio de sesión, `/api/*` a la API, lo
 demás a las pantallas. `/interno/*` nunca se enruta (ADR-0008 §5).
 
@@ -583,6 +589,8 @@ replantear el punto; se confirma antes de crear nada.
 `*.run.app` desde internet, ni desde dentro con el token de **otra** cuenta de servicio con la audiencia correcta.
 
 ### 4.8 Proveedor de correo (D7)
+
+> Ver la sección 3.1: David eligió Resend (D-STG-5), no la recomendación de esta sección.
 
 **Qué necesita LABDEN:** mandar invitaciones (72 horas), enlaces de recuperación y de alta de segundo factor (15
 minutos) y avisos de seguridad. Dos condiciones salen de la SPEC y de ADR-0008:
@@ -1618,7 +1626,7 @@ Cloud Run, tareas programadas e identidad:
 
 | Fecha | Qué cambió | Por qué |
 |---|---|---|
-| 2026-12-15 | Sección 3.1: respuestas de David a las D-STG y P-STG; D-STG-15 y P-STG-11 siguen abiertas por chocar entre sí | Respuestas de David del 2026-12-15 |
+| 2026-12-15 | Sección 3.1: respuestas de David a las D-STG y P-STG; la parte de staging de D-STG-15 y P-STG-11 siguen abiertas por chocar entre sí. Correcciones de `revisor-spec` y `revisor-seguridad`, ronda 1 | Respuestas de David del 2026-12-15 |
 | 2026-12-14 | Secciones 4.12 (almacén de archivos de órdenes y formas de subir 80 MiB) y 4.13 (trabajo después de responder, memoria del inicio de sesión, token de identidad de la API y saltos de confianza); decisiones D-STG-12 a D-STG-16; preguntas P-STG-10 a P-STG-14; mediciones 13 a 18 | Encargo de David del 2026-12-14; SPEC de ARC aprobada y plan de P5 |
 | 2026-12-14 | Condiciones y menores de las tres revisiones de la ampliación (lista en la sección 12) | `auditor-de-plan`, `auditor-fable` y `revisor-seguridad`, ronda 1 |
 | 2026-12-14 | Nota de estado: D-STG-1 a D-STG-16 y P-STG-1 a P-STG-12 (y también P-STG-13 y P-STG-14) siguen sin decidir hasta que P6 esté cerca | Instrucción de David del 2026-12-14 |
