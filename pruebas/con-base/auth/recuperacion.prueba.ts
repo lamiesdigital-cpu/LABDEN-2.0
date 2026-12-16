@@ -140,6 +140,9 @@ describe('31 pedir recuperación (GEN-032, GEN-033 b, GEN-036; F3 y P4)', () => 
     expect([r1.status, r2.status]).toEqual([202, 202]);
     expect(await r1.text()).toBe(await r2.text());
     await auth.esperarTrabajoPendiente();
+    // Los dos trabajos retenidos corren a la vez: si el segundo tiene tomada la cuenta, el camino rápido del primero se
+    // la salta (24.1) y lo manda el vaciado en la vuelta siguiente, que aquí se corre a mano.
+    await auth.bandeja.vaciar();
     expect(auth.buzon.enviados().length - antes).toBe(1);
     expect(await eventos(ID.ana, 'recuperacion_pedida')).toBeGreaterThanOrEqual(1);
   });
