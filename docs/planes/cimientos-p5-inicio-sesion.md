@@ -601,7 +601,17 @@ Se anotan con nota fechada, sin reescribir lo decidido. **Las de ADR-0008 y ADR-
   - el correo de recuperación se manda dentro de la transacción, con tope de 8 s (revisor-seguridad M3; auditor-fable,
     recomendación 1; revisor-spec 🟡5). Con el puerto local o sin proveedor responde al instante; antes de cablear un
     proveedor real (D7, NOT-012) hay que confirmar el enlace primero y mandar después, o pasar a una bandeja de salida,
-    y limitar los envíos en vuelo;
+    y limitar los envíos en vuelo. Es **requisito previo a cablear el proveedor** (auditor-fable, ronda 2): mientras
+    sale el correo, recuperar retiene el candado de la cuenta, y con el orden único de candados todas las rutas con
+    cookie de esa persona lo esperan; `labden_auth` tiene `lock_timeout` de 5 s, así que un proveedor que tarde más
+    haría responder 500 a entrar, renovar, salir o cambiar de esa persona;
+  - la purga no bloquea la cuenta (revisor-seguridad y auditor-fable, ronda 2): borrar una sesión de acompañamiento
+    no retirada escribe bitácora, cuya llave foránea toma `cuentas` después de la fila de sesión, el orden inverso.
+    Hoy `apps/auth` no crea acompañamientos; la fase que los abra (P6) hace que la purga tome la cuenta primero o
+    salte filas bloqueadas (`SKIP LOCKED`), y traduce un interbloqueo (`40P01`) o un `lock_timeout` (`55P03`), que hoy
+    responden 500;
+  - `cambiar` toma su lugar en la cola antes de comprobar la sesión (revisor-spec y revisor-seguridad, ronda 2, menor):
+    una cookie falsa ocupa un lugar de su dirección unos milisegundos; queda así por la recomendación 4 de Fable;
   - los enlaces vencidos o usados no se purgan (revisor-seguridad M4): `labden_auth` no tiene `DELETE` sobre
     `labden.enlaces`, así que hace falta una migración con el permiso; se propone en P5c o P6;
   - las acciones del freno se llaman `recuperar` y `canjear` en el código; T6 las nombra `pedir_enlace` y

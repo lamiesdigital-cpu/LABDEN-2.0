@@ -6,6 +6,8 @@
 // intento se devuelve); (4) Argon2id fuera de toda transacción, contra el hash de relleno si la cuenta no puede entrar;
 // (5) si falla: 401 y el evento se escribe fuera de la respuesta; si acierta: una transacción que reinicia el freno,
 // rehace el hash si hace falta, abre la sesión y registra la entrada.
+// Orden único de candados (B1, auditor-fable, 2026-12-15): toda transacción que toca sesiones o la credencial de una
+// persona ya existente bloquea primero su fila de `labden.cuentas` (`bloquearCuenta`, `bloquearCuentaDelToken`).
 // Renovar y elegir laboratorio toman la fila presentada con `FOR UPDATE` y no aceptan una fila retirada, ni dentro de
 // la gracia (D-P5-13). Un identificador retirado fuera de la gracia en una ruta con cookie responde 401 como sin sesión
 // y cierra todo lo de la persona fuera de la respuesta (F5, GEN-042). Salir borra la cadena; salir de todos lados, todas

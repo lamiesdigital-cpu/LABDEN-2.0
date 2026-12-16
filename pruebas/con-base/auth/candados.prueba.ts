@@ -4,6 +4,9 @@
 // persona_id` pierde la sesión que otra transacción renovaba a la vez, y dos transacciones de la misma persona nunca se
 // bloquean en orden cruzado (interbloqueo y 500). Las pruebas de la carrera con dos conexiones están en
 // recuperacion.prueba.ts, contrasena.prueba.ts y sesion.prueba.ts.
+// Alcance: revisa el texto de las sentencias que manda el servicio; no ve los candados que toman los disparadores ni
+// las funciones de la base. Elegir laboratorio, salir y aceptar con sesión quedan cubiertos por pasar por
+// `conPresentada`, como renovar, que sí se revisa aquí.
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CorreoFalsoLocal } from '@labden/correo';
