@@ -358,3 +358,10 @@ revisan cuando P5 esté fusionado, sobre el código y no solo sobre el plan.
 | **D-P5-3.** Elegir laboratorio por la ruta pública `POST /auth/sesion/laboratorio`, y `labden_auth` puede ejecutar `mis_laboratorios()` | ¿Ese permiso amplía lo que `labden_auth` puede hacer (pregunta 17)? ¿Puede una persona elegir un laboratorio donde está suspendida, dada de baja o sin relación? ¿La ruta resiste peticiones falsificadas desde otro sitio? |
 | **D-P5-4.** El token de identidad de Google entre servicios se verifica con `jose` 6.3.1, envuelto en un solo módulo | ¿La lista cerrada de algoritmos, el emisor, la audiencia, el vencimiento, la lista de cuentas de servicio y la rotación de llaves bastan? ¿Hay confusión de algoritmos posible? |
 | **D-P5-13.** Renovar y elegir laboratorio no aceptan una sesión retirada, ni dentro de los 30 s de gracia | ¿Queda alguna vía para que quien tiene una cookie vieja obtenga un identificador nuevo después de que la persona cambie su contraseña? ¿Dos renovaciones simultáneas pueden dar dos sesiones vivas? |
+
+**Añadido (David, 2026-12-15).** D-P5-14 entra en el mismo paquete, con las mismas condiciones de quién revisa y
+cuándo (plan de P5, sección 23).
+
+| Decisión | Qué se le pregunta |
+|---|---|
+| **D-P5-14.** `labden.ver_invitacion(hash)` (migración 0013): con el hash del token devuelve solo el nombre del laboratorio si la invitación sirve, y `NULL` para cualquier causa de que no sirva; la usa `POST /auth/invitacion/ver`, que la página manda sola al abrir | ¿Ver y aceptar coinciden en todas las causas que no dependen de la persona (prueba 63)? ¿Cuánto revela la diferencia de tiempo dentro de la sentencia, que David aceptó? ¿La función amplía lo que `labden_auth` puede leer más allá del nombre? ¿El freno por origen, que cuenta solo las que no sirven, resiste que alguien pruebe tokens? ¿Un escáner de correo que abre la página causa algún daño además de gastar el cupo de su propia dirección? |
