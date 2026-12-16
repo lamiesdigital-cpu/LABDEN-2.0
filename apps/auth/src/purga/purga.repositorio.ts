@@ -16,25 +16,45 @@ export async function soltarCandado(e: Ejecutor, candado: number): Promise<void>
   await e.consultar('SELECT pg_advisory_unlock($1)', [candado]);
 }
 
-export async function borrarLoteDeSesiones(e: Ejecutor, lote: number): Promise<number> {
-  const filas = await e.consultar(
-    `DELETE FROM labden.sesiones WHERE token_hash IN (
-       SELECT token_hash FROM labden.sesiones
-        WHERE vence < clock_timestamp() - interval '${RETENCION_TRAS_VENCER}'
-           OR (estado_factor = 'pendiente' AND vence <= clock_timestamp())
-        LIMIT $1)
-     RETURNING 1`,
-    [lote],
-  );
-  return filas.length;
+/** Lo que hizo un lote: cuántas filas eligió (las de cuentas ocupadas no entran) y cuántas borró. */
+export interface Lote {
+  elegidas: number;
+  borradas: number;
 }
 
-export async function borrarLoteDeIntentos(e: Ejecutor, lote: number): Promise<number> {
+const SESION_PURGABLE = `(s.vence < clock_timestamp() - interval '${RETENCION_TRAS_VENCER}'
+   OR (s.estado_factor = 'pendiente' AND s.vence <= clock_timestamp()))`;
+
+/**
+ * Orden único de candados (B1; plan de P5, 24.3): en la misma sentencia, primero la fila de la cuenta de cada persona
+ * del lote y después sus sesiones. `SKIP LOCKED` deja fuera, sin esperar, a las personas cuya cuenta tiene tomada una
+ * petición: se purgan en la vuelta siguiente. `FOR NO KEY UPDATE` choca con el `FOR UPDATE` de `bloquearCuenta`, pero
+ * no con el `FOR KEY SHARE` de las llaves foráneas (la bitácora de `labden_app` no se frena). Se borran solo las filas
+ * elegidas, con su predicado de vencimiento, nunca todas las de la persona. La prueba 74 vio el interbloqueo (`40P01`)
+ * con la versión anterior, que borraba sin tomar la cuenta.
+ */
+export async function borrarLoteDeSesiones(e: Ejecutor, lote: number): Promise<Lote> {
+  const [fila] = await e.consultar<{ elegidas: number; borradas: number }>(
+    `WITH lote AS (
+       SELECT s.token_hash FROM labden.sesiones s JOIN labden.cuentas c ON c.id = s.persona_id
+        WHERE ${SESION_PURGABLE}
+        LIMIT $1
+        FOR NO KEY UPDATE OF c SKIP LOCKED),
+     borradas AS (
+       DELETE FROM labden.sesiones s WHERE s.token_hash IN (SELECT token_hash FROM lote) AND ${SESION_PURGABLE}
+       RETURNING 1)
+     SELECT (SELECT count(*) FROM lote)::int AS elegidas, (SELECT count(*) FROM borradas)::int AS borradas`,
+    [lote],
+  );
+  return { elegidas: fila?.elegidas ?? 0, borradas: fila?.borradas ?? 0 };
+}
+
+export async function borrarLoteDeIntentos(e: Ejecutor, lote: number): Promise<Lote> {
   const filas = await e.consultar(
     `DELETE FROM labden.intentos WHERE (accion, tipo_clave, clave_hash) IN (
        SELECT accion, tipo_clave, clave_hash FROM labden.intentos WHERE vence <= clock_timestamp() LIMIT $1)
      RETURNING 1`,
     [lote],
   );
-  return filas.length;
+  return { elegidas: filas.length, borradas: filas.length };
 }

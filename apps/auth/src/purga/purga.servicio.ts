@@ -3,7 +3,13 @@
 // hace nada. Trabaja por lotes hasta que no queda nada que borrar.
 // Depende de que el servicio esté vivo: con escala a cero no corre (plan de despliegue, sección 12 del plan de P5).
 import { conConexion, type GrupoDeConexiones } from '../datos/transaccion.ts';
-import { borrarLoteDeIntentos, borrarLoteDeSesiones, soltarCandado, tomarCandado } from './purga.repositorio.ts';
+import {
+  borrarLoteDeIntentos,
+  borrarLoteDeSesiones,
+  soltarCandado,
+  tomarCandado,
+  type Lote,
+} from './purga.repositorio.ts';
 
 /** Identificador fijo del candado consultivo de la purga (propuesta del agente). */
 export const CANDADO_DE_PURGA = 5_000_501;
@@ -13,13 +19,16 @@ export const INTERVALO_DE_PURGA_MS = 15 * 60 * 1000;
 
 export type ResultadoPurga = { tipo: 'hecha'; sesiones: number; intentos: number } | { tipo: 'otra_instancia' };
 
-/** Repite el lote mientras salga lleno; devuelve el total borrado. */
-async function hastaVaciar(borrarLote: () => Promise<number>, lote: number): Promise<number> {
+/**
+ * Repite el lote mientras salga lleno y devuelve el total borrado. Cuenta las filas **elegidas**, no las borradas
+ * (auditor-de-plan 2, 24.3): una fila que otra transacción borró a la vez no corta la vuelta antes de tiempo.
+ */
+async function hastaVaciar(borrarLote: () => Promise<Lote>, lote: number): Promise<number> {
   let total = 0;
   for (;;) {
-    const n = await borrarLote();
-    total += n;
-    if (n < lote) return total;
+    const { elegidas, borradas } = await borrarLote();
+    total += borradas;
+    if (elegidas < lote) return total;
   }
 }
 
