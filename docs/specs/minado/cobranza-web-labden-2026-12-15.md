@@ -292,7 +292,7 @@ orden aún sin importe o no entregada (el pago se guarda, el saldo se muestra «
 o el «a favor» de una orden cancelada.
 - `repository.ts:60-89` (sin condición de estado) · lectura del minero · por validar. Ver RIE-COB-WL-03.
 
-**MIN-COB-WL-019 (requisito) · Coincide (GEN-104)** CUANDO se registra, consulta o borra un pago de una orden que no
+**MIN-COB-WL-019 (requisito) · Coincide (GEN-004, ORD-102; falta la prueba con base real de GEN-104)** CUANDO se registra, consulta o borra un pago de una orden que no
 es del laboratorio de quien lo pide, o que ya fue eliminada ENTONCES la respuesta es 404 «Orden no encontrada», igual
 que si no existiera.
 - `repository.ts:16-22, 45-58, 73-74, 148-158`; `routes.ts:108-111` · `tests-db/reports/collected.spec.ts`

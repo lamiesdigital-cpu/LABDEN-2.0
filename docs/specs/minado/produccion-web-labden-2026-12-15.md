@@ -176,9 +176,9 @@ botella y retrabajo (`046` a `048`), adelantar saltando estaciones (`024`), retr
 | N.º | SPEC | Qué falta en WL |
 |---|---|---|
 | S-1 | `GEN-104` | Prueba con base real de que otro laboratorio recibe «no encontrado» en las rutas de estaciones (R-10). |
-Los requisitos GEN-100/GEN-101, NOT-005, ORD-040/ORD-120 y ORD-045 tampoco los cumple WL, pero ya se cuentan en Difiere (D-9, D-4, D-1 y D-3).
+| S-2 | `SPEC-GENERAL` §5 | **No existe `SPEC-PRODUCCION.md`:** todo lo de §5 de este informe es material para escribirla. |
 
-| S-6 | `SPEC-GENERAL` §5 | **No existe `SPEC-PRODUCCION.md`:** todo lo de §5 de este informe es material para escribirla. |
+Los requisitos GEN-100/GEN-101, NOT-005, ORD-040/ORD-120 y ORD-045 tampoco los cumple WL, pero ya se cuentan en Difiere (D-9, D-4, D-1 y D-3).
 
 ---
 
