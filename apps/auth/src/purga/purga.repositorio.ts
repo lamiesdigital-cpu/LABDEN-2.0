@@ -79,11 +79,13 @@ export async function borrarLoteDeAvisos(e: Ejecutor, lote: number): Promise<Lot
  * Enlaces de cualquier tipo vencidos hace más de 24 h, usados o no (plan de P5, 24.2; David, 2026-12-16). Elige con
  * `FOR UPDATE SKIP LOCKED`: un enlace que una petición tiene (recuperar lo marca usado; canjear lo bloquea, las dos con
  * la cuenta tomada) se salta sin esperar y se borra en la vuelta siguiente (24.3, caso c). No toca la cuenta.
+ * Con `now()` y no `clock_timestamp()`: es estable y deja usar el índice sobre `vence` (0016); cada lote es una
+ * sentencia aparte, así que `now()` es la hora de ese lote.
  */
 export async function borrarLoteDeEnlaces(e: Ejecutor, lote: number): Promise<Lote> {
   const filas = await e.consultar(
     `DELETE FROM labden.enlaces WHERE id IN (
-       SELECT id FROM labden.enlaces WHERE vence < clock_timestamp() - interval '${RETENCION_TRAS_VENCER}'
+       SELECT id FROM labden.enlaces WHERE vence < now() - interval '${RETENCION_TRAS_VENCER}'
         LIMIT $1 FOR UPDATE SKIP LOCKED)
      RETURNING 1`,
     [lote],
@@ -91,12 +93,12 @@ export async function borrarLoteDeEnlaces(e: Ejecutor, lote: number): Promise<Lo
   return { elegidas: filas.length, borradas: filas.length };
 }
 
-/** Filas terminadas de la bandeja de correos con más de 24 h (24.1); las vivas no se tocan. */
+/** Filas terminadas de la bandeja de correos con más de 24 h (24.1); las vivas no se tocan. Con `now()`, igual que arriba. */
 export async function borrarLoteDeCorreos(e: Ejecutor, lote: number): Promise<Lote> {
   const filas = await e.consultar(
     `DELETE FROM labden.correos_de_cuenta WHERE id IN (
        SELECT id FROM labden.correos_de_cuenta
-        WHERE terminada_en < clock_timestamp() - interval '${RETENCION_TRAS_VENCER}'
+        WHERE terminada_en < now() - interval '${RETENCION_TRAS_VENCER}'
         LIMIT $1 FOR UPDATE SKIP LOCKED)
      RETURNING 1`,
     [lote],

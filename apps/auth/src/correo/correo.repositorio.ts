@@ -52,15 +52,18 @@ export async function pedirCorreo(e: Ejecutor, cuentaId: string): Promise<string
   return fila?.id ?? null;
 }
 
-/** Las filas a las que ya les toca, sin bloquear ninguna: la fila se bloquea después de la cuenta, al tomar. */
+/**
+ * Las filas a las que ya les toca, sin bloquear ninguna: la fila se bloquea después de la cuenta, al tomar. Con `now()`
+ * (estable) para que el plazo vaya como condición de los índices parciales; tomar lo vuelve a mirar con la hora real.
+ */
 export async function candidatasDeCorreo(e: Ejecutor, cuantas: number): Promise<Candidata[]> {
   return e.consultar<Candidata>(
     `SELECT id, cuenta_id AS "cuentaId" FROM (
        (SELECT id, cuenta_id, proximo_en AS desde FROM labden.correos_de_cuenta
-         WHERE estado = 'pendiente' AND proximo_en <= clock_timestamp() ORDER BY proximo_en LIMIT $1)
+         WHERE estado = 'pendiente' AND proximo_en <= now() ORDER BY proximo_en LIMIT $1)
        UNION ALL
        (SELECT id, cuenta_id, tomada_hasta AS desde FROM labden.correos_de_cuenta
-         WHERE estado = 'tomada' AND tomada_hasta < clock_timestamp() ORDER BY tomada_hasta LIMIT $1)
+         WHERE estado = 'tomada' AND tomada_hasta < now() ORDER BY tomada_hasta LIMIT $1)
      ) c ORDER BY desde LIMIT $1`,
     [cuantas],
   );
