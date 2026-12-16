@@ -139,6 +139,13 @@ export async function cerrarCorreo(
       WHERE id = $1 AND estado = 'tomada' AND intentos = $2 FOR UPDATE`,
     [t.id, t.intentos, INTENTOS_DEL_CORREO],
   );
+  // Si no salió, el enlace de este intento deja de servir aunque la toma ya sea ajena: en la retoma final nadie más lo
+  // invalida (ronda 2: auditor-fable y revisor-seguridad). Solo ese enlace, por su hash; la cuenta ya está bloqueada.
+  if (!salio) {
+    await e.consultar('UPDATE labden.enlaces SET usado_en = clock_timestamp() WHERE hash = $1 AND usado_en IS NULL', [
+      hashDeToken(t.token),
+    ]);
+  }
   if (!fila) return 'ajena';
   if (salio) {
     await e.consultar(
@@ -149,9 +156,6 @@ export async function cerrarCorreo(
     await registrarEvento(e, t.cuentaId, 'recuperacion_pedida');
     return 'cerrada';
   }
-  await e.consultar('UPDATE labden.enlaces SET usado_en = clock_timestamp() WHERE hash = $1 AND usado_en IS NULL', [
-    hashDeToken(t.token),
-  ]);
   if (fila.ultimo) await terminarFallida(e, t.id);
   else {
     await e.consultar(

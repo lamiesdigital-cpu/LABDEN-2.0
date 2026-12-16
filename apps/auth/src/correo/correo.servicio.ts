@@ -72,7 +72,8 @@ export function crearBandejaDeCorreos(d: {
     for (let i = 0; i < 2; i += 1) {
       try {
         const r = await enTransaccion(d.grupo, (e) => cerrarCorreo(e, t, salio));
-        // Ajena tras un envío: otra vuelta ya retomó la fila y la persona recibe un segundo correo (auditor-fable, ronda 1).
+        // Ajena tras un envío: otra vuelta ya retomó la fila; si quedaba intento, la persona recibe un segundo correo, y si
+        // no, este fue el único (auditor-fable, rondas 1 y 2).
         if (r === 'ajena' && salio) d.registro.warn('el correo de recuperación salió con su toma ya retomada');
         return;
       } catch (e) {

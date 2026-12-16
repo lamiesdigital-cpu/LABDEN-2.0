@@ -329,6 +329,7 @@ describe('68 entrega y reintentos (T12b; prueba 40; 24.1, punto 3b)', () => {
     async (_caso, asignacion) => {
       const correo = new CorreoControlado();
       const auth = levantar(correo);
+      const pedidasAntes = await pedidas(ID.ana);
       const pedido = await pedidoSinCaminoRapido(ID.ana);
       await moverBandeja(ID.ana, 'intentos = 2');
       // El correo de ese intento salió (la persona tiene el token) y el cierre falló dos veces.
@@ -340,9 +341,75 @@ describe('68 entrega y reintentos (T12b; prueba 40; 24.1, punto 3b)', () => {
       expect(correo.intentos).toHaveLength(0);
       expect((await filasDe(ID.ana)).map((f) => f.estado)).toEqual(['fallida']);
       expect(await enlacesAbiertos(ID.ana)).toBe(1);
+      expect(await pedidas(ID.ana)).toBe(pedidasAntes);
       expect((await canjear(auth, toma.token)).status).toBe(200);
     },
   );
+
+  it('un cierre tardío de un envío fallido deja sin servir su enlace aunque la fila ya se haya retomado (ronda 2)', async () => {
+    const correo = new CorreoControlado();
+    const auth = levantar(correo);
+    const pedido = await pedidoSinCaminoRapido(ID.ana);
+    await moverBandeja(ID.ana, 'intentos = 2');
+    const toma = await enTransaccion(auth.grupo, (e) => tomarCorreo(e, pedido));
+    if (toma.tipo !== 'tomada') throw new Error('no se tomó');
+    // La toma vence antes de que su cierre llegue: el vaciado la retoma y la deja fallida.
+    await moverBandeja(ID.ana, "tomada_hasta = clock_timestamp() - interval '1 second'");
+    await auth.bandeja.vaciar();
+    expect((await filasDe(ID.ana)).map((f) => f.estado)).toEqual(['fallida']);
+    expect(await enTransaccion(auth.grupo, (e) => cerrarCorreo(e, toma, false))).toBe('ajena');
+    expect(await enlacesAbiertos(ID.ana)).toBe(0);
+  });
+
+  it('un envío que sale con su toma ya retomada queda en el registro, sin datos (ronda 2)', async () => {
+    const correo = new CorreoControlado();
+    correo.modo = 'cuelga';
+    const auth = levantar(correo);
+    expect((await recuperar(auth)).status).toBe(202);
+    await expect.poll(() => correo.intentos.length).toBe(1);
+    await moverBandeja(ID.ana, "tomada_hasta = clock_timestamp() - interval '1 second'");
+    correo.modo = 'sale';
+    await auth.bandeja.vaciar();
+    expect(correo.entregados).toHaveLength(1);
+    correo.soltar();
+    await auth.esperarTrabajoPendiente();
+    expect(correo.entregados).toHaveLength(2);
+    const texto = auth.lineas.join('\n');
+    expect(texto).toContain('el correo de recuperación salió con su toma ya retomada');
+    expect(texto).not.toMatch(/ejemplo\.test/);
+  });
+
+  it('el vaciado no tiene más de 5 envíos en vuelo (24.1 punto 6; ronda 2)', async () => {
+    const correo = new CorreoControlado();
+    correo.modo = 'cuelga';
+    const auth = levantar(correo);
+    await base.admin.query(
+      `INSERT INTO labden.cuentas (id, correo, nombre)
+       SELECT gen_random_uuid(), 'vuelo-' || g || '@ejemplo.test', 'Vuelo' FROM generate_series(1, 7) g`,
+    );
+    await base.admin.query(
+      `INSERT INTO labden.correos_de_cuenta (cuenta_id, tipo)
+       SELECT id, 'recuperacion' FROM labden.cuentas WHERE correo LIKE 'vuelo-%'`,
+    );
+    try {
+      const vuelta = auth.bandeja.vaciar({ lote: 50 });
+      await expect.poll(() => correo.intentos.length).toBe(5);
+      expect(auth.bandeja.enVuelo).toBe(5);
+      expect(await contar(base.admin, "SELECT 1 FROM labden.correos_de_cuenta WHERE estado = 'tomada'")).toBe(5);
+      correo.soltar();
+      await vuelta;
+      expect(correo.intentos).toHaveLength(5);
+    } finally {
+      correo.soltar();
+      await base.admin.query(
+        "DELETE FROM labden.correos_de_cuenta WHERE cuenta_id IN (SELECT id FROM labden.cuentas WHERE correo LIKE 'vuelo-%')",
+      );
+      await base.admin.query(
+        "DELETE FROM labden.enlaces WHERE cuenta_id IN (SELECT id FROM labden.cuentas WHERE correo LIKE 'vuelo-%')",
+      );
+      // Las cuentas se quedan: la bitácora de cuentas no deja borrarlas, y nada más de este archivo las mira.
+    }
+  });
 
   it('un cierre tardío no pisa una toma posterior', async () => {
     const correo = new CorreoControlado();
