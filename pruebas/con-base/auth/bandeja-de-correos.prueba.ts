@@ -318,6 +318,32 @@ describe('68 entrega y reintentos (T12b; prueba 40; 24.1, punto 3b)', () => {
     if (toma.tipo === 'tomada') expect((await canjear(auth, toma.token)).status).toBe(400);
   });
 
+  it.each([
+    ['el último intento', "tomada_hasta = clock_timestamp() - interval '1 second'"],
+    [
+      'el pedido de más de 15 minutos',
+      "tomada_hasta = clock_timestamp() - interval '1 second', creado_en = creado_en - interval '16 minutes'",
+    ],
+  ])(
+    'si %s salió y su cierre nunca llegó, la retoma lo deja fallida sin matar el enlace entregado (auditor-fable, ronda 1)',
+    async (_caso, asignacion) => {
+      const correo = new CorreoControlado();
+      const auth = levantar(correo);
+      const pedido = await pedidoSinCaminoRapido(ID.ana);
+      await moverBandeja(ID.ana, 'intentos = 2');
+      // El correo de ese intento salió (la persona tiene el token) y el cierre falló dos veces.
+      const toma = await enTransaccion(auth.grupo, (e) => tomarCorreo(e, pedido));
+      expect(toma).toMatchObject({ tipo: 'tomada', intentos: 3 });
+      if (toma.tipo !== 'tomada') return;
+      await moverBandeja(ID.ana, asignacion);
+      await auth.bandeja.vaciar();
+      expect(correo.intentos).toHaveLength(0);
+      expect((await filasDe(ID.ana)).map((f) => f.estado)).toEqual(['fallida']);
+      expect(await enlacesAbiertos(ID.ana)).toBe(1);
+      expect((await canjear(auth, toma.token)).status).toBe(200);
+    },
+  );
+
   it('un cierre tardío no pisa una toma posterior', async () => {
     const correo = new CorreoControlado();
     const auth = levantar(correo);

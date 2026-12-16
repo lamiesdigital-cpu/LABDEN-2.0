@@ -71,7 +71,9 @@ export function crearBandejaDeCorreos(d: {
   async function cerrar(t: Extract<Toma, { tipo: 'tomada' }>, salio: boolean): Promise<void> {
     for (let i = 0; i < 2; i += 1) {
       try {
-        await enTransaccion(d.grupo, (e) => cerrarCorreo(e, t, salio));
+        const r = await enTransaccion(d.grupo, (e) => cerrarCorreo(e, t, salio));
+        // Ajena tras un envío: otra vuelta ya retomó la fila y la persona recibe un segundo correo (auditor-fable, ronda 1).
+        if (r === 'ajena' && salio) d.registro.warn('el correo de recuperación salió con su toma ya retomada');
         return;
       } catch (e) {
         // Recuperación: se reintenta una vez; si no, la fila se retoma al vencer su plazo.
@@ -131,7 +133,8 @@ export function crearBandejaDeCorreos(d: {
         try {
           const libres = Math.min(o.lote ?? LOTE_DE_LOS_CORREOS, ENVIOS_EN_VUELO - enVuelo);
           if (libres <= 0) return { tipo: 'hecho', atendidos: 0 } as const;
-          const candidatas = await candidatasDeCorreo(e, libres);
+          // Se recorta con los lugares libres de ahora: durante la consulta pudo entrar un camino rápido (auditor-fable).
+          const candidatas = (await candidatasDeCorreo(e, libres)).slice(0, Math.max(0, ENVIOS_EN_VUELO - enVuelo));
           for (const r of await Promise.allSettled(candidatas.map((c) => enviar(c)))) {
             // Recuperación: la fila sigue donde estaba y vuelve en la vuelta siguiente.
             if (r.status === 'rejected')

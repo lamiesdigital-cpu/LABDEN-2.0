@@ -77,7 +77,7 @@ async function terminarFallida(e: Ejecutor, id: string): Promise<void> {
   );
 }
 
-/** Deja sin servir los enlaces de recuperación abiertos de la cuenta (el de un intento que no se sabe si salió). */
+/** Deja sin servir los enlaces de recuperación abiertos de una cuenta desactivada. */
 async function invalidarRecuperaciones(e: Ejecutor, cuentaId: string): Promise<void> {
   await e.consultar(
     `UPDATE labden.enlaces SET usado_en = clock_timestamp()
@@ -102,8 +102,10 @@ export async function tomarCorreo(e: Ejecutor, c: Candidata): Promise<Toma> {
   );
   if (!fila?.toca) return { tipo: 'no_toca' };
   if (!cuenta.activa || fila.vencido || fila.intentos >= INTENTOS_DEL_CORREO) {
-    // Si era una toma vencida, el enlace de ese intento pudo quedar abierto: deja de servir.
-    await invalidarRecuperaciones(e, c.cuentaId);
+    // Con la cuenta activa no se toca ningún enlace: si era una toma vencida, su correo pudo haber salido y su cierre
+    // no llegar (auditor-fable, ronda 1); si no salió, su token murió con el proceso. Un intento fallido ya invalidó
+    // el suyo al cerrar. Solo una cuenta desactivada se queda sin enlaces abiertos.
+    if (!cuenta.activa) await invalidarRecuperaciones(e, c.cuentaId);
     await terminarFallida(e, c.id);
     return { tipo: 'fallida' };
   }
