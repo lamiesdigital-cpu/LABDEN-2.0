@@ -1,20 +1,22 @@
 // Recuperar la contraseña, canjear el enlace y cambiar la propia contraseña (plan de P5, T12b, T12c, T13 y T15;
 // ADR-0008 §4; GEN-032, GEN-033 b, GEN-034, GEN-036, GEN-040; ACC-011, ACC-012, ACC-041; F3, F7 y P4).
-// - Recuperar: la respuesta sale después de reservar el freno por origen (igual exista o no la cuenta); buscar la
-//   cuenta, emitir el enlace, anotar `recuperacion_pedida` y mandar el correo van **después de responder**, en una
-//   transacción: si el correo no sale, no queda enlace ni evento. Como máximo un correo cada 5 minutos por cuenta.
+// - Recuperar: la respuesta sale después de reservar el freno por origen (igual exista o no la cuenta). Después de
+//   responder, una transacción corta bloquea la cuenta, comprueba el tope de un correo cada 5 minutos y **guarda el
+//   pedido** en la bandeja (P5c, sección 24.1; D-P5-15 opción A, David 2026-12-16); el enlace se emite y el correo sale
+//   después, sin transacción abierta (`correo/correo.servicio.ts`). Si el correo no sale, el enlace de ese intento no
+//   sirve y no queda evento.
 // - Canjear: primero se lee el enlace sin consumirlo, se revisa la contraseña (regla y filtradas) y se calcula
 //   Argon2id fuera de toda transacción; después, en una sola transacción, se consume el enlace, se escribe la
 //   credencial, se cierran todas las sesiones, se reinicia el freno de la cuenta y se anotan los eventos (F7). Una
 //   contraseña rechazada no consume el enlace. No crea sesión: hay que entrar.
 // - Cambiar la propia: exige la actual, con un contador de fallos **por sesión** (la cadena), no el de la cuenta;
 //   cierra las demás sesiones y renueva el identificador de la actual (GEN-014).
-// El correo nunca se registra: ni su destinatario ni su texto (D7). El estado de cada envío (NOT-011) no se guarda en
-// P5b: deuda anotada para el módulo NOT (David, 2026-12-15).
+// El correo nunca se registra: ni su destinatario ni su texto (D7). La bandeja guarda el estado técnico del envío, sin
+// contenido; no se declara cumplido NOT-011, que es del módulo NOT (David, 2026-12-15).
 import { normalizarCorreo } from '@labden/contratos';
-import { ASUNTO_RECUPERACION, enlaceDeUnSoloUso, textoRecuperacion, type PuertoCorreo } from '@labden/correo';
 import { ErrorNegocio } from '@labden/servidor';
 import type { ColaDeCalculo } from '../contrasenas/cola-de-calculo.ts';
+import type { BandejaDeCorreos } from '../correo/correo.servicio.ts';
 import type { RevisionDeFiltradas } from '../contrasenas/filtradas.ts';
 import { revisarNueva } from '../contrasenas/nueva-contrasena.ts';
 import { enTransaccion, type GrupoDeConexiones } from '../datos/transaccion.ts';
@@ -47,7 +49,6 @@ import {
   borrarOtrasSesiones,
   consumirRecuperacion,
   credencialParaCambiar,
-  emitirRecuperacion,
   fijarCredencial,
   leerRecuperacion,
   recuperacionReciente,
@@ -57,9 +58,6 @@ import {
 export const MENSAJE_ENLACE_INVALIDO = 'Este enlace ya no sirve. Pide uno nuevo.';
 export const errorEnlaceInvalido = () => new ErrorNegocio('ENLACE_INVALIDO', MENSAJE_ENLACE_INVALIDO, 400);
 
-/** Tiempo máximo del envío dentro de la transacción (por debajo de los 10 s de inactividad de `labden_auth`). */
-export const TIEMPO_MAXIMO_DEL_CORREO_MS = 8000;
-
 export interface DependenciasCuenta {
   grupo: GrupoDeConexiones;
   llaveFreno: Buffer;
@@ -67,22 +65,9 @@ export interface DependenciasCuenta {
   cola: ColaDeCalculo;
   contrasenas: PuertoContrasenas;
   filtradas: RevisionDeFiltradas;
-  correo: PuertoCorreo;
-  /** Origen público (`LABDEN_ORIGEN`), donde vive la página del enlace. */
-  origenPublico: string;
+  /** La bandeja de correos de cuenta (P5c, 24.1). */
+  bandeja: BandejaDeCorreos;
   apoyo: ReturnType<typeof crearApoyoDeSesion>;
-}
-
-function conTiempoMaximo<T>(promesa: Promise<T>, ms: number): Promise<T> {
-  let reloj: NodeJS.Timeout | undefined;
-  const vencido = new Promise<never>((_, rechazar) => {
-    reloj = setTimeout(() => {
-      rechazar(new Error('el correo no salió a tiempo'));
-    }, ms);
-  });
-  return Promise.race([promesa, vencido]).finally(() => {
-    clearTimeout(reloj);
-  });
 }
 
 /** Calcula Argon2id con un lugar de la cola, fuera de toda transacción (T4, T12c). */
@@ -103,20 +88,15 @@ export function crearServicioDeCuenta(d: DependenciasCuenta) {
     async recuperar(entrada: { correo: string; origen: string; senal?: AbortSignal }): Promise<void> {
       const correo = normalizarCorreo(entrada.correo);
       await d.freno.reservar('recuperar', entrada.origen, entrada.senal);
-      fuera('correo de recuperación', () =>
-        enTransaccion(d.grupo, async (e) => {
+      fuera('correo de recuperación', async () => {
+        const pedido = await enTransaccion(d.grupo, async (e) => {
           const cuenta = await tomarCuentaActiva(e, correo);
-          if (!cuenta || (await recuperacionReciente(e, cuenta.id))) return;
-          const token = nuevoTokenDeSesion();
-          await emitirRecuperacion(e, cuenta.id, hashDeToken(token));
-          await registrarEvento(e, cuenta.id, 'recuperacion_pedida');
-          const enlace = enlaceDeUnSoloUso(d.origenPublico, token);
-          await conTiempoMaximo(
-            d.correo.enviar({ para: cuenta.correo, asunto: ASUNTO_RECUPERACION, texto: textoRecuperacion(enlace) }),
-            TIEMPO_MAXIMO_DEL_CORREO_MS,
-          );
-        }),
-      );
+          if (!cuenta || (await recuperacionReciente(e, cuenta.id))) return null;
+          return d.bandeja.pedir(e, cuenta.id);
+        });
+        // El camino rápido, ya sin transacción abierta; si no queda lugar, lo manda el vaciado.
+        if (pedido) await d.bandeja.atender(pedido);
+      });
     },
 
     /** T12c y F7: fija la contraseña con el enlace en una sola operación; no crea sesión. */

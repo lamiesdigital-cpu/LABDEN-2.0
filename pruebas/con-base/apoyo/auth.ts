@@ -13,6 +13,7 @@ import {
 } from '../../../apps/auth/src/aplicacion.ts';
 import { hashearContrasena, verificarContrasena } from '../../../apps/auth/src/contrasenas/contrasenas.logica.ts';
 import type { ResultadoFiltradas } from '../../../apps/auth/src/contrasenas/filtradas.ts';
+import { crearBandejaDeCorreos, type BandejaDeCorreos } from '../../../apps/auth/src/correo/correo.servicio.ts';
 import { crearGrupoAuth } from '../../../apps/auth/src/datos/grupo.ts';
 import type { Ejecutor } from '../../../apps/auth/src/datos/transaccion.ts';
 import { hashDeToken } from '../../../apps/auth/src/sesion/sesion.logica.ts';
@@ -64,6 +65,8 @@ export interface AuthDePrueba {
   grupo: pg.Pool;
   /** Para servirlo por HTTP (pruebas 45 y 46). */
   fetch: (peticion: Request) => Response | Promise<Response>;
+  /** La bandeja de correos de cuenta de esta instancia (pruebas 66 a 71). */
+  bandeja: BandejaDeCorreos;
   lineas: string[];
   /** Sentencias enviadas a la base desde que se levantó (o desde el último `reiniciarCuentas`). */
   consultas: { n: number; textos: string[] };
@@ -150,10 +153,16 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
   const correrRetenidos = () => {
     for (const t of retenidos.splice(0)) pendientes.push(t());
   };
+  const bandeja = crearBandejaDeCorreos({
+    grupo,
+    correo: o.correo ?? buzon,
+    origenPublico: ORIGEN_AUTH,
+    registro: crearRegistro('AUTH', salidaRegistro),
+  });
   const dependencias: DependenciasAuth = {
     grupo,
     salidaRegistro,
-    correo: o.correo ?? buzon,
+    bandeja,
     filtradas: o.filtradas ?? (() => Promise.resolve('limpia')),
     contrasenas: {
       async hashear(texto) {
@@ -221,6 +230,7 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
   return {
     grupo,
     fetch: (peticion) => app.fetch(peticion),
+    bandeja,
     lineas,
     consultas,
     argon2,

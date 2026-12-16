@@ -96,6 +96,19 @@
         "columnas": {}
       }
     },
+    "labden.correos_de_cuenta": {
+      "labden_auth": {
+        "tabla": ["DELETE", "SELECT"],
+        "columnas": {
+          "INSERT": ["cuenta_id", "tipo"],
+          "UPDATE": ["estado", "intentos", "proximo_en", "tomada_hasta", "terminada_en"]
+        }
+      },
+      "labden_respaldo": {
+        "tabla": ["SELECT"],
+        "columnas": {}
+      }
+    },
     "labden.credenciales": {
       "labden_auth": {
         "tabla": ["INSERT", "SELECT"],

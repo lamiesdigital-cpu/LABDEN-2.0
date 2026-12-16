@@ -10,6 +10,11 @@ export interface MensajeCorreo {
 
 export interface PuertoCorreo {
   enviar(mensaje: MensajeCorreo): Promise<void>;
+  /**
+   * `false` si el puerto no puede mandar nada (fuera de local sin proveedor; David, 2026-12-15): quien pide un correo
+   * no escribe nada (plan de P5, 24.1, punto 7). Opcional: si falta, vale `true`.
+   */
+  readonly disponible?: boolean;
 }
 
 /** Guarda los mensajes en memoria para que las pruebas los lean. No escribe nada en consola ni en registros. */

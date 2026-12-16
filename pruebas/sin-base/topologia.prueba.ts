@@ -6,7 +6,6 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import configuracion from '../../apps/web/next.config.ts';
 import { cargarConfiguracionAuth, crearAplicacionAuth } from '../../apps/auth/src/aplicacion.ts';
 
 const RAIZ = join(import.meta.dirname, '..', '..');
@@ -25,11 +24,15 @@ interface Reenvio {
   destination: string;
 }
 
+/**
+ * La configuración de Next.js, cargada por una ruta que el compilador no sigue: importarla con tipos metería los tipos
+ * globales de Next.js (que exigen `NODE_ENV`) en el resto de las pruebas.
+ */
 async function reenvios(): Promise<Reenvio[]> {
-  const r = (await configuracion.rewrites?.()) as
-    | Reenvio[]
-    | { beforeFiles: Reenvio[]; afterFiles: Reenvio[]; fallback: Reenvio[] }
-    | undefined;
+  const ruta: string = join(RAIZ, 'apps', 'web', 'next.config.ts');
+  const modulo = (await import(ruta)) as { default: { rewrites?: () => Promise<unknown> } };
+  const r = (await modulo.default.rewrites?.()) as
+    Reenvio[] | { beforeFiles: Reenvio[]; afterFiles: Reenvio[]; fallback: Reenvio[] } | undefined;
   if (r === undefined) return [];
   return Array.isArray(r) ? r : [...r.beforeFiles, ...r.afterFiles, ...r.fallback];
 }

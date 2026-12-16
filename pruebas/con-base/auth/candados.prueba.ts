@@ -20,8 +20,9 @@ let auth: AuthDePrueba;
 const hash = (t: string) => createHash('sha256').update(t, 'utf8').digest();
 const CLAVE = 'la frase larga de ana para los candados';
 const BLOQUEA_CUENTA = /FROM labden\.cuentas[\s\S]*FOR UPDATE/i;
+// P5c (24.1 y 24.7): la bandeja de correos de cuenta también es de la persona.
 const TOCA_A_LA_PERSONA =
-  /(FROM labden\.(sesiones|credenciales|enlaces)\b[\s\S]*FOR UPDATE)|((DELETE FROM|INSERT INTO|UPDATE) labden\.(sesiones|credenciales|enlaces)\b)/i;
+  /(FROM labden\.(sesiones|credenciales|enlaces|correos_de_cuenta)\b[\s\S]*FOR UPDATE)|((DELETE FROM|INSERT INTO|UPDATE) labden\.(sesiones|credenciales|enlaces|correos_de_cuenta)\b)/i;
 
 /** Las transacciones (de BEGIN a COMMIT o ROLLBACK) de lo que el servicio mandó desde el último `reiniciarCuentas`. */
 function transacciones(textos: readonly string[]): string[][] {
@@ -92,6 +93,26 @@ describe('B1 orden único de candados: la cuenta primero (auditor-fable, 2026-12
     auth.reiniciarCuentas();
     expect((await auth.pedir('/auth/salir-de-todos', { token: otra, cuerpo: {} })).status).toBe(204);
     revisarOrden('salir de todos lados');
+
+    // P5c (24.1): el pedido, tomar y cerrar del correo de recuperación.
+    auth.reiniciarCuentas();
+    expect(
+      (await auth.pedir('/auth/recuperar', { cuerpo: { correo: 'ana@ejemplo.test' }, direccion: '203.0.113.95' }))
+        .status,
+    ).toBe(202);
+    await auth.esperarTrabajoPendiente();
+    const bandeja = transacciones(auth.consultas.textos).filter((tx) =>
+      tx.some((t) => /labden\.correos_de_cuenta/i.test(t) && TOCA_A_LA_PERSONA.test(t)),
+    );
+    expect(bandeja.length, 'pedido, tomar y cerrar').toBe(3);
+    revisarOrden('recuperar: pedido, tomar y cerrar');
+    await base.admin.query('DELETE FROM labden.correos_de_cuenta');
+    await base.transaccionAdmin(async (a) => {
+      await a.query('SET LOCAL session_replication_role = replica');
+      await a.query(
+        "UPDATE labden.enlaces SET creado_en = creado_en - interval '6 minutes', vence = vence - interval '6 minutes'",
+      );
+    });
 
     const buzon = new CorreoFalsoLocal();
     const conBuzon = levantarAuth(base, { correo: buzon });

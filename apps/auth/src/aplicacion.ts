@@ -28,6 +28,7 @@ import {
   VARIABLES_DE_LABDEN_APP,
 } from '@labden/config';
 import { CorreoEnArchivoLocal, type PuertoCorreo } from '@labden/correo';
+import { crearBandejaDeCorreos, type BandejaDeCorreos } from './correo/correo.servicio.ts';
 import { crearAplicacion, type SalidaRegistro } from '@labden/servidor';
 import {
   crearColaDeCalculo,
@@ -181,12 +182,21 @@ export interface DependenciasAuth {
   espera?: { porDireccion?: number; global?: number };
   /** Puerto de correo; por omisión, el archivo local en local y ninguno fuera (NOT-017). */
   correo?: PuertoCorreo;
+  /**
+   * La bandeja de correos de cuenta (P5c, 24.1). El arranque la crea para correr también su vaciado periódico; si
+   * falta, se crea con el puerto de correo.
+   */
+  bandeja?: BandejaDeCorreos;
   /** Revisión de filtradas; por omisión la real (T13). Las pruebas la cambian para no salir a la red. */
   filtradas?: RevisionDeFiltradas;
 }
 
-/** Fuera de local, mientras no haya proveedor (D7), ningún correo sale: el intento falla y se registra sin datos. */
+/**
+ * Fuera de local, mientras no haya proveedor (D7), ningún correo sale: el puerto se declara no disponible y el pedido
+ * no escribe nada (plan de P5, 24.1, punto 7); si aun así se le pide, falla.
+ */
 export const correoSinProveedor: PuertoCorreo = {
+  disponible: false,
   enviar: () => Promise.reject(new Error('no hay proveedor de correo fuera de local (D7)')),
 };
 
@@ -274,8 +284,14 @@ export function crearAplicacionAuth(config: ConfiguracionAuth, dependencias: Dep
       cola,
       contrasenas,
       filtradas,
-      correo: dependencias.correo ?? correoPorOmision(config),
-      origenPublico: config.LABDEN_ORIGEN,
+      bandeja:
+        dependencias.bandeja ??
+        crearBandejaDeCorreos({
+          grupo,
+          correo: dependencias.correo ?? correoPorOmision(config),
+          origenPublico: config.LABDEN_ORIGEN,
+          registro,
+        }),
       apoyo,
     });
     rutasDeCuenta(ruta, { servicio: cuenta, ...comunes });
