@@ -95,8 +95,8 @@ a estos contactos, y cualquiera de ellos puede frenarlo (GEN-051).
   clic (LAB-021).
 - **Pide reconfirmar** y queda en la bitácora (LAB-023).
 - **Decidido por David (2026-12-14, P-PAN-26):** se elige en **minutos enteros** y hay un botón **«Usar el de la
-  plataforma»**, que quita el límite propio. Lectura del agente: la duración máxima se elige en horas enteras, como
-  está en la tabla de arriba.
+  plataforma»**, que quita el límite propio. Lectura del agente, **confirmada por David el 2026-12-15**: la duración máxima se
+  elige en horas enteras, como está en la tabla de arriba.
 
 | Clave | Estado | Texto (redacción propuesta) |
 |---|---|---|
@@ -207,8 +207,8 @@ La lista no muestra datos de dentro de ningún laboratorio, ni deja entrar a uno
 
 Contestadas por David el 2026-12-14: P-PAN-23 a P-PAN-27 (tabla del `README.md`). David confirmó el 2026-12-14 las dos
 lecturas del agente que quedaban: el interruptor del portal no pide reconfirmación (5.4), y el operador recién
-activado llega a configurar su segundo factor por el aviso con su botón (5.5). Sigue por confirmar la lectura de las
-horas enteras del límite de sesión (5.3).
+activado llega a configurar su segundo factor por el aviso con su botón (5.5). El 2026-12-15 confirmó también la de las
+horas enteras del límite de sesión (5.3). No queda ninguna por confirmar en este guion.
 
 ---
 
