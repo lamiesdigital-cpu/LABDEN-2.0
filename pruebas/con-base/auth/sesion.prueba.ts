@@ -5,7 +5,14 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NOMBRE_COOKIE_AF } from '@labden/servidor';
 import { levantarApi, type ApiDePrueba } from '../apoyo/api.ts';
-import { cookieDeSesion, fijarContrasena, levantarAuth, tokenDeLaRespuesta, type AuthDePrueba } from '../apoyo/auth.ts';
+import {
+  cookieDeSesion,
+  fijarContrasena,
+  levantarAuth,
+  renovacionEnVuelo,
+  tokenDeLaRespuesta,
+  type AuthDePrueba,
+} from '../apoyo/auth.ts';
 import { crearBase, type BaseDePrueba } from '../apoyo/base.ts';
 import { contar, valor } from '../apoyo/comprobar.ts';
 import { darFactor, ID, sembrarMundo } from '../apoyo/escenario.ts';
@@ -297,6 +304,17 @@ describe('prueba 19: salir (GEN-041; A1; ASVS 7.4.1, 7.1.2)', () => {
     expect(await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE persona_id = $1', [ID.ana])).toBe(0);
     expect((await verApi(a2.token)).status).toBe(401);
     expect((await verApi(b.token)).status).toBe(200);
+  });
+
+  it('GEN-041 salir de todos lados cierra también la sesión que se renovaba a la vez (B1, auditor-fable)', async () => {
+    const a1 = await entrar('ana@ejemplo.test', CLAVE.ana);
+    const robada = await entrar('ana@ejemplo.test', CLAVE.ana);
+    const renovacion = await renovacionEnVuelo(base, robada.token ?? '');
+    const salida = auth.pedir('/auth/salir-de-todos', { token: a1.token, cuerpo: {} });
+    await base.esperarBloqueo();
+    await renovacion.confirmar();
+    expect((await salida).status).toBe(204);
+    expect(await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE persona_id = $1', [ID.ana])).toBe(0);
   });
 
   it('GEN-041 salir con un identificador retirado dentro de la gracia cierra la cadena (204)', async () => {

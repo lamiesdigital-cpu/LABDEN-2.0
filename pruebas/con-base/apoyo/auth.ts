@@ -14,6 +14,13 @@ import {
 import { hashearContrasena, verificarContrasena } from '../../../apps/auth/src/contrasenas/contrasenas.logica.ts';
 import type { ResultadoFiltradas } from '../../../apps/auth/src/contrasenas/filtradas.ts';
 import { crearGrupoAuth } from '../../../apps/auth/src/datos/grupo.ts';
+import type { Ejecutor } from '../../../apps/auth/src/datos/transaccion.ts';
+import { hashDeToken } from '../../../apps/auth/src/sesion/sesion.logica.ts';
+import {
+  insertarRenovacion,
+  retirarSesion,
+  tomarSesionPresentada,
+} from '../../../apps/auth/src/sesion/sesion.repositorio.ts';
 import type { BaseDePrueba } from './base.ts';
 import { urlDeCuenta } from './entorno.ts';
 
@@ -55,7 +62,7 @@ export interface AuthDePrueba {
   grupo: pg.Pool;
   lineas: string[];
   /** Sentencias enviadas a la base desde que se levantó (o desde el último `reiniciarCuentas`). */
-  consultas: { n: number };
+  consultas: { n: number; textos: string[] };
   argon2: { n: number };
   /** Cálculos de Argon2id para un hash nuevo (fijar, cambiar o aceptar con persona nueva). */
   hashes: { n: number };
@@ -114,7 +121,7 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
     { url: entorno['LABDEN_BD_AUTH_URL'] ?? '', local: true },
     crearRegistro('AUTH', salidaRegistro),
   );
-  const consultas = { n: 0 };
+  const consultas = { n: 0, textos: [] as string[] };
   const parchados = new WeakSet<object>();
   grupo.on('connect', (cliente: pg.PoolClient) => {
     if (parchados.has(cliente)) return;
@@ -122,6 +129,9 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
     const original = cliente.query.bind(cliente) as (...a: unknown[]) => unknown;
     (cliente as unknown as { query: (...a: unknown[]) => unknown }).query = (...a: unknown[]) => {
       consultas.n += 1;
+      const [primero] = a;
+      const texto = typeof primero === 'string' ? primero : (primero as { text?: unknown } | null)?.text;
+      consultas.textos.push(typeof texto === 'string' ? texto : '');
       return original(...a);
     };
   });
@@ -216,6 +226,7 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
     },
     reiniciarCuentas() {
       consultas.n = 0;
+      consultas.textos.length = 0;
       argon2.n = 0;
       hashes.n = 0;
     },
@@ -235,4 +246,32 @@ export async function fijarContrasena(base: BaseDePrueba, persona: string, texto
      ON CONFLICT (persona_id) DO UPDATE SET hash = EXCLUDED.hash, origen = 'nueva'`,
     [persona, hash],
   );
+}
+
+/**
+ * Una renovación de `token` a medias (B1, auditor-fable, 2026-12-15): en otra conexión toma la fila con `FOR UPDATE`,
+ * inserta la renovada (el disparador de la base bloquea la cuenta) y retira la anterior, sin confirmar. Devuelve el
+ * token nuevo para comprobar después si sobrevivió.
+ */
+export async function renovacionEnVuelo(
+  base: BaseDePrueba,
+  token: string,
+): Promise<{ nuevo: string; confirmar: () => Promise<void> }> {
+  const c = await base.clienteAdmin();
+  const e: Ejecutor = {
+    async consultar<F extends Record<string, unknown>>(texto: string, valores?: readonly unknown[]) {
+      return (await c.query(texto, valores ? [...valores] : [])).rows as F[];
+    },
+  };
+  const nuevo = randomBytes(32).toString('base64url');
+  await c.query('BEGIN');
+  if (!(await tomarSesionPresentada(e, hashDeToken(token)))) throw new Error('la sesión a renovar no existe');
+  await insertarRenovacion(e, hashDeToken(nuevo), hashDeToken(token), { tipo: 'mismo' });
+  await retirarSesion(e, hashDeToken(token));
+  return {
+    nuevo,
+    async confirmar() {
+      await c.query('COMMIT');
+    },
+  };
 }

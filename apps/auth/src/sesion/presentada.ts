@@ -2,13 +2,16 @@
 // D-P5-10 y D-P5-13 de David, 2026-12-13). Las usan la sesión (P5a), cambiar la contraseña y aceptar una invitación con
 // la cuenta que ya existe (P5b).
 // - `fuera`: trabajo que corre después de responder; si falla, se registra sin datos personales.
-// - `conPresentada`: abre la transacción con el token, toma la fila presentada con `FOR UPDATE` y aplica el trabajo si
+// - `conPresentada`: abre la transacción con el token, bloquea la cuenta de esa sesión (B1, orden único de candados),
+//   toma la fila presentada con `FOR UPDATE` y aplica el trabajo si
 //   no está retirada (o, si se admite, dentro de la gracia). Un identificador retirado fuera de la gracia responde 401
 //   como sin sesión y cierra todo lo de la persona fuera de la respuesta, con el evento `cierre_por_reutilizacion`.
 import { errorNoEncontrado, errorSinSesion, type Registro } from '@labden/servidor';
 import { enTransaccion, type Ejecutor, type GrupoDeConexiones } from '../datos/transaccion.ts';
 import { hashDeToken } from './sesion.logica.ts';
 import {
+  bloquearCuenta,
+  bloquearCuentaDelToken,
   borrarSesionesDePersona,
   personaDeRetiradaFueraDeGracia,
   registrarEvento,
@@ -62,6 +65,7 @@ export function crearApoyoDeSesion(d: {
       enTransaccion(d.grupo, async (e) => {
         const persona = await personaDeRetiradaFueraDeGracia(e, tokenHash);
         if (!persona) return;
+        await bloquearCuenta(e, persona);
         await borrarSesionesDePersona(e, persona);
         await registrarEvento(e, persona, 'cierre_por_reutilizacion');
       }),
@@ -82,6 +86,8 @@ export function crearApoyoDeSesion(d: {
     const r = await enTransaccion<Presentada<T>>(
       d.grupo,
       async (e) => {
+        // B1: la cuenta antes que la fila presentada (orden único de candados).
+        await bloquearCuentaDelToken(e, hash);
         const p = await tomarSesionPresentada(e, hash);
         if (!p) return { tipo: 'sin_sesion', reutilizada: false };
         if (p.retirada === 'fuera_de_gracia') return { tipo: 'sin_sesion', reutilizada: true };

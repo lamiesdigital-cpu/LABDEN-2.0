@@ -38,6 +38,7 @@ import {
 } from './sesion.logica.ts';
 import {
   actualizarHash,
+  bloquearCuenta,
   borrarCadena,
   borrarSesion,
   borrarSesionesDePersona,
@@ -134,6 +135,8 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
       return await enTransaccion(
         d.grupo,
         async (e) => {
+          // B1: la cuenta antes que la credencial y las sesiones (orden único de candados).
+          await bloquearCuenta(e, cuenta.id);
           // ADR-0008 §2.1: si la contraseña cambió desde que se leyó, la que se verificó ya no vale.
           if (!(await credencialSigue(e, cuenta.id, verificado))) {
             credencial.cambio = true;
