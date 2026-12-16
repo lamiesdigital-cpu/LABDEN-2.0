@@ -44,7 +44,7 @@ El porcentaje de la ola es el promedio de sus módulos. Los módulos y sus olas 
 | ARC Archivos | ✅ | ✅ (David, 2026-12-14; #48) | ⬜ | ⬜ | 50 |
 | CLI Clientes del laboratorio | ✅ | ✅ (David, 2026-12-14; #47) | ⬜ | ⬜ | 50 |
 | CAT Catálogo y precios | ✅ | ✅ (David, 2026-12-15; #53) | ⬜ | ⬜ | 50 |
-| ORD Órdenes de trabajo | ✅ | ✅ (David, 2026-12-15; #66 y #67) | ⬜ | ⬜ | 50 |
+| ORD Órdenes de trabajo | ✅ | ✅ (David, 2026-12-15: la 1.0 en #66; la 1.1, #67, deja una lectura por confirmar) | ⬜ | ⬜ | 50 |
 | MEN Mensajes de la orden | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 | POR Portal de los clientes | ⬜ | ⬜ | ⬜ | ⬜ | 0 |
 
@@ -90,10 +90,10 @@ Notas:
   25.7 % a 15.8 %: son 117 requisitos sin código todavía. P5b sumó citas de ACC (de 20 a 23) y de NOT (de 0 a 2), y
   la suite con base de P5b, 546 pruebas, pasó en el pre-push de bf30000 sin omitidas; siguen sin contar como probadas
   hasta la corrida completa del CI.
-- **Citados no es probados (P3a #23, P3b #27, P3c #32, P4 #38, P5a #57):** las 43 citas de LAB, ACC y AUD vienen de
-  las pruebas contra base de `pruebas/con-base/`. Pasaron en local con el arnés aislado: 496 aprobadas y ninguna
-  omitida, en el pre-push del commit 1866a69 de P5a. Entre 1866a69 y `dev` 124a7ec (el squash de #57) solo
-  cambió `docs/planes/despliegue-staging.md` (#56, carril D). El CI de cada PR corre solo el job barato, que no incluye las pruebas con base (`AGENTS.md` §7). Con la regla de
+- **Citados no es probados (P3a #23, P3b #27, P3c #32, P4 #38, P5a #57, P5b #69):** las 48 citas de LAB, ACC, AUD y NOT vienen
+  de las pruebas contra base de `pruebas/con-base/`. Pasaron en local con el arnés aislado: 546 aprobadas y ninguna
+  omitida, en el pre-push del commit bf30000 de P5b. Entre bf30000 y `dev` a4d967b (el squash de #69) solo cambiaron
+  documentos `.md` de `docs/specs/` (#67 y un minado del carril). El CI de cada PR corre solo el job barato, que no incluye las pruebas con base (`AGENTS.md` §7). Con la regla de
   esta sección, ninguna cuenta como probada todavía. Pasarán a probadas cuando la corrida completa del CI salga en
   verde; esa corrida se lanza antes del pase de `dev` a `main`.
 - **NOT, ARC y CLI:** sus SPEC las aprobó David el 2026-12-14 (#49, #48 y #47) y sus 100 requisitos entran en el
@@ -101,7 +101,7 @@ Notas:
   toma el estado de cada SPEC de la columna «Estado» de la tabla §5 de la SPEC general, no de la línea de versión de
   cada SPEC.
 - **Requisitos GEN:** la SPEC general sigue en «borrador» en su tabla de módulos, así que no entra en el total. Las
-  pruebas de `pruebas/` citan 35 ID de GEN que cuentan, de las pruebas de concepto de `pruebas/poc/`, de
+  pruebas de `pruebas/` citan 37 ID de GEN que cuentan, de las pruebas de concepto de `pruebas/poc/`, de
   `pruebas/con-base/` y de `pruebas/sin-base/` (GEN-006 no cuenta porque su fila está marcada «pendiente»).
 - **Pruebas de P1 que no se cuentan:** citan GEN-015, GEN-043, GEN-130 y GEN-133, pero viven en `apps/` y `packages/`
   (GEN-150 ya cuenta, porque desde P3a también lo citan pruebas de `pruebas/`). El manifiesto (`kit.config.json`, `spec.carpetasDePruebas`) solo revisa `pruebas/`, `tests/` y
