@@ -192,7 +192,7 @@ describe('prueba 45: GEN-042 de punta a punta, API y auth por HTTP (A2)', () => 
 
 describe('prueba 46: la bandeja se escribe primero y el aviso no se pierde (D-P4-2; F6, P2)', () => {
   it('D-P4-2 con apps/auth caído, el aviso queda en la bandeja y el vaciado cierra las sesiones', async () => {
-    const api = apiHacia(await direccionCaida(), { despachador: { reintentos: 1 } });
+    const api = apiHacia(await direccionCaida(), { despachador: { reintentos: 2, esperaInicialMs: 10 } });
     const t = await retirada(ID.ana, ID.labA);
     expect((await api.pedir('/prueba/laboratorios', { token: t })).status).toBe(401);
     await vi.waitFor(() => {
