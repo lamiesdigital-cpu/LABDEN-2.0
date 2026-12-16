@@ -27,3 +27,4 @@ export class CorreoFalsoLocal implements PuertoCorreo {
 }
 
 export { CorreoEnArchivoLocal, MENSAJE_SOLO_LOCAL } from './archivo-local.ts';
+export * from './plantillas.ts';
