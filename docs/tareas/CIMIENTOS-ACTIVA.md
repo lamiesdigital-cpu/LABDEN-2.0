@@ -117,3 +117,24 @@
 - **Pendiente de medir en P6:** el tope de 16 KiB del cuerpo, por las llaves de acceso.
 - **Relevo:** en curso por la sesión principal.
 
+
+### P5a fusionado · 2026-12-14
+- **Hecho:** P5a fusionado en `dev` como 124a7ec (#57), con el OK de David por acción. Migración 0012; la siguiente
+  libre es la 0013. CI barato de la corrida 49473490063 en verde, leído completo; pre-push con 496 pruebas con base,
+  ninguna omitida.
+- **Decisiones de David (2026-12-14) para P5b:** «Entrar» sin laboratorio queda como está (opción A); lista de
+  contraseñas comunes de SecLists filtrada a 15 caracteres o más, más variantes en español, generada por un guion
+  del repo con versión fija y huella, y licencia y tamaño confirmados con David antes de agregarla; el 401 por
+  credencial cambiada durante el cálculo deja `entrada_fallida`; huecos 4 (P5b), 13 y 60 (P6) confirmados.
+- **Siguiente:** P5b. Antes de construir, proponer a David con opciones de dónde saca la página de la invitación el
+  nombre del laboratorio (y si la invitación ya no sirve) antes de aceptar (PR #54, punto 9). Los correos usan el
+  guion 7 como redacción provisional, marcada como no aprobada. Prueba primero, los cuatro revisores y traerlo a
+  David antes del push.
+- **Pendientes de los carriles sin aplicar** (archivos de nivel alto o decisiones de David): plan de cimientos §6
+  (minado del carril B, #46) y lista de pantallas de P10 (#54, punto 4); `docs/AMENAZAS.md` (#44 punto 2, #46);
+  `docs/LISTA-ARRANQUE.md` (#44 punto 3; fila 1 por el interruptor del portal, #54 punto 3); `AGENTS.md` §7 (#44
+  punto 4); `auditor-fable` (#44 punto 1); y las enmiendas de SPEC de #54 (puntos 3 y 5 a 8) y de #48 (ACC-044,
+  SPEC de LAB y ORD); de #49 (NOT), las notas a la SPEC de LAB, el plan de despliegue y ADR-0002, y comprobar en
+  P5b y P6 que los correos cumplen NOT-007, NOT-008, NOT-011 y NOT-017; de #47 (CLI), los cuatro permisos de la
+  plantilla de roles (ACC-044) y los cambios a ACC-070 y demás SPEC; de #59 (ARC 1.2), lo que queda para David.
+- **Relevo:** en curso por la sesión principal.
