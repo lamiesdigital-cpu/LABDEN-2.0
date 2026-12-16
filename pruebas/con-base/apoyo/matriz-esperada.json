@@ -715,6 +715,12 @@
       "ejecutan": [],
       "definer": true,
       "searchPath": "pg_catalog, pg_temp"
+    },
+    "labden.ver_invitacion(p_token_hash bytea)": {
+      "dueno": "labden_funciones",
+      "ejecutan": ["labden_auth"],
+      "definer": true,
+      "searchPath": "pg_catalog, pg_temp"
     }
   }
 }
