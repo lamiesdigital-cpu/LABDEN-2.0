@@ -3,8 +3,10 @@
 // en mayúsculas) está en pruebas/con-base/auth/.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CorreoEnArchivoLocal } from '@labden/correo';
 import { normalizarCorreo } from '@labden/contratos';
+import { correoPorOmision, correoSinProveedor } from '../../../apps/auth/src/aplicacion.ts';
 import { claveDeCuenta } from '../../../apps/auth/src/freno/freno.logica.ts';
 
 function archivos(dir: string): string[] {
@@ -35,5 +37,21 @@ describe('prueba 22: un solo normalizador del correo (ADR-0008 §1)', () => {
       return /function\s+normalizarCorreo|normalizarCorreo\s*=|correo[\w.]*\.(trim|toLowerCase)\(/i.test(t);
     });
     expect(encontrados).toEqual([]);
+  });
+});
+
+describe('NOT-017 y D7: qué correo usa el servicio si no se le pasa otro (P5b)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('en local escribe en el archivo; fuera de local no sale ningún correo y el envío falla', async () => {
+    vi.stubEnv('LABDEN_ENTORNO', 'local');
+    vi.stubEnv('NODE_ENV', 'test');
+    const local = correoPorOmision({ local: true, LABDEN_CORREO_ARCHIVO: '/tmp/labden-prueba-correo.jsonl' });
+    expect(local).toBeInstanceOf(CorreoEnArchivoLocal);
+    const fuera = correoPorOmision({ local: false, LABDEN_CORREO_ARCHIVO: '/tmp/labden-prueba-correo.jsonl' });
+    expect(fuera).toBe(correoSinProveedor);
+    await expect(fuera.enviar({ para: 'ana@ejemplo.test', asunto: 'a', texto: 'b' })).rejects.toThrow(/proveedor/);
   });
 });

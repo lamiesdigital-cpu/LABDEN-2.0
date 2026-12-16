@@ -6,7 +6,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CorreoFalsoLocal, type MensajeCorreo, type PuertoCorreo } from '@labden/correo';
 import { instalarPrimerOperador } from '../../../db/primer-operador.ts';
 import { claveDeCuenta } from '../../../apps/auth/src/freno/freno.logica.ts';
-import { fijarContrasena, levantarAuth, ORIGEN_AUTH, tokenDeLaRespuesta, type AuthDePrueba } from '../apoyo/auth.ts';
+import {
+  fijarContrasena,
+  levantarAuth,
+  ORIGEN_AUTH,
+  renovacionEnVuelo,
+  tokenDeLaRespuesta,
+  type AuthDePrueba,
+} from '../apoyo/auth.ts';
 import { crearBase, type BaseDePrueba } from '../apoyo/base.ts';
 import { contar } from '../apoyo/comprobar.ts';
 import { darFactor, ID, sembrarMundo } from '../apoyo/escenario.ts';
@@ -167,7 +174,11 @@ describe('32 enlace de recuperación (ADR-0008 §4; ACC-041; ASVS 6.4.1)', () =>
         WHERE cuenta_id = $1 AND usado_en IS NULL`,
       [ID.ana],
     );
-    expect(Number(fila.rows[0]?.minutos)).toBe(15);
+    // `vence` se calcula en el VALUES y `creado_en` por omisión un instante después (dos `clock_timestamp()`); la base
+    // exige `vence <= creado_en + 15 min` (enlaces_quince_minutos, 0002). Se comprueba eso, con menos de 1 s de holgura.
+    const minutos = Number(fila.rows[0]?.minutos);
+    expect(minutos).toBeLessThanOrEqual(15);
+    expect(minutos).toBeGreaterThan(15 - 1 / 60);
     expect(fila.rows[0]?.hash.equals(hash(segundo))).toBe(true);
     // El token nunca aparece en el registro del servicio.
     expect(auth.lineas.join('\n')).not.toContain(segundo);
@@ -249,6 +260,28 @@ describe('34 fijar la contraseña por recuperación (GEN-036; ACC-012; ASVS 6.4.
       cuerpo: { correo: 'dora@ejemplo.test', contrasena: 'eligió una frase completamente nueva' },
     });
     expect(otraVez.status).toBe(200);
+  });
+});
+
+describe('B1 canjear cierra también la sesión que se renovaba a la vez (GEN-036; auditor-fable, 2026-12-15)', () => {
+  it('una renovación sin confirmar cuando llega el canje no deja viva la sesión renovada', async () => {
+    await fijarContrasena(base, ID.ana, CLAVE_ANA);
+    const entra = await auth.pedir('/auth/entrar', {
+      cuerpo: { correo: 'ana@ejemplo.test', contrasena: CLAVE_ANA },
+      direccion: '203.0.113.36',
+    });
+    expect(entra.status).toBe(200);
+    const robada = tokenDeLaRespuesta(entra) ?? '';
+    const token = await pedirYCanjearToken('ana@ejemplo.test', ID.ana);
+    const renovacion = await renovacionEnVuelo(base, robada);
+    const canje = canjear(token, 'una frase nueva tras la carrera de ana', '203.0.113.37');
+    await base.esperarBloqueo();
+    await renovacion.confirmar();
+    expect((await canje).status).toBe(200);
+    expect(
+      await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE token_hash = $1', [hash(renovacion.nuevo)]),
+    ).toBe(0);
+    expect(await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE persona_id = $1', [ID.ana])).toBe(0);
   });
 });
 
@@ -372,8 +405,15 @@ describe('40 el correo nunca registra su contenido ni su destinatario (D7)', () 
     const fallido = levantarAuth(base, { correo: roto });
     try {
       await envejecerEnlaces(ID.beto, 6);
+      const enlacesAntes = await contar(base.admin, 'SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1', [ID.beto]);
+      const pedidasAntes = await eventos(ID.beto, 'recuperacion_pedida');
       expect((await fallido.pedir('/auth/recuperar', { cuerpo: { correo: 'beto@ejemplo.test' } })).status).toBe(202);
       await fallido.esperarTrabajoPendiente();
+      // NOT-011: tras un envío fallido no queda enlace ni evento (se deshace con la transacción).
+      expect(await contar(base.admin, 'SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1', [ID.beto])).toBe(
+        enlacesAntes,
+      );
+      expect(await eventos(ID.beto, 'recuperacion_pedida')).toBe(pedidasAntes);
       const texto = fallido.lineas.join('\n');
       expect(texto).toMatch(/correo de recuperación/);
       expect(texto).not.toContain('beto@ejemplo.test');
@@ -383,4 +423,27 @@ describe('40 el correo nunca registra su contenido ni su destinatario (D7)', () 
       await fallido.cerrar();
     }
   });
+
+  it(
+    'un correo que no responde en 8 s se da por fallido y tampoco deja enlace ni evento',
+    { timeout: 30_000 },
+    async () => {
+      const mudo: PuertoCorreo = { enviar: () => new Promise<void>(() => undefined) };
+      const callado = levantarAuth(base, { correo: mudo });
+      try {
+        await envejecerEnlaces(ID.beto, 6);
+        const enlacesAntes = await contar(base.admin, 'SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1', [ID.beto]);
+        const inicio = performance.now();
+        expect((await callado.pedir('/auth/recuperar', { cuerpo: { correo: 'beto@ejemplo.test' } })).status).toBe(202);
+        await callado.esperarTrabajoPendiente();
+        expect(performance.now() - inicio).toBeGreaterThanOrEqual(7900);
+        expect(await contar(base.admin, 'SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1', [ID.beto])).toBe(
+          enlacesAntes,
+        );
+        expect(callado.lineas.join('\n')).toMatch(/correo de recuperación/);
+      } finally {
+        await callado.cerrar();
+      }
+    },
+  );
 });

@@ -4,7 +4,13 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashearContrasena } from '../../../apps/auth/src/contrasenas/contrasenas.logica.ts';
-import { fijarContrasena, levantarAuth, tokenDeLaRespuesta, type AuthDePrueba } from '../apoyo/auth.ts';
+import {
+  fijarContrasena,
+  levantarAuth,
+  renovacionEnVuelo,
+  tokenDeLaRespuesta,
+  type AuthDePrueba,
+} from '../apoyo/auth.ts';
 import { crearBase, type BaseDePrueba } from '../apoyo/base.ts';
 import { contar } from '../apoyo/comprobar.ts';
 import { ID, sembrarMundo } from '../apoyo/escenario.ts';
@@ -191,6 +197,104 @@ describe('F7 cambiar calcula Argon2id sin transacción abierta (plan de P5, P4)'
       expect(vigilado.abiertasAlHashear).toEqual([0]);
     } finally {
       await vigilado.cerrar();
+    }
+  });
+});
+
+describe('36 un 503 de la cola no cuenta contra la sesión (auditor-fable, recomendación 4)', () => {
+  it('si no hay lugar para calcular, el intento no se evaluó y el contador por sesión no sube', async () => {
+    let abrir: () => void = () => undefined;
+    const puerta = new Promise<void>((ok) => {
+      abrir = ok;
+    });
+    let avisar: () => void = () => undefined;
+    const llego = new Promise<void>((ok) => {
+      avisar = ok;
+    });
+    let retener = false;
+    const estrecho = levantarAuth(base, {
+      cola: { cupoPorOrigen: 1 },
+      antesDeVerificar: async () => {
+        if (!retener) return;
+        avisar();
+        await puerta;
+      },
+    });
+    try {
+      await fijarContrasena(base, ID.beto, CLAVE);
+      const e = await estrecho.pedir('/auth/entrar', {
+        cuerpo: { correo: 'beto@ejemplo.test', contrasena: CLAVE },
+        direccion: '203.0.113.57',
+      });
+      const sesion = tokenDeLaRespuesta(e);
+      retener = true;
+      const ocupa = estrecho.pedir('/auth/entrar', {
+        cuerpo: { correo: 'beto@ejemplo.test', contrasena: CLAVE },
+        direccion: '203.0.113.57',
+      });
+      await llego;
+      const r = await estrecho.pedir('/auth/contrasena', {
+        cuerpo: { actual: CLAVE, nueva: 'una frase que espera su lugar' },
+        token: sesion,
+        direccion: '203.0.113.57',
+      });
+      expect(r.status).toBe(503);
+      abrir();
+      expect((await ocupa).status).toBe(200);
+      const filas = await base.admin.query<{ fallos: number }>(
+        "SELECT fallos FROM labden.intentos WHERE accion = 'cambiar_contrasena' AND tipo_clave = 'sesion'",
+      );
+      expect(filas.rows.map((x) => x.fallos).filter((n) => n > 0)).toEqual([]);
+    } finally {
+      abrir();
+      await estrecho.cerrar();
+    }
+  });
+});
+
+describe('B1 cambiar cierra también la sesión que se renovaba a la vez (GEN-040; auditor-fable, 2026-12-15)', () => {
+  it('una renovación sin confirmar cuando llega el cambio no deja viva la sesión renovada', async () => {
+    await fijarContrasena(base, ID.beto, CLAVE);
+    const robada = await entrarBeto(CLAVE, '203.0.113.53');
+    const actual = await entrarBeto(CLAVE, '203.0.113.54');
+    const renovacion = await renovacionEnVuelo(base, robada);
+    const cambio = cambiar(actual, CLAVE, 'otra frase distinta tras la carrera');
+    await base.esperarBloqueo();
+    await renovacion.confirmar();
+    const r = await cambio;
+    expect(r.status).toBe(200);
+    expect(
+      await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE token_hash = $1', [hash(renovacion.nuevo)]),
+    ).toBe(0);
+    const renovado = tokenDeLaRespuesta(r) ?? '';
+    expect(
+      await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE persona_id = $1 AND retirada_en IS NULL', [
+        ID.beto,
+      ]),
+    ).toBe(1);
+    expect(await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE token_hash = $1', [hash(renovado)])).toBe(1);
+  });
+
+  it('renovar y cambiar a la vez, una y otra vez: nunca un 500 ni una sesión ajena viva', async () => {
+    await fijarContrasena(base, ID.beto, CLAVE);
+    let clave = CLAVE;
+    let actual = await entrarBeto(clave, '203.0.113.55');
+    for (let i = 0; i < 8; i++) {
+      const ajena = await entrarBeto(clave, '203.0.113.56');
+      const nueva = `la frase número ${String(i)} de la carrera`;
+      const [renovada, cambio] = await Promise.all([
+        auth.pedir('/auth/sesion/renovar', { metodo: 'POST', token: ajena, direccion: '203.0.113.56' }),
+        cambiar(actual, clave, nueva),
+      ]);
+      expect([200, 401]).toContain(renovada.status);
+      expect(cambio.status).toBe(200);
+      clave = nueva;
+      actual = tokenDeLaRespuesta(cambio) ?? '';
+      expect(
+        await contar(base.admin, 'SELECT 1 FROM labden.sesiones WHERE persona_id = $1 AND retirada_en IS NULL', [
+          ID.beto,
+        ]),
+      ).toBe(1);
     }
   });
 });

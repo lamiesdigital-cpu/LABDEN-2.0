@@ -146,7 +146,8 @@ export const correoSinProveedor: PuertoCorreo = {
   enviar: () => Promise.reject(new Error('no hay proveedor de correo fuera de local (D7)')),
 };
 
-function correoPorOmision(config: ConfiguracionAuth): PuertoCorreo {
+/** NOT-017 y D7: el puerto de correo cuando no se pasa otro. */
+export function correoPorOmision(config: Pick<ConfiguracionAuth, 'local' | 'LABDEN_CORREO_ARCHIVO'>): PuertoCorreo {
   if (!config.local) return correoSinProveedor;
   return new CorreoEnArchivoLocal(
     config.LABDEN_CORREO_ARCHIVO ?? join(homedir(), '.labden', 'correo-local', 'correos.jsonl'),

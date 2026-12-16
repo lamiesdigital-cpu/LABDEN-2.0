@@ -431,13 +431,21 @@ describe('37 aceptar con persona nueva (GEN-031; ACC-051; GEN-006; F2)', () => {
     const medir = async (correo: string) => {
       auth.reiniciarCuentas();
       const r = await aceptarNueva(nuevoToken(), correo);
-      return { status: r.status, cuerpo: await r.text(), hashes: auth.hashes.n, sentencias: auth.consultas.n };
+      return {
+        status: r.status,
+        cuerpo: await r.text(),
+        hashes: auth.hashes.n,
+        sentencias: auth.consultas.n,
+        // M2 (revisor-seguridad, 2026-12-15): con un token que no sirve no se intenta crear la cuenta.
+        creaCuenta: auth.consultas.textos.some((t) => /INSERT INTO labden\.cuentas/i.test(t)),
+      };
     };
     const existe = await medir('ana@ejemplo.test');
     const noExiste = await medir('nunca-existio@ejemplo.test');
     expect(existe).toEqual(noExiste);
     expect(existe.status).toBe(404);
     expect(existe.hashes).toBe(1);
+    expect(existe.creaCuenta).toBe(false);
     expect(await contar(base.admin, "SELECT 1 FROM labden.cuentas WHERE correo = 'nunca-existio@ejemplo.test'")).toBe(
       0,
     );
@@ -493,6 +501,43 @@ describe('37 aceptar con persona nueva (GEN-031; ACC-051; GEN-006; F2)', () => {
     for (const c of casos) expect(c).toEqual(casos[0]);
     expect(casos[0]?.status).toBe(404);
     expect(await contar(base.admin, 'SELECT 1 FROM labden.cuentas WHERE correo = $1', [correo])).toBe(0);
+  });
+
+  it('el freno va antes de la consulta de filtradas: un intento frenado no sale a internet (M1, revisor-seguridad)', async () => {
+    let consultas = 0;
+    const lento = levantarAuth(base, {
+      freno: { intervaloMs: 200, retrasoMaximoMs: 400 },
+      filtradas: () => {
+        consultas += 1;
+        return Promise.resolve('limpia');
+      },
+    });
+    try {
+      const direccion = '203.0.113.73';
+      const clave = claveDeOrigen(direccion, Buffer.from(lento.secretoFreno, 'utf8'));
+      await base.admin.query(
+        "INSERT INTO labden.intentos (accion, tipo_clave, clave_hash, fallos, vence) VALUES ('invitacion', 'origen', $1, 60, clock_timestamp() + interval '15 minutes')",
+        [clave],
+      );
+      const respuestas = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          lento.pedir('/auth/invitacion/aceptar', {
+            cuerpo: {
+              token: nuevoToken(),
+              correo: 'frenada@ejemplo.test',
+              nombre: 'Persona Frenada',
+              contrasena: 'una frase larga que no llega a revisarse',
+            },
+            direccion,
+          }),
+        ),
+      );
+      const pasaron = respuestas.filter((r) => r.status === 404).length;
+      expect(respuestas.some((r) => r.status === 429)).toBe(true);
+      expect(consultas).toBe(pasaron);
+    } finally {
+      await lento.cerrar();
+    }
   });
 
   it('una contraseña que no cumple GEN-034 responde 400 antes de todo', async () => {

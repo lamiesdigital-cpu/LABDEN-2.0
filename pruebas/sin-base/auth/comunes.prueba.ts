@@ -48,6 +48,11 @@ function hallazgosGitleaks(): unknown[] {
         [
           'run',
           '--rm',
+          // El contenedor corre con el usuario de la prueba: así lee y escribe la carpeta temporal (0700) también en el
+          // CI de Linux, donde el usuario de la imagen no es su dueño (duda del revisor-spec, 2026-12-15).
+          ...(process.getuid && process.getgid
+            ? ['--user', `${String(process.getuid())}:${String(process.getgid())}`]
+            : []),
           '-v',
           `${carpeta}:/trabajo`,
           IMAGEN_GITLEAKS,

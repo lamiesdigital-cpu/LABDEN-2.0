@@ -29,6 +29,7 @@ import {
   nuevoTokenDeSesion,
 } from '../sesion/sesion.logica.ts';
 import {
+  bloquearCuenta,
   borrarSesionesDePersona,
   credencialSigue,
   insertarRenovacion,
@@ -124,6 +125,8 @@ export function crearServicioDeCuenta(d: DependenciasCuenta) {
       const hecho = await enTransaccion(
         d.grupo,
         async (e) => {
+          // B1: la cuenta antes que el enlace, la credencial y las sesiones (orden único de candados).
+          await bloquearCuenta(e, cuenta.id);
           if (!(await consumirRecuperacion(e, hash, cuenta.id))) return false;
           await fijarCredencial(e, cuenta.id, calculado);
           await borrarSesionesDePersona(e, cuenta.id);
@@ -144,25 +147,30 @@ export function crearServicioDeCuenta(d: DependenciasCuenta) {
       type Leida =
         | { tipo: 'frenada'; segundos: number }
         | { tipo: 'leida'; persona: string; cadena: string; correo: string; hash: string | null };
-      const leida = await conPresentada<Leida>(entrada.token, false, async (e, p) => {
-        const activa = await sesionActiva(e);
-        if (activa?.modo !== 'normal') return { tipo: 'sin_sesion', reutilizada: false };
-        const r = await reservarCuenta(e, claveDeSesion(p.cadenaId, d.llaveFreno), 'cambiar_contrasena', 'sesion');
-        if (r.tipo === 'en_espera') return { tipo: 'ok', valor: { tipo: 'frenada', segundos: r.segundos } };
-        const c = await credencialParaCambiar(e, p.personaId);
-        return {
-          tipo: 'ok',
-          valor: { tipo: 'leida', persona: p.personaId, cadena: p.cadenaId, correo: c.correo, hash: c.hash },
-        };
-      });
-      if (leida.tipo === 'frenada') throw errorDemasiadosIntentos(leida.segundos);
-      const claveSesion = claveDeSesion(leida.cadena, d.llaveFreno);
+      // El lugar en la cola va antes de la reserva: un 503 por falta de lugar no evaluó nada y no cuenta contra la
+      // sesión, como en «entrar» (auditor-fable, recomendación 4, 2026-12-15).
       const soltar = await d.cola.tomar(entrada.origen);
+      let claveSesion: Buffer;
+      let anterior: string;
       let calculado: string;
       let sinRevision: boolean;
       try {
+        const leida = await conPresentada<Leida>(entrada.token, false, async (e, p) => {
+          const activa = await sesionActiva(e);
+          if (activa?.modo !== 'normal') return { tipo: 'sin_sesion', reutilizada: false };
+          const r = await reservarCuenta(e, claveDeSesion(p.cadenaId, d.llaveFreno), 'cambiar_contrasena', 'sesion');
+          if (r.tipo === 'en_espera') return { tipo: 'ok', valor: { tipo: 'frenada', segundos: r.segundos } };
+          const c = await credencialParaCambiar(e, p.personaId);
+          return {
+            tipo: 'ok',
+            valor: { tipo: 'leida', persona: p.personaId, cadena: p.cadenaId, correo: c.correo, hash: c.hash },
+          };
+        });
+        if (leida.tipo === 'frenada') throw errorDemasiadosIntentos(leida.segundos);
+        claveSesion = claveDeSesion(leida.cadena, d.llaveFreno);
         const v = await d.contrasenas.verificar(entrada.actual, leida.hash, entrada.origen);
         if (v.tipo === 'invalida' || !leida.hash) throw errorCredencialesInvalidas();
+        anterior = leida.hash;
         let nueva;
         try {
           nueva = await revisarNueva(entrada.nueva, { correo: leida.correo }, d.filtradas);
@@ -176,7 +184,6 @@ export function crearServicioDeCuenta(d: DependenciasCuenta) {
       } finally {
         soltar();
       }
-      const anterior = leida.hash;
       return conPresentada(entrada.token, false, async (e, p) => {
         if (!(await sesionActiva(e))) return { tipo: 'sin_sesion', reutilizada: false };
         // ADR-0008 §2.1: si la contraseña cambió mientras se calculaba, la actual que se verificó ya no vale.

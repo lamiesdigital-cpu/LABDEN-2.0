@@ -597,6 +597,17 @@ Se anotan con nota fechada, sin reescribir lo decidido. **Las de ADR-0008 y ADR-
 - **Aviso «tu contraseña cambió» (P-PAN-38, decisión de David del 2026-12-14).** No se construye en P5b (David,
   2026-12-15): entra como requisito en el PR de pendientes de los carriles y se construye en **P6**, junto con los
   avisos del segundo factor.
+- **Deuda de la ronda 1 de revisión de P5b (2026-12-15), propuesta del agente, sin decidir por David:**
+  - el correo de recuperación se manda dentro de la transacción, con tope de 8 s (revisor-seguridad M3; auditor-fable,
+    recomendación 1; revisor-spec 🟡5). Con el puerto local o sin proveedor responde al instante; antes de cablear un
+    proveedor real (D7, NOT-012) hay que confirmar el enlace primero y mandar después, o pasar a una bandeja de salida,
+    y limitar los envíos en vuelo;
+  - los enlaces vencidos o usados no se purgan (revisor-seguridad M4): `labden_auth` no tiene `DELETE` sobre
+    `labden.enlaces`, así que hace falta una migración con el permiso; se propone en P5c o P6;
+  - las acciones del freno se llaman `recuperar` y `canjear` en el código; T6 las nombra `pedir_enlace` y
+    `canjear_enlace` (auditor-fable). Mismo papel, otro nombre;
+  - la prueba 35 llama a la función del primer operador, no al guion, y no comprueba su salida (auditor-fable,
+    recomendación 2).
 
 ## 14. Números que son propuesta
 
@@ -918,6 +929,14 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
   aprueba con esas condiciones y decide a) a d) y el riesgo de la condición 5 (sección 23). Incorporadas en 23.1 a
   23.5 y en las secciones 8, 10, 11 y 15b; filas en `docs/AMENAZAS.md`, nota en ADR-0008 y sección 11 del paquete de
   la revisión experta.
+- 2026-12-15: ronda 1 de revisión del código de P5b. `auditor-fable` **RECHAZADO** por B1: una sesión que se renovaba
+  a la vez sobrevivía al canje del enlace, al cambio de contraseña y a «salir de todos lados» (READ COMMITTED: el
+  `DELETE … WHERE persona_id` no ve la fila que la otra transacción confirma después). Arreglo: **orden único de
+  candados**, la fila de la cuenta antes que todo lo demás de la persona (`bloquearCuenta`, `bloquearCuentaDelToken`),
+  en el apoyo de las rutas con cookie, el cierre por reutilización, «entrar» y canjear; pruebas B1 con dos conexiones,
+  vistas fallar antes del arreglo. También: freno antes de la consulta de filtradas al aceptar (M1); con una invitación
+  que no sirve no se intenta crear la cuenta (M2); un 503 de la cola al cambiar no cuenta contra la sesión
+  (recomendación 4 de Fable); la prueba 32 compara con la regla de la base y no con 15 exacto.
 
 ## 22. Condiciones de las auditorías (ronda 1)
 

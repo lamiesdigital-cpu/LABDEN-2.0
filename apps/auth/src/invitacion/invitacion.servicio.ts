@@ -14,7 +14,7 @@ import { normalizarCorreo } from '@labden/contratos';
 import { ErrorNegocio } from '@labden/servidor';
 import type { ColaDeCalculo } from '../contrasenas/cola-de-calculo.ts';
 import type { RevisionDeFiltradas } from '../contrasenas/filtradas.ts';
-import { revisarNueva } from '../contrasenas/nueva-contrasena.ts';
+import { revisarNueva, revisarRegla } from '../contrasenas/nueva-contrasena.ts';
 import { enTransaccion, type GrupoDeConexiones } from '../datos/transaccion.ts';
 import { devolverOrigen } from '../freno/freno.repositorio.ts';
 import type { FrenoDeOrigen } from '../freno/freno.servicio.ts';
@@ -83,8 +83,11 @@ export function crearServicioDeInvitacion(d: DependenciasInvitacion) {
       senal?: AbortSignal;
     }): Promise<string> {
       const correo = normalizarCorreo(entrada.correo);
-      const nueva = await revisarNueva(entrada.contrasena, { correo }, d.filtradas);
+      // La regla local, barata, responde 400 antes de todo; la consulta de filtradas sale a internet y va después del
+      // freno por origen (M1, revisor-seguridad, 2026-12-15).
+      revisarRegla(entrada.contrasena, { correo });
       const clave = await d.freno.reservar('invitacion', entrada.origen, entrada.senal);
+      const nueva = await revisarNueva(entrada.contrasena, { correo }, d.filtradas);
       const soltar = await d.cola.tomar(entrada.origen);
       let calculado: string;
       try {
@@ -96,6 +99,9 @@ export function crearServicioDeInvitacion(d: DependenciasInvitacion) {
       const final = nuevoTokenDeSesion();
       try {
         await enTransaccion(d.grupo, async (e) => {
+          // M2 (revisor-seguridad, 2026-12-15): con una invitación que no sirve no se intenta crear la cuenta, así el
+          // correo del cuerpo no cambia el trabajo de la base. `aceptar_invitacion` vuelve a decidir con la fila bloqueada.
+          if ((await verInvitacion(e, hashDeToken(entrada.token))) === null) throw errorInvitacionInvalida();
           const persona = await crearCuentaSiNoExiste(e, { correo, nombre: entrada.nombre.trim(), hash: calculado });
           const laboratorio = await aceptarInvitacion(e, hashDeToken(entrada.token), persona);
           if (!persona) throw new Error('aceptar_invitacion aceptó sin persona');
