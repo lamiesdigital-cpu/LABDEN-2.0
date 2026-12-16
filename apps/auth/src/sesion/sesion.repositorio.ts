@@ -10,7 +10,17 @@ export const GRACIA_DE_RETIRO = '30 seconds';
 export const VIGENCIA_PENDIENTE = '10 minutes';
 export const VIGENCIA_SESION = '12 hours';
 
-export type EventoDeCuenta = 'entrada' | 'entrada_fallida' | 'salida' | 'salida_de_todos' | 'cierre_por_reutilizacion';
+export type EventoDeCuenta =
+  | 'entrada'
+  | 'entrada_fallida'
+  | 'salida'
+  | 'salida_de_todos'
+  | 'cierre_por_reutilizacion'
+  | 'recuperacion_pedida'
+  | 'contrasena_cambiada'
+  | 'contrasena_recuperada'
+  | 'enlace_usado'
+  | 'contrasena_sin_revision_de_filtradas';
 
 export interface CuentaParaEntrar {
   id: string;

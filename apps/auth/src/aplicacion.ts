@@ -7,7 +7,12 @@
 // - `LABDEN_SALTOS_CONFIABLES` es obligatoria; 0 solo en local;
 // - `LABDEN_ENTORNO=local` se rechaza si convive con `NODE_ENV=production`, una base que no está en esta máquina o una
 //   variable de plataforma gestionada;
-// - el intervalo y el retraso máximo del turno de T6b (2 s y 10 s) solo se cambian en local, para la prueba 59.
+// - el intervalo y el retraso máximo del turno de T6b (2 s y 10 s) solo se cambian en local, para la prueba 59;
+// - correo (P5b, NOT-017): en local va a un archivo propio (`LABDEN_CORREO_ARCHIVO`, por omisión
+//   `~/.labden/correo-local/correos.jsonl`, el mismo de la instalación); fuera de local, mientras no haya proveedor
+//   (D7, plan de despliegue), no sale ningún correo y cada intento se registra como fallido, sin datos.
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import {
@@ -18,6 +23,7 @@ import {
   secretoFuerte,
   VARIABLES_DE_LABDEN_APP,
 } from '@labden/config';
+import { CorreoEnArchivoLocal, type PuertoCorreo } from '@labden/correo';
 import { crearAplicacion, type SalidaRegistro } from '@labden/servidor';
 import {
   crearColaDeCalculo,
@@ -27,6 +33,14 @@ import {
   type OpcionesCola,
 } from './contrasenas/cola-de-calculo.ts';
 import { hashearContrasena, verificarContrasena } from './contrasenas/contrasenas.logica.ts';
+import { crearRevisionDeFiltradas, type RevisionDeFiltradas } from './contrasenas/filtradas.ts';
+import { rutasDeCuenta } from './cuenta/cuenta.rutas.ts';
+import { crearServicioDeCuenta } from './cuenta/cuenta.servicio.ts';
+import { crearFrenoDeOrigen } from './freno/freno.servicio.ts';
+import { rutasDeInvitacion } from './invitacion/invitacion.rutas.ts';
+import { crearServicioDeInvitacion } from './invitacion/invitacion.servicio.ts';
+import { rutasDePaginas } from './paginas/paginas.rutas.ts';
+import { crearApoyoDeSesion } from './sesion/presentada.ts';
 import { motivoUrlAuth } from './datos/grupo.ts';
 import type { GrupoDeConexiones } from './datos/transaccion.ts';
 import { crearEspera, CUPO_DE_ESPERA_POR_DIRECCION, TOPE_DE_ESPERA_GLOBAL } from './freno/espera.ts';
@@ -58,6 +72,7 @@ export const esquemaConfiguracionAuth = z.object({
   LABDEN_COLA_CALCULOS: entero(1).default(TAMANO_DE_LA_COLA),
   LABDEN_FRENO_INTERVALO_MS: entero(1).optional(),
   LABDEN_FRENO_RETRASO_MAXIMO_MS: entero(1).optional(),
+  LABDEN_CORREO_ARCHIVO: z.string().min(1).optional(),
 });
 type Variables = z.infer<typeof esquemaConfiguracionAuth>;
 export type ConfiguracionAuth = Omit<Variables, 'LABDEN_FRENO_INTERVALO_MS' | 'LABDEN_FRENO_RETRASO_MAXIMO_MS'> & {
@@ -120,6 +135,22 @@ export interface DependenciasAuth {
   cola?: OpcionesCola;
   /** Topes de espera de T6b (por omisión 5 por dirección y 200 en toda la instancia). */
   espera?: { porDireccion?: number; global?: number };
+  /** Puerto de correo; por omisión, el archivo local en local y ninguno fuera (NOT-017). */
+  correo?: PuertoCorreo;
+  /** Revisión de filtradas; por omisión la real (T13). Las pruebas la cambian para no salir a la red. */
+  filtradas?: RevisionDeFiltradas;
+}
+
+/** Fuera de local, mientras no haya proveedor (D7), ningún correo sale: el intento falla y se registra sin datos. */
+export const correoSinProveedor: PuertoCorreo = {
+  enviar: () => Promise.reject(new Error('no hay proveedor de correo fuera de local (D7)')),
+};
+
+function correoPorOmision(config: ConfiguracionAuth): PuertoCorreo {
+  if (!config.local) return correoSinProveedor;
+  return new CorreoEnArchivoLocal(
+    config.LABDEN_CORREO_ARCHIVO ?? join(homedir(), '.labden', 'correo-local', 'correos.jsonl'),
+  );
 }
 
 const contrasenasReales: PuertoContrasenas = {
@@ -146,30 +177,53 @@ export function crearAplicacionAuth(config: ConfiguracionAuth, dependencias: Dep
     ),
   );
   rutasDeAntifalsificacion(ruta, config.LABDEN_SECRETO_ANTIFALSIFICACION);
+  rutasDePaginas(ruta);
   if (dependencias.grupo) {
+    const grupo = dependencias.grupo;
     const fueraDeLaRespuesta: FueraDeLaRespuesta =
       dependencias.fueraDeLaRespuesta ??
       ((trabajo) => {
         void trabajo();
       });
+    const llaveFreno = Buffer.from(config.LABDEN_SECRETO_FRENO, 'utf8');
+    const cola = crearColaDeCalculo(dependencias.cola ?? config.cola);
+    const espera = crearEspera({
+      porDireccion: dependencias.espera?.porDireccion ?? CUPO_DE_ESPERA_POR_DIRECCION,
+      global: dependencias.espera?.global ?? TOPE_DE_ESPERA_GLOBAL,
+    });
+    const contrasenas = dependencias.contrasenas ?? contrasenasReales;
+    const filtradas = dependencias.filtradas ?? crearRevisionDeFiltradas();
+    const apoyo = crearApoyoDeSesion({ grupo, registro, fueraDeLaRespuesta });
+    const freno = crearFrenoDeOrigen({ grupo, llaveFreno, turno: config.freno, espera });
+    const comunes = {
+      saltos: config.LABDEN_SALTOS_CONFIABLES,
+      secretoAntifalsificacion: config.LABDEN_SECRETO_ANTIFALSIFICACION,
+    };
     const servicio = crearServicioDeSesion({
-      grupo: dependencias.grupo,
-      llaveFreno: Buffer.from(config.LABDEN_SECRETO_FRENO, 'utf8'),
+      grupo,
+      llaveFreno,
       turno: config.freno,
-      cola: crearColaDeCalculo(dependencias.cola ?? config.cola),
-      espera: crearEspera({
-        porDireccion: dependencias.espera?.porDireccion ?? CUPO_DE_ESPERA_POR_DIRECCION,
-        global: dependencias.espera?.global ?? TOPE_DE_ESPERA_GLOBAL,
-      }),
-      contrasenas: dependencias.contrasenas ?? contrasenasReales,
+      cola,
+      espera,
+      contrasenas,
       fueraDeLaRespuesta,
       registro,
     });
-    rutasDeSesion(ruta, {
-      servicio,
-      saltos: config.LABDEN_SALTOS_CONFIABLES,
-      secretoAntifalsificacion: config.LABDEN_SECRETO_ANTIFALSIFICACION,
+    rutasDeSesion(ruta, { servicio, ...comunes });
+    const cuenta = crearServicioDeCuenta({
+      grupo,
+      llaveFreno,
+      freno,
+      cola,
+      contrasenas,
+      filtradas,
+      correo: dependencias.correo ?? correoPorOmision(config),
+      origenPublico: config.LABDEN_ORIGEN,
+      apoyo,
     });
+    rutasDeCuenta(ruta, { servicio: cuenta, ...comunes });
+    const invitacion = crearServicioDeInvitacion({ grupo, freno, cola, contrasenas, filtradas, apoyo });
+    rutasDeInvitacion(ruta, { servicio: invitacion, ...comunes });
   }
   return app;
 }

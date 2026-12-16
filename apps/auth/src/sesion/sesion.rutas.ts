@@ -27,7 +27,7 @@ export interface OpcionesRutasDeSesion {
   secretoAntifalsificacion: string;
 }
 
-function tokenDe(c: Context): string | null {
+export function tokenDe(c: Context): string | null {
   const valor = getCookie(c, NOMBRE_COOKIE_SESION);
   return valor !== undefined && FORMA_DEL_TOKEN.test(valor) ? valor : null;
 }
@@ -38,7 +38,14 @@ function direccionDelSocket(c: Context): string | undefined {
   return entorno?.incoming?.socket?.remoteAddress;
 }
 
-function ponerSesion(c: Context, secreto: string, token: string): void {
+/** La clave de origen de la petición con la única función que la decide; si no es válida, 400. */
+export function origenDe(c: Context, saltos: number): string {
+  const origen = obtenerOrigen({ saltos, cabecera: c.req.header('x-forwarded-for'), socket: direccionDelSocket(c) });
+  if (origen.tipo === 'invalido') throw errorSolicitudInvalida();
+  return origen.clave;
+}
+
+export function ponerSesion(c: Context, secreto: string, token: string): void {
   setCookie(c, NOMBRE_COOKIE_SESION, token, { secure: true, httpOnly: true, sameSite: 'Lax', path: '/' });
   ponerAntifalsificacion(c, secreto, token);
 }
@@ -53,16 +60,10 @@ export function rutasDeSesion(ruta: DeclararRuta, o: OpcionesRutasDeSesion): voi
 
   ruta.post('/auth/entrar', PUBLICA, async (c) => {
     const cuerpo = await leerCuerpo(c, esquemaEntrar);
-    const origen = obtenerOrigen({
-      saltos: o.saltos,
-      cabecera: c.req.header('x-forwarded-for'),
-      socket: direccionDelSocket(c),
-    });
-    if (origen.tipo === 'invalido') throw errorSolicitudInvalida();
     const r = await servicio.entrar({
       correo: cuerpo.correo,
       contrasena: cuerpo.contrasena,
-      origen: origen.clave,
+      origen: origenDe(c, o.saltos),
       senal: c.req.raw.signal,
     });
     ponerSesion(c, secreto, r.token);

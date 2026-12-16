@@ -4,6 +4,7 @@
 // escribe en su registro (prueba 27).
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
+import { CorreoFalsoLocal, type PuertoCorreo } from '@labden/correo';
 import { crearRegistro, NOMBRE_CABECERA_AF, NOMBRE_COOKIE_AF, NOMBRE_COOKIE_SESION } from '@labden/servidor';
 import {
   cargarConfiguracionAuth,
@@ -11,6 +12,7 @@ import {
   type DependenciasAuth,
 } from '../../../apps/auth/src/aplicacion.ts';
 import { hashearContrasena, verificarContrasena } from '../../../apps/auth/src/contrasenas/contrasenas.logica.ts';
+import type { ResultadoFiltradas } from '../../../apps/auth/src/contrasenas/filtradas.ts';
 import { crearGrupoAuth } from '../../../apps/auth/src/datos/grupo.ts';
 import type { BaseDePrueba } from './base.ts';
 import { urlDeCuenta } from './entorno.ts';
@@ -27,6 +29,12 @@ export interface OpcionesAuth {
   secretoFreno?: string;
   /** Guarda el trabajo de fuera de la respuesta sin correrlo hasta `esperarTrabajoPendiente` (prueba 25, D-P5-10). */
   retenerTrabajo?: boolean;
+  /** El puerto de correo; por omisión un buzón en memoria (`auth.buzon`). */
+  correo?: PuertoCorreo;
+  /** Resultado de la revisión de filtradas; por omisión `limpia`, sin red (prueba 4). */
+  filtradas?: (texto: string) => Promise<ResultadoFiltradas>;
+  /** Antes de cada Argon2id para un hash nuevo, anota cuántas transacciones de `labden_auth` siguen abiertas (F7). */
+  vigilarTransacciones?: boolean;
 }
 
 export interface PeticionAuth {
@@ -49,7 +57,14 @@ export interface AuthDePrueba {
   /** Sentencias enviadas a la base desde que se levantó (o desde el último `reiniciarCuentas`). */
   consultas: { n: number };
   argon2: { n: number };
+  /** Cálculos de Argon2id para un hash nuevo (fijar, cambiar o aceptar con persona nueva). */
+  hashes: { n: number };
+  /** Con `vigilarTransacciones`: transacciones abiertas de `labden_auth` en cada cálculo de un hash nuevo. */
+  abiertasAlHashear: number[];
+  /** El buzón en memoria, si no se pasó otro correo. */
+  buzon: CorreoFalsoLocal;
   secretoAntifalsificacion: string;
+  secretoFreno: string;
   pedir(ruta: string, p?: PeticionAuth): Promise<Response>;
   /** Corre trabajo pendiente de fuera de la respuesta (registro del fallo, cierre por reutilización). */
   esperarTrabajoPendiente(): Promise<void>;
@@ -72,11 +87,15 @@ export function cookieDeSesion(r: Response): string | undefined {
 
 export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePrueba {
   const secretoAntifalsificacion = o.secretoAntifalsificacion ?? randomBytes(32).toString('base64url');
+  const secretoFreno = o.secretoFreno ?? randomBytes(32).toString('base64url');
+  const buzon = new CorreoFalsoLocal();
+  const hashes = { n: 0 };
+  const abiertasAlHashear: number[] = [];
   const entorno: Record<string, string> = {
     LABDEN_ENTORNO: 'local',
     LABDEN_ORIGEN: ORIGEN_AUTH,
     LABDEN_SECRETO_ANTIFALSIFICACION: secretoAntifalsificacion,
-    LABDEN_SECRETO_FRENO: o.secretoFreno ?? randomBytes(32).toString('base64url'),
+    LABDEN_SECRETO_FRENO: secretoFreno,
     LABDEN_BD_AUTH_URL: urlDeCuenta(base.entorno, 'labden_auth', base.nombre),
     LABDEN_SALTOS_CONFIABLES: '1',
   };
@@ -115,8 +134,20 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
   const dependencias: DependenciasAuth = {
     grupo,
     salidaRegistro,
+    correo: o.correo ?? buzon,
+    filtradas: o.filtradas ?? (() => Promise.resolve('limpia')),
     contrasenas: {
-      hashear: hashearContrasena,
+      async hashear(texto) {
+        hashes.n += 1;
+        if (o.vigilarTransacciones) {
+          const r = await base.admin.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM pg_stat_activity
+              WHERE datname = current_database() AND usename = 'labden_auth' AND xact_start IS NOT NULL`,
+          );
+          abiertasAlHashear.push(r.rows[0]?.n ?? -1);
+        }
+        return hashearContrasena(texto);
+      },
       async verificar(texto, guardado, origen) {
         await o.antesDeVerificar?.(origen);
         argon2.n += 1;
@@ -173,7 +204,11 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
     lineas,
     consultas,
     argon2,
+    hashes,
+    abiertasAlHashear,
+    buzon,
     secretoAntifalsificacion,
+    secretoFreno,
     pedir,
     async esperarTrabajoPendiente() {
       correrRetenidos();
@@ -182,6 +217,7 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
     reiniciarCuentas() {
       consultas.n = 0;
       argon2.n = 0;
+      hashes.n = 0;
     },
     async cerrar() {
       correrRetenidos();

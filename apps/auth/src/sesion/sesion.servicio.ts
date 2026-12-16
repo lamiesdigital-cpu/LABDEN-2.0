@@ -11,13 +11,20 @@
 // y cierra todo lo de la persona fuera de la respuesta (F5, GEN-042). Salir borra la cadena; salir de todos lados, todas
 // las sesiones de la persona.
 import { normalizarCorreo } from '@labden/contratos';
-import { errorNoEncontrado, errorSinSesion, type ErrorNegocio, type Registro } from '@labden/servidor';
+import type { ErrorNegocio, Registro } from '@labden/servidor';
 import type { ResultadoVerificacion } from '../contrasenas/contrasenas.logica.ts';
 import { errorServicioSaturado, type ColaDeCalculo } from '../contrasenas/cola-de-calculo.ts';
-import { enTransaccion, type Ejecutor, type GrupoDeConexiones } from '../datos/transaccion.ts';
+import { enTransaccion, type GrupoDeConexiones } from '../datos/transaccion.ts';
 import { ErrorEsperaCancelada, type Espera, type LugarDeEspera } from '../freno/espera.ts';
 import { claveDeCuenta, claveDeOrigen } from '../freno/freno.logica.ts';
-import { devolverIntento, reiniciarTrasAcierto, reservarCuenta, reservarOrigen } from '../freno/freno.repositorio.ts';
+import {
+  ACCION_ENTRAR,
+  devolverIntento,
+  reiniciarTrasAcierto,
+  reservarCuenta,
+  reservarOrigen,
+} from '../freno/freno.repositorio.ts';
+import { codigoDe, crearApoyoDeSesion } from './presentada.ts';
 import {
   errorCredencialesInvalidas,
   errorDemasiadosIntentos,
@@ -39,14 +46,11 @@ import {
   insertarRenovacion,
   insertarSesion,
   misLaboratorios,
-  personaDeRetiradaFueraDeGracia,
   registrarEvento,
   retirarSesion,
   sesionActiva,
   tieneFactor,
-  tomarSesionPresentada,
   type CuentaParaEntrar,
-  type EventoDeCuenta,
   type LaboratorioDeLaPersona,
 } from './sesion.repositorio.ts';
 
@@ -55,8 +59,8 @@ export interface PuertoContrasenas {
   verificar(texto: string, guardado: string | null, origen: string): Promise<ResultadoVerificacion>;
 }
 
-/** Trabajo que corre después de responder (D-P5-10, F5); no se espera desde la petición. */
-export type FueraDeLaRespuesta = (trabajo: () => Promise<void>) => void;
+export type { FueraDeLaRespuesta } from './presentada.ts';
+import type { FueraDeLaRespuesta } from './presentada.ts';
 
 export interface DependenciasSesion {
   grupo: GrupoDeConexiones;
@@ -75,10 +79,6 @@ export interface ResultadoEntrar {
   laboratorios?: LaboratorioDeLaPersona[];
 }
 
-const codigoDe = (e: unknown) => {
-  const codigo = (e as { code?: unknown } | null)?.code;
-  return typeof codigo === 'string' ? codigo : undefined;
-};
 /** La regla de la base que rechazó (23514 lo usan varias reglas de `validar_sesion`; se distinguen por su texto). */
 const reglaDe = (e: unknown) => (codigoDe(e) === '23514' && e instanceof Error ? e.message : undefined);
 
@@ -86,67 +86,8 @@ type Reserva =
   | { tipo: 'rechazada'; error: ErrorNegocio }
   | { tipo: 'reservada'; esperaMs: number; cuenta: CuentaParaEntrar | undefined; lugar: LugarDeEspera | null };
 
-type Presentada<T> =
-  { tipo: 'ok'; valor: T } | { tipo: 'sin_sesion'; reutilizada: boolean } | { tipo: 'no_encontrado' };
-
 export function crearServicioDeSesion(d: DependenciasSesion) {
-  /** Corre fuera de la respuesta; si falla, se registra sin datos personales (no es acción crítica de GEN-122). */
-  const fuera = (nombre: string, trabajo: () => Promise<void>) => {
-    d.fueraDeLaRespuesta(async () => {
-      try {
-        await trabajo();
-      } catch (e) {
-        d.registro.error(`no se pudo completar: ${nombre}`, {
-          tipo: e instanceof Error ? e.name : 'desconocido',
-          codigo: codigoDe(e),
-        });
-      }
-    });
-  };
-
-  const evento = (persona: string, cual: EventoDeCuenta) => {
-    fuera(`evento ${cual}`, () => enTransaccion(d.grupo, (e) => registrarEvento(e, persona, cual)));
-  };
-
-  /** GEN-042 en las rutas con cookie: cierra todo lo de la persona y deja el evento, fuera de la respuesta. */
-  const cerrarPorReutilizacion = (tokenHash: Buffer) => {
-    fuera('cierre por reutilización', () =>
-      enTransaccion(d.grupo, async (e) => {
-        const persona = await personaDeRetiradaFueraDeGracia(e, tokenHash);
-        if (!persona) return;
-        await borrarSesionesDePersona(e, persona);
-        await registrarEvento(e, persona, 'cierre_por_reutilizacion');
-      }),
-    );
-  };
-
-  /**
-   * Abre la transacción con el token, toma la fila presentada y aplica `trabajo` si no está retirada (o, con
-   * `admiteGracia`, si está retirada dentro de la gracia). Traduce el resultado a error después de deshacer.
-   */
-  async function conPresentada<T>(
-    token: string | null,
-    admiteGracia: boolean,
-    trabajo: (e: Ejecutor, presentada: { personaId: string; cadenaId: string; hash: Buffer }) => Promise<Presentada<T>>,
-  ): Promise<T> {
-    if (!token) throw errorSinSesion();
-    const hash = hashDeToken(token);
-    const r = await enTransaccion<Presentada<T>>(
-      d.grupo,
-      async (e) => {
-        const p = await tomarSesionPresentada(e, hash);
-        if (!p) return { tipo: 'sin_sesion', reutilizada: false };
-        if (p.retirada === 'fuera_de_gracia') return { tipo: 'sin_sesion', reutilizada: true };
-        if (p.retirada === 'en_gracia' && !admiteGracia) return { tipo: 'sin_sesion', reutilizada: false };
-        return trabajo(e, { personaId: p.personaId, cadenaId: p.cadenaId, hash });
-      },
-      { token, confirmar: (x) => x.tipo === 'ok' },
-    );
-    if (r.tipo === 'ok') return r.valor;
-    if (r.tipo === 'no_encontrado') throw errorNoEncontrado();
-    if (r.reutilizada) cerrarPorReutilizacion(hash);
-    throw errorSinSesion();
-  }
+  const { evento, conPresentada } = crearApoyoDeSesion(d);
 
   async function reservar(origen: string, origenClave: Buffer, cuentaClave: Buffer, correo: string): Promise<Reserva> {
     let apartado: LugarDeEspera | null = null;
@@ -154,7 +95,7 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
       return await enTransaccion<Reserva>(
         d.grupo,
         async (e) => {
-          const o = await reservarOrigen(e, origenClave, d.turno);
+          const o = await reservarOrigen(e, ACCION_ENTRAR, origenClave, d.turno);
           if (o.tipo === 'sin_turno') return { tipo: 'rechazada', error: errorDemasiadosIntentos(o.segundos) };
           const c = await reservarCuenta(e, cuentaClave);
           if (c.tipo === 'en_espera') return { tipo: 'rechazada', error: errorDemasiadosIntentos(c.segundos) };
@@ -188,12 +129,16 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
     rehecho: { anterior: string; nuevo: string } | null,
   ): Promise<ResultadoEntrar> {
     const token = nuevoTokenDeSesion();
+    const credencial = { cambio: false };
     try {
       return await enTransaccion(
         d.grupo,
         async (e) => {
           // ADR-0008 §2.1: si la contraseña cambió desde que se leyó, la que se verificó ya no vale.
-          if (!(await credencialSigue(e, cuenta.id, verificado))) throw errorCredencialesInvalidas();
+          if (!(await credencialSigue(e, cuenta.id, verificado))) {
+            credencial.cambio = true;
+            throw errorCredencialesInvalidas();
+          }
           await reiniciarTrasAcierto(e, origenClave, cuentaClave);
           if (rehecho) await actualizarHash(e, cuenta.id, rehecho.anterior, rehecho.nuevo);
           const conFactor = await tieneFactor(e, cuenta.id);
@@ -221,6 +166,8 @@ export function crearServicioDeSesion(d: DependenciasSesion) {
     } catch (e) {
       // F9: la sexta fila pendiente viva la rechaza la base; responde como un intento frenado. Una cuenta desactivada
       // mientras se calculaba responde como credencial inválida (GEN-032), igual que si ya lo estuviera al entrar.
+      // David, 2026-12-14: el intento con una contraseña que cambió mientras se calculaba deja `entrada_fallida`.
+      if (credencial.cambio) evento(cuenta.id, 'entrada_fallida');
       const regla = reglaDe(e);
       if (regla === MENSAJE_BASE_TOPE_DE_PENDIENTES) throw errorDemasiadosIntentos(SEGUNDOS_TRAS_PENDIENTES);
       if (regla === MENSAJE_BASE_CUENTA_INACTIVA) throw errorCredencialesInvalidas();

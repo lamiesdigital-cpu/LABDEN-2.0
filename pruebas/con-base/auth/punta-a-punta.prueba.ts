@@ -2,12 +2,16 @@
 // (plan de P5, sección 3 y prueba 30; A7). Una cuenta creada en la base entra por `POST /auth/entrar`, recibe la cookie,
 // la API la reconoce (y con otra cookie responde 401), elige laboratorio y la API ve ese laboratorio; salir borra la
 // cadena y la API responde 401.
+// Prueba 41: cierre de P5b de punta a punta (A11; el primer operador con el script real va en la prueba 35): una
+// persona recupera su contraseña y entra, y una persona nueva ve y acepta una invitación y la API la reconoce.
+import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CorreoFalsoLocal } from '@labden/correo';
 import { levantarApi, nuevoToken, type ApiDePrueba } from '../apoyo/api.ts';
-import { fijarContrasena, levantarAuth, tokenDeLaRespuesta, type AuthDePrueba } from '../apoyo/auth.ts';
+import { fijarContrasena, levantarAuth, ORIGEN_AUTH, tokenDeLaRespuesta, type AuthDePrueba } from '../apoyo/auth.ts';
 import { crearBase, type BaseDePrueba } from '../apoyo/base.ts';
 import { ID, sembrarMundo } from '../apoyo/escenario.ts';
-import { darRol, instanciarRoles } from '../apoyo/permisos.ts';
+import { darRol, instanciarRoles, rolDe } from '../apoyo/permisos.ts';
 
 let base: BaseDePrueba;
 let auth: AuthDePrueba;
@@ -70,5 +74,60 @@ describe('prueba 30: cierre de P5a de punta a punta (A7)', () => {
     for (const t of [sinElegir, enB, renovado]) expect((await laboratoriosQueVe(t)).status).toBe(401);
     const quedan = await base.admin.query('SELECT 1 FROM labden.sesiones WHERE persona_id = $1', [ID.dora]);
     expect(quedan.rowCount).toBe(0);
+  });
+});
+
+describe('prueba 41: cierre de P5b de punta a punta (A11)', () => {
+  const tokenDelCorreo = (buzon: CorreoFalsoLocal, para: string) => {
+    const m = [...buzon.enviados()].reverse().find((x) => x.para === para);
+    const t = new RegExp(`${ORIGEN_AUTH}/auth/enlace#([A-Za-z0-9_-]{43})`).exec(m?.texto ?? '')?.[1];
+    if (!t) throw new Error('no llegó el enlace');
+    return t;
+  };
+
+  // El primer operador con el script real (A11) va en su propia base, sin operador previo: prueba 35.
+
+  it('recuperar, canjear y entrar con la contraseña nueva; la API la reconoce', async () => {
+    await base.transaccionAdmin(async (a) => {
+      await a.query('SET LOCAL session_replication_role = replica');
+      await a.query(
+        "UPDATE labden.enlaces SET creado_en = creado_en - interval '6 minutes', vence = vence - interval '6 minutes' WHERE cuenta_id = $1",
+        [ID.ana],
+      );
+    });
+    expect((await auth.pedir('/auth/recuperar', { cuerpo: { correo: 'ana@ejemplo.test' } })).status).toBe(202);
+    await auth.esperarTrabajoPendiente();
+    const token = tokenDelCorreo(auth.buzon, 'ana@ejemplo.test');
+    const nueva = 'la frase nueva que eligió en el enlace';
+    expect((await auth.pedir('/auth/enlace/canjear', { cuerpo: { token, contrasena: nueva } })).status).toBe(200);
+    const e = await auth.pedir('/auth/entrar', { cuerpo: { correo: 'ana@ejemplo.test', contrasena: nueva } });
+    expect(e.status).toBe(200);
+    expect(await laboratoriosQueVe(tokenDeLaRespuesta(e))).toEqual({ status: 200, ids: [ID.labA] });
+  });
+
+  it('una persona nueva ve la invitación, la acepta y la API la ve en el laboratorio', async () => {
+    const invitacion = randomBytes(32).toString('base64url');
+    await base.admin.query(
+      `INSERT INTO labden.invitaciones (laboratorio_id, token_hash, correo, tipo_relacion, roles_propuestos, origen, vence)
+       VALUES ($1, $2, 'llega-nueva@ejemplo.test', 'personal', $3::uuid[], 'operador', clock_timestamp() + interval '72 hours')`,
+      [
+        ID.labA,
+        createHash('sha256').update(invitacion, 'utf8').digest(),
+        [await rolDe(base, ID.labA, 'administrador')],
+      ],
+    );
+    const vista = await auth.pedir('/auth/invitacion/ver', { cuerpo: { token: invitacion } });
+    expect(await vista.json()).toEqual({ laboratorio: 'Laboratorio A' });
+    const r = await auth.pedir('/auth/invitacion/aceptar', {
+      cuerpo: {
+        token: invitacion,
+        correo: 'llega-nueva@ejemplo.test',
+        nombre: 'Llega Nueva',
+        contrasena: 'la frase de quien llega nueva',
+      },
+    });
+    expect(r.status).toBe(200);
+    expect(await laboratoriosQueVe(tokenDeLaRespuesta(r))).toEqual({ status: 200, ids: [ID.labA] });
+    expect((await auth.pedir('/auth/invitacion/ver', { cuerpo: { token: invitacion } })).status).toBe(404);
   });
 });
