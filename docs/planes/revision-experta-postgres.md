@@ -393,3 +393,16 @@ candados debe ver también:
   la reserva del contador por sesión se devuelve en una transacción aparte si la cola responde 503
   (`devolverReservaDeSesion`, en `apps/auth/src/freno/freno.repositorio.ts`). ¿La devolución relativa (resta uno y
   quita la espera solo si es la que puso esa reserva) es correcta con dos cambios simultáneos de la misma sesión?
+
+## 12. Añadido para P6 (David, 2026-12-18)
+
+David aceptó el 2026-12-18 la recomendación de `auditor-de-plan` y `auditor-fable`: una persona con experiencia en
+PostgreSQL **y en autenticación web** revisa el SQL de **P6b y P6c** antes de staging, en este mismo paquete. Se revisa
+sobre el código ya fusionado, no sobre el plan (`docs/planes/cimientos-p6-segundo-factor.md`, secciones 8, 9 y 10).
+
+| Qué | Qué se le pregunta |
+|---|---|
+| **Sello de reconfirmación y comprobante** (P6b): el sello lo escribe solo `labden_auth` tras verificar a la persona; el comprobante lo emite una función de `labden_funciones` que consume el sello, y lo consume otra que revalida con la cuenta del destino bloqueada y hace la acción y la bitácora en la misma transacción | ¿Puede `labden_app` emitir o consumir un comprobante sin el sello, o usar uno de otra persona, operación, laboratorio o sesión? ¿La tabla con `FORCE ROW LEVEL SECURITY` y sus políticas por rol deja algún camino abierto? ¿Leer el comprobante sin bloquear, bloquear la cuenta y después el comprobante deja una carrera? |
+| **Sello sin factor** (D-P6-4): un sello aparte, con contraseña, solo para una lista cerrada de operaciones de la propia cuenta | ¿Hay alguna vía para que ese sello abra una acción sobre otra persona o emita un comprobante? |
+| **Permisos de `labden_funciones`** (los de P6b y P6c, más los de P6a que estas usan): `INSERT` y `DELETE` en `sesiones`, consumir concesiones, borrar códigos, insertar levantamientos | ¿Algún `GRANT` amplía lo que una función `SECURITY DEFINER` puede hacer más allá de su lista cerrada? ¿Los `search_path` fijos y los `REVOKE EXECUTE … FROM PUBLIC` están completos? |
+| **Aplicar el reinicio, cerrar sesiones en un laboratorio y levantar la suspensión** (P6c) | ¿El orden cuenta → comprobante cubre las tablas nuevas (comprobantes, retos, concesiones, códigos)? ¿Un reinicio y un paso de factor simultáneos pueden dejar una sesión `pasado` posterior al reinicio? ¿La sesión tras un reinicio hecho por otra persona queda sin ningún permiso hasta el alta (enmienda de ACC-033 y ADR-0008 del 2026-12-18)? |
