@@ -42,7 +42,7 @@ Produce un plan en Markdown, no código. No se usa para tareas que caben en un s
    - **Orden de fusión fijo:** el plan dice en qué orden llegan los carriles a `dev`.
 4. **Revisar el plan:** el subagente `auditor-de-plan` lo revisa (dependencias correctas, pasos completos, nada fuera de
    la SPEC) y, si el plan toca aislamiento entre clientes, autenticación, permisos, dinero o datos de pacientes,
-   también `auditor-fable` (`AGENTS.md` §2.2). Las condiciones se incorporan antes de entregarlo.
+   también `auditor-fable` (`AGENTS.md` §2.2), lanzado con el modelo explícito `fable` (`CLAUDE.md`). Las condiciones se incorporan antes de entregarlo.
 5. **Entregar** en `docs/planes/<tema>-<AAAA-MM-DD>.md` con: objetivo, diagrama de dependencias en texto, tabla de pasos,
    el paso de contratos, la tabla de carriles (carril, módulo, rama, archivos, orden de fusión) y qué sesiones pueden
    trabajar en paralelo (máximo 5, `AGENTS.md` §1).
