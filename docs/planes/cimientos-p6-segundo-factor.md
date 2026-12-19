@@ -1,0 +1,442 @@
+# Plan: P6, segundo factor, reconfirmación y operaciones con comprobante
+
+- **Estado:** **borrador del agente**. Ronda 1 de `auditor-de-plan` y `auditor-fable` (2026-12-18): **APROBADO CON
+  CONDICIONES** los dos, incorporadas en la sección 18. Nada de lo marcado «propuesta» está aceptado por David; las
+  decisiones abiertas están en la sección 13.
+- **Fecha:** 2026-12-18. **Hecho con:** skill `plan-por-pasos`.
+- **Base:** `origin/dev` en `0bdbaa6`, con P5 terminado (#75) y las migraciones 0001 a 0016 fusionadas. La siguiente
+  libre es la **0017**.
+- **Nivel de riesgo:** alto. Toca autenticación, segundo factor, sesiones, permisos, aislamiento, migraciones,
+  `package.json` y `package-lock.json` (dos bibliotecas con OK de David) y rutas internas.
+- **Detalla:** el paso P6 de `docs/planes/cimientos-ola-1a-2026-12-10.md` con su nota del 2026-12-11 (manda sobre el
+  texto del paso) y sus condiciones A3 a A6 y A8; ADR-0004 completo; ADR-0008, secciones 1 (TOTP, llaves, códigos,
+  secreto cifrado), 2.1 a 2.8, 3 (freno del factor), 4 (enlaces de alta), 7, 9 y 10; y lo que el plan de P5 dejó para
+  P6 (sección 3). Si este plan y el general chocan en P6, manda este y el cambio se anota en el general en el PR que
+  corresponda.
+- **Insumo:** inventario de lo que ya existe, hecho por un explorador en contexto limpio el 2026-12-18 (resumen en la
+  sección 4).
+
+## 1. Objetivo y alcance
+
+Que una persona con factor **pase de la sesión `pendiente` a `pasado`**, que pueda dar de alta, cambiar y quitar sus
+factores, y que toda **acción crítica** quede impuesta por la base: un sello de reconfirmación de una sola acción y, si
+la acción recae sobre otra persona, un **comprobante de un solo uso** que emite la base y consume el servicio de inicio
+de sesión.
+
+**Entra en P6:**
+- **Segundo factor** (ADR-0004, ACC-030, ACC-031, ACC-036): TOTP con `otpauth` 9.6.0 y llaves de acceso con
+  `@simplewebauthn/server` 14.2.0 (OK de David, D-0008-7, 2026-12-11), códigos de respaldo propios; pasar el factor;
+  primera alta con enlace al correo; cambiar y quitar factores; generar códigos nuevos; el freno propio del factor.
+- **Reconfirmación** (GEN-039, ADR-0008 §7): el sello lo escribe solo `labden_auth` tras verificar a la persona, atado
+  a la sesión, la operación y el destino que vio; vale una sola acción y vence pronto.
+- **Comprobante** (plan general, P6; A4, A5): lo emite una función de `labden_funciones` con la sesión de quien actúa,
+  solo en modo normal, con sello vigente que consume, permiso en su laboratorio y relación activa del destino.
+- **La función de obligación** de GEN-038: `labden_auth` pregunta si una persona está obligada a tener factor sin ver
+  sus permisos (ADR-0002, ronda 3).
+- **Operaciones sobre otra persona con comprobante:**
+  - reiniciar el segundo factor a solicitud de la persona (ADR-0008 §2.8; ACC-032, ACC-033, ACC-034), con la solicitud
+    y su cancelación desde la sesión `pendiente` (§2.3) y el freno de pedir y cancelar en bucle (requisito de David del
+    2026-12-12);
+  - cerrar las sesiones de una persona **solo en ese laboratorio** (ACC-057; GEN-014), que P8 usará en la baja (A6);
+  - mandar a otra persona el enlace de recuperación (ACC-041, GEN-040, D9 opción 1).
+- **Lista de las propias sesiones** y cierre de una o de todas tras reconfirmar (GEN-041; D-0008-1); la oferta de
+  cerrar las demás al cambiar un factor (D-0008-2, primera parte; ASVS 7.4.3).
+- **Avisos por correo de la cuenta** que ya decidió David:
+  - al crear una solicitud de reinicio (D-0008-13);
+  - al cambiar la contraseña y al dar de alta o quitar un factor (P-PAN-38, 2026-12-14). **Depende de que exista el
+    requisito en la SPEC** (sección 13, D-P6-9).
+- **Lo que P5c dejó para P6** (David, 2026-12-18; `docs/AMENAZAS.md`, filas «pendiente, P6»): el tope de avisos de
+  reutilización en vuelo antes de la bandeja, el registro de la identidad rechazada en `/interno/*` y el tope de avisos
+  por persona. Van en **P6-0**, con prueba primero.
+- **Cierres de huecos de P5:** prueba 13 («el operador sin factor no usa nada de GEN-038»), el tope de 10 filas
+  `pendiente` por hora (ADR-0008 §2.4; plan de P5, T6) y la medición del tope de 16 KiB del cuerpo con los mensajes de
+  las llaves de acceso.
+
+**No entra en P6:**
+- las rutas de ACC de personal, roles, invitaciones, suspensión y baja (P8). P6 deja las funciones y el comprobante que
+  esas rutas usarán; la baja en sí, con su orden de A6, la construye P8.
+- el levantamiento de la suspensión de ACC-034 **como ruta de ACC**: ver D-P6-7.
+- el modo acompañamiento completo (GEN-110, GEN-111): ver D-P6-8.
+- el rescate del permiso protegido (GEN-051, ola 1b) y el camino del operador que pierde su factor (ACC-035,
+  pendiente de David).
+- pantallas: P6 entrega los puntos de entrada JSON; las pantallas son de P10 («primero el diseño»).
+- usar una llave de acceso para entrar sin contraseña (ADR-0004: queda fuera).
+
+## 2. Reglas que gobiernan este plan
+
+- ADR-0008 manda sobre el plan general en P6; ADR-0002, ADR-0004 y ADR-0005 siguen.
+- `AGENTS.md` §4: la persona, el laboratorio, la operación y el destino salen de la sesión o del comprobante, nunca del
+  cuerpo, la URL ni el navegador. `labden_auth` sigue sin ver datos de laboratorio, salvo las funciones de lista
+  cerrada que ADR-0008 §2.3 y §12 declaran.
+- **Prueba primero, sin excepción** (David, 2026-12-18: «En P6 no hay excepción: prueba primero»). Cada tarea dice qué
+  rojo se espera y dónde queda (`test-results/rojos/p6-*.txt`). Las mutaciones son respaldo, no reemplazo.
+- Estilo (`docs/reglas/estilo.md`): módulos por dominio con un archivo por papel; un módulo propio envuelve cada
+  biblioteca (`totp.logica.ts`, `llaves.logica.ts`), para poder cambiarla sin tocar el resto (ADR-0008 §10).
+- `AGENTS.md` §3: lo que las fuentes callan no se inventa. Los números sin fuente son **propuesta** (sección 12) y los
+  huecos, decisión abierta (sección 13).
+- **Mediciones de tiempos** (David, 2026-12-18): donde P6 mida antes y después, se comparan el p50 y la mediana de al
+  menos 5 pares alternos (viejo, nuevo, viejo, nuevo…), no el p95 de una sola corrida.
+- Orden único de candados B1 (P5b): **cuenta → fila de la bandeja → enlaces**. Las tablas nuevas de P6 se colocan en ese
+  orden: después de la cuenta (sección 10).
+
+## 3. Lo que P5 dejó para P6 (con su fuente)
+
+| Qué | Fuente | Dónde entra |
+|---|---|---|
+| Pasar el factor desde la `pendiente` (hoy `entrar` responde `siguiente: 'factor'` y ahí se queda) | Plan de P5 §1; `apps/auth/src/sesion/sesion.servicio.ts:149-157` | P6a |
+| Tope de 10 filas `pendiente` por hora | Plan de P5, T6 (propuesta); ADR-0008 §2.4 | P6a |
+| Medir de nuevo el tope de 16 KiB del cuerpo con los mensajes de WebAuthn | Plan de P5, sección 15b (aceptado por David) | P6a |
+| Prueba 13: el operador sin factor no usa nada de GEN-038 | Plan de P5, huecos de P5a (David, 2026-12-14) | P6b |
+| Prueba 60, caso «en acompañamiento» | Plan de P5, huecos de P5a | P6d (D-P6-8) |
+| Interbloqueo de la purga, caso (a), con acompañamientos reales | Plan de P5, 24.3 | P6d |
+| ASVS 7.4.3, 7.4.5, 7.5.1 y 7.5.2 | Plan de P5, tabla de ASVS | P6a, P6b, P6c |
+| Lista de sesiones y cierre de una tras reconfirmar | D-0008-1 (David, 2026-12-11) | P6b |
+| Aviso «tu contraseña cambió» y avisos del factor | P-PAN-38 (David, 2026-12-14 y 2026-12-15) | P6b, si existe el requisito (D-P6-9) |
+| Tope de avisos en vuelo antes de la bandeja; registro de la identidad rechazada; tope de avisos por persona | David, 2026-12-18; `docs/AMENAZAS.md`, filas del 2026-12-18 | P6-0 |
+| GRANT de `retos_webauthn`, `codigos_respaldo` y `concesiones_alta` (hoy cerradas a todos menos `labden_respaldo`) | `db/migraciones/0002_factores_y_enlaces.sql:2-5` | P6a |
+| Función que aplica el reinicio (T9 del plan de P3) | `docs/planes/cimientos-p3-base.md:69` | P6c |
+| Repetir con la función real la prueba que hoy simula el administrador del arnés | `docs/planes/cimientos-p3-base.md:601` | P6c |
+
+## 4. Estado de partida (inventario del 2026-12-18)
+
+**Ya existe en la base** (P3b):
+- columnas de cuenta `factor_reiniciado_en`, `protegido_suspendido_en` y `ultimo_factor_pasado_en` (`0001:20-22`);
+- `factores_totp` y `llaves_acceso` con permisos acotados para `labden_auth` (`0002:149-161`) y `tiene_factor()`
+  (`0002:100`);
+- `retos_webauthn`, `codigos_respaldo` y `concesiones_alta`, **sin ningún permiso** para `labden_auth` todavía;
+- `sesiones` con `estado_factor`, `factor_pasado_en` e `intentos_factor`, y el disparador de ADR-0008 §2.1: la
+  pendiente exige tener factor, como máximo 5 vivas y vence a los 10 minutos; el paso de pendiente a pasado y la
+  excepción del alta con un factor confirmado en la misma transacción (`0003:482-518`);
+- `sesion_vigente()`, `sesion_pendiente()` y `sesion_vigente_para_alta()` (`0003:240-300`);
+- `solicitudes_reinicio_factor` y `levantamientos_suspension` (`0004`); `protegido_vigente()` lee la marca de ACC-034 y
+  los levantamientos (`0005:137-141`), y `mis_permisos()` ya exige `pasado` efectivo para todo permiso con
+  `exige_segundo_factor`, el protegido y lo que llega por ser titular (`0005:178`);
+- `operaciones_criticas` (solo `crear_laboratorio`) y `sellos_reconfirmacion`, con `consumir_sello()`, que exige modo
+  normal y estado efectivo `pasado` (`0007:85`);
+- `solicitar_reinicio_factor()`, `cancelar_solicitud_reinicio()` y `laboratorios_de_sesion_pendiente()` (`0008`);
+- `enlaces.tipo` ya admite `acc033_primero`, `acc033` y `primera_alta` (`0002:34`), y `correos_de_cuenta.tipo` solo
+  `recuperacion` (`0015:21`).
+
+**Falta:** la función que confirma un alta y consume la concesión; la que aplica el reinicio; la que levanta la
+suspensión; la que cierra sesiones ajenas en un laboratorio; el comprobante; la función de obligación; las operaciones
+críticas de P6; los tipos de correo nuevos; las acciones del freno para el factor y el reinicio. **En el código no hay
+nada de factor, reconfirmación ni comprobante.**
+
+## 5. Partir P6 en cinco PR (propuesta del agente, decide David: D-P6-1)
+
+Como P5, un solo PR mezclaría dos bibliotecas nuevas, criptografía, cuatro migraciones y operaciones sobre otra
+persona. Cada parte con su rama, su PR, sus revisores, su prueba de punta a punta, y reversible sola.
+
+| Parte | Entra | Migración | Prueba de punta a punta que la cierra |
+|---|---|---|---|
+| **P6-0: pendientes de P5c** | Tope de avisos en vuelo **después** de anotar en la bandeja; registro sin datos de la identidad rechazada en `/interno/*`; tope de avisos por persona | ninguna (o 0017 si el tope por persona vive en la base, ver T0.3) | Una ráfaga de avisos de una persona no tapa el de otra y ninguno se pierde por el tope en vuelo |
+| **P6a: el propio factor** | `otpauth` y `@simplewebauthn/server`; secreto TOTP cifrado; pasar el factor (TOTP, llave, código); primera alta con enlace; cambiar y quitar; códigos de respaldo; freno del factor; tope por hora de pendientes | 0017 (o 0018) | Entrar con contraseña → `pendiente` → pasar TOTP → `pasado` con otro token; la `pendiente` ya no sirve; un código de respaldo sirve una vez |
+| **P6b: reconfirmación, comprobante y obligación** | Sello escrito por `labden_auth` tras verificar; comprobante emitido por la base; función de obligación de GEN-038; lista de sesiones y cierre tras reconfirmar; avisos de cuenta (si D-P6-9) | siguiente libre | Una operación crítica de prueba: sin sello se rechaza; con sello, el comprobante se emite una vez; el segundo uso se rechaza |
+| **P6c: operaciones sobre otra persona** | Solicitud y cancelación del reinicio desde la `pendiente`, con aviso al crearla; aplicar el reinicio con comprobante (§2.8, ACC-034 incluido); primer enlace de ACC-033; cerrar sesiones de una persona en un laboratorio; mandar el enlace de recuperación de otra persona; freno de pedir y cancelar | siguiente libre | Pedir reinicio en A → titular de A lo aplica con comprobante → la persona entra `sin_factor`, abre el enlace, da de alta otro factor; sus sesiones de B siguen y quedan degradadas |
+| **P6d: acompañamiento** (sin tareas ni pruebas hasta que David decida D-P6-8) | Entrar, renovar y salir del modo con reconfirmación; bitácora de inicio, fin y renovación; aviso al laboratorio | siguiente libre | El operador con factor entra en modo, solo lee, vence a los 15 minutos; sin factor no entra |
+
+Orden: P6-0 puede ir primero o en paralelo a la escritura de P6a (archivos distintos). P6a → P6b → P6c; P6d después de
+P6b. Cada migración toma el siguiente número libre **al crearla** (`AGENTS.md` §4).
+
+## 6. P6-0: pendientes de P5c (prueba primero)
+
+- **T0.1. Tope de avisos en vuelo después de anotar.** Hoy `apps/api/src/sesion/aviso-de-reutilizacion.ts:123` mira el
+  tope **antes** de entregar, y con el tope lleno registra el aviso como perdido. Con la bandeja de P5c, el aviso ya
+  queda anotado en la base por la función de la API (si la anotación ocurre antes del tope, nada se pierde: el vaciado
+  de `apps/auth` lo recoge). Cambio: anotar siempre y aplicar el tope solo a la **entrega inmediata** (el camino
+  rápido), **conservando el descarte por huella** (un mismo token no abre dos anotaciones a la vez) y **acotando las
+  anotaciones simultáneas** para no agotar el grupo de conexiones de `labden_app` (C-9). **Rojo esperado:** con el
+  tope lleno, el aviso número 101 no aparece en la bandeja; una ráfaga del mismo token no abre más de una anotación.
+- **T0.2. Registro de la identidad rechazada.** Un rechazo de identidad en `/interno/*` (token ausente, firma, emisor,
+  audiencia, vencimiento o cuenta fuera de la lista) deja una línea de registro técnico **sin el token, sin el correo
+  de la cuenta de servicio y sin cabeceras**: solo la ruta, el motivo de una lista cerrada y la hora. **Rojo esperado:**
+  la prueba de `packages/servidor/src/rutas-internas.prueba.ts` no encuentra la línea (el rechazo vive en
+  `packages/servidor/src/aplicacion.ts`). Comprueba además que la línea no lleva el token.
+- **T0.3. Tope de avisos por persona.** Una ráfaga de la misma persona no puede ocupar la bandeja ni el despachador.
+  Una reutilización **cierra todo lo de la persona** (`apps/auth/src/interno/reutilizacion.servicio.ts:3-4`), así que
+  un segundo aviso pendiente de la misma persona no agrega nada. Propuesta: **como máximo un aviso pendiente por
+  persona**. La bandeja de 0014 solo guarda `token_hash` y las fechas: hace falta una columna de persona, un índice
+  único parcial sobre las pendientes y **reemplazar `anotar_reutilizacion()`** en una migración nueva (que lea la
+  persona de `sesiones` por el hash, con `search_path` fijo y los mismos EXECUTE), con `ON CONFLICT DO NOTHING`
+  (C-10, F-4). **Decide David (D-P6-10).** **Rojo esperado:** 50 tokens retirados de **cadenas distintas de la misma
+  persona** dejan 50 filas.
+
+## 7. P6a: el propio factor
+
+- **T1. Bibliotecas.** `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0, **versión exacta**, instaladas con
+  `npm ci --ignore-scripts` (ADR-0008 §10). Antes de usarlas se lee la documentación de la versión instalada (en
+  `node_modules`), como pide `AGENTS.md` §2.11. Cada una vive envuelta en un solo módulo de `apps/auth`; una regla de
+  lint (`no-restricted-imports`) o una prueba falla si otro archivo las importa. Vectores del RFC 6238 para TOTP y las
+  respuestas de ejemplo de la biblioteca para WebAuthn.
+- **T2. Secreto TOTP cifrado** (ADR-0008 §1; D-0008-9). `aes-256-gcm` con nonce de 12 bytes, dato asociado (versión de
+  la llave, `totp`, id de la cuenta). Llavero por versiones en una variable nueva (`LABDEN_LLAVES_TOTP`, propuesta de
+  nombre y formato en D-P6-5), validada al arrancar; fila nueva en `docs/LISTA-ARRANQUE.md` («rechaza»: `apps/auth` no
+  arranca sin ella fuera de local). **Pruebas:** un secreto copiado a otra cuenta no descifra; una versión retirada no
+  descifra; el arranque falla con una llave corta.
+- **T3. Pasar el factor desde la `pendiente`.** Rutas `POST /auth/factor/totp`, `POST /auth/factor/llave/reto` y
+  `POST /auth/factor/llave`, `POST /auth/factor/codigo`. Cada una:
+  - saca a la persona de `sesion_pendiente()`, nunca del cuerpo;
+  - lleva el contador de la fila (`intentos_factor`, tope propuesto de 10) y el freno por cuenta del factor (sección 3
+    de ADR-0008; acción `segundo_factor` en `labden.intentos`, el nombre del ADR);
+  - TOTP: acepta solo un paso mayor que `ultimo_paso`, con un `UPDATE … WHERE (ultimo_paso IS NULL OR ultimo_paso <
+    $nuevo)` que toca una fila (dos peticiones con el mismo código no pasan las dos; el alta fija `ultimo_paso` con el
+    código que la confirma);
+  - llave: el reto es de un solo uso, atado a la sesión y al propósito, vence a los 5 minutos y se consume antes de
+    verificar; contador según ADR-0008 §1;
+  - código de respaldo: se consume en una sola sentencia atómica (ACC-031);
+  - al pasar: **crea una fila nueva `pasado` con otro token y borra la `pendiente`** (ADR-0008 §2.4; ASVS 7.2.4), y
+    escribe `ultimo_factor_pasado_en` en la misma sentencia que registra el paso (eso cierra las solicitudes de
+    reinicio abiertas, §2.3);
+  - bloquea la cuenta antes de escribir (B1; carrera con el reinicio de ADR-0008 §2.1, con su prueba de dos
+    transacciones).
+- **T4. Primera alta y alta tras reinicio** (ACC-036, ACC-033, D-0008-8, D-0008-12). Desde una sesión `sin_factor`:
+  pedir el enlace al correo (freno de GEN-033: uno cada 5 minutos), canjearlo (crea la concesión de alta atada a la
+  cadena de la sesión), dar de alta TOTP o llave y confirmarla. La confirmación la hace una **función nueva de
+  `labden_funciones`** que consume la concesión, pone `confirmado_en`, crea la fila `pasado` y **cierra las demás
+  sesiones** de la persona, todo en una transacción (ADR-0008 §2.1 y §2.5). El correo del enlace va por la bandeja de
+  P5c («guardar primero»), con un tipo nuevo (sección 10).
+- **T5. Cambiar y quitar factores; códigos nuevos** (ACC-036; ADR-0008 §2.5). Agregar un factor desde una sesión
+  `pasado` usa la **misma función de confirmar, en su segundo modo** (sin concesión, desde `pasado` efectiva; F-3):
+  `labden_auth` nunca recibe `UPDATE (confirmado_en)`. Exige una sesión `pasado` **en esa
+  sesión** (no una reconfirmación aparte: desviación 7.5.1 aceptada, D-0008-10). Quitar el último factor borra los
+  códigos, renueva la sesión como `sin_factor` y cierra las demás. Al cambiar un factor se **ofrece** cerrar las demás
+  (D-0008-2). Generar códigos nuevos borra los anteriores y los muestra una sola vez (10 de 120 bits, `sha256`).
+- **T6. Tope de filas `pendiente` por hora** (propuesta: 10 por cuenta y hora; ADR-0008 §2.4), con el mismo `429` y el
+  mismo cuerpo que un frenado (como la prueba 56 de P5).
+- **T7. Medir el cuerpo.** Medir el tamaño real de los mensajes de registro y verificación de una llave con las
+  respuestas de ejemplo de la biblioteca; si alguno pasa de 16 KiB, se le lleva la cifra a David antes de subir el
+  tope.
+
+## 8. P6b: reconfirmación, comprobante y obligación
+
+- **T8. Sello de reconfirmación** (GEN-039; ADR-0008 §7). Ruta `POST /auth/reconfirmar` con la operación y, si la
+  operación lo pide, el destino que la persona vio. `labden_auth` verifica a la persona **dentro de la cola de
+  cálculo** (contraseña) o con su factor (TOTP o llave; ver D-P6-3 sobre los códigos de respaldo) y escribe el sello
+  con el hash del destino y vencimiento corto (**D-P6-2**). No renueva el identificador (desviación 7.2.4 aceptada).
+  Freno **solo por sesión**, no por cuenta (ADR-0008 §3; C-2, F-2): un tercero con la contraseña no puede frenar las
+  reconfirmaciones del dueño desde su propia sesión.
+  - **Hueco a decidir (D-P6-4):** `consumir_sello()` exige estado efectivo `pasado`. Eso cubre a quien tiene factor,
+    pero no las acciones de cuenta de quien no lo tiene (por ejemplo, cerrar una de sus sesiones, GEN-041). O esas
+    acciones usan otro camino de sello para `sin_factor`, solo para operaciones de la propia cuenta, o no piden sello
+    sin factor.
+- **T9. Comprobante** (A4, A5; plan general P6). Tabla nueva con la operación, la persona que actúa, la persona destino,
+  el laboratorio, el hash del token de la sesión que lo pidió, vencimiento corto y `usado_en`. Lo emite una función de
+  `labden_funciones` que llama la API con la sesión de quien actúa: exige modo normal, **consume** un sello vigente de
+  esa sesión para esa operación y ese destino, el permiso de la operación en el laboratorio de la sesión y relación
+  activa del destino en ese laboratorio y, **para `reiniciar_factor`, una solicitud abierta** del destino en ese
+  laboratorio con la definición de D-ACC-19 (C-7, F-1). Respuestas separadas (F-5): sin el permiso, 403; destino
+  ajeno, suspendido, dado de baja o inexistente, 404; sin sello, el rechazo de reconfirmación; el sello **no se
+  consume** si falla el permiso o el destino. El permiso de las tres operaciones es el **permiso protegido**
+  (ACC-032, ACC-041, ACC-057). La tabla nace con `ENABLE` y `FORCE ROW LEVEL SECURITY` y políticas por rol, como el
+  sello (A3; C-6); su id es aleatorio, no `uuidv7`. `labden_auth` lo consume en la base por una función de
+  `labden_funciones` que **revalida** con la cuenta del destino bloqueada (relación activa, permiso de quien actúa,
+  solicitud abierta) y hace la acción y la bitácora **en la misma transacción** (A5; C-5). **Operación y destino salen del
+  comprobante, nunca de la petición** (GEN-122).
+- **T10. Función de obligación de GEN-038.** Función de lista cerrada de `labden_funciones`, ejecutable por
+  `labden_auth`: recibe la cuenta y responde solo «obligada» o «no obligada» (operador, titular del permiso protegido o
+  algún permiso de dinero de GEN-038 en algún laboratorio activo). No devuelve qué permiso ni en qué laboratorio. La usa
+  la entrada para decirle a una persona obligada sin factor que debe darlo de alta (ACC-030).
+- **T11. Lista de las propias sesiones** (GEN-041; D-0008-1; ASVS 7.5.2). Ruta que lista las sesiones de la persona:
+  agente de usuario resumido y hora, sin dirección ni lugar (D-AUD-9). Cerrar una o todas exige reconfirmar. La lista
+  nunca muestra el token ni su hash; el identificador de cada fila es su **`cadena_id`** (C-11, F-6). Cerrar la propia
+  sesión va por una función de `labden_funciones` que toma a la persona de `app.sesion`, lleva `persona_id` en el
+  `WHERE` y consume el sello de `cerrar_mis_sesiones`; con el identificador de otra persona responde 404 y no cierra
+  nada.
+  **Choque posible (D-P6-13):** ADR-0008 §9 (7.5.2) dice «dispositivo aproximado por agente de usuario», y D-AUD-9
+  (AUD-041) dice que el registro de la cuenta «no guarda ni muestra el dispositivo». Si D-AUD-9 alcanza a la lista de
+  sesiones, la lista muestra solo la hora de entrada y de último uso.
+- **T12. Avisos de la cuenta por correo** (P-PAN-38; D-0008-13). Por la bandeja de P5c, sin enlace y sin datos de
+  dispositivo (propuesta del guion 7). **Solo si existe el requisito en la SPEC** (D-P6-9); si no, T12 se aparta y P6b
+  sigue sin ella.
+
+## 9. P6c: operaciones sobre otra persona
+
+- **T13. Solicitud de reinicio y su cancelación** desde la `pendiente` (ADR-0008 §2.3; ACC-032). Las funciones de base ya
+  existen (`0008`); P6c pone las rutas, el freno de pedir y cancelar (**cancelar cuenta en el mismo freno que pedir**,
+  por cuenta y por origen, en la base: propuesta del plan general, P6) y el aviso al crearla (D-0008-13). **Prueba del
+  bucle** (requisito de David del 2026-12-12): muchas vueltas de pedir y cancelar (misma cuenta, también entre sus
+  laboratorios; mismo origen con cuentas distintas) llegan al tope y desde ahí no crecen las solicitudes ni la
+  bitácora ni salen avisos, también llamando al servicio directo.
+- **T14. Aplicar el reinicio** (ADR-0008 §2.8). La API pide el comprobante (operación `reiniciar_factor`) y lo manda a
+  una ruta interna nueva de `apps/auth` (`/interno/reiniciar-factor`). Una función de `labden_funciones` que consume el
+  comprobante, en una transacción: bloquea la cuenta, borra TOTP, llaves y códigos, pone `factor_reiniciado_en` con
+  `clock_timestamp()` después del bloqueo, marca la solicitud atendida, pone `protegido_suspendido_en` si la persona es
+  titular en cualquier laboratorio (ACC-034), y escribe la bitácora del laboratorio que reinicia y, en cada laboratorio
+  donde es titular, la suspensión sin decir dónde se pidió. Después: aviso a la persona y **primer enlace de ACC-033**
+  por la bandeja. La prueba de P3 que simula el reinicio con el administrador del arnés se repite con la función real.
+- **T15. Cerrar las sesiones de una persona en un laboratorio** (ACC-057; GEN-014; A1). Comprobante
+  `cerrar_sesiones`; **una sola función de `labden_funciones`** consume el comprobante, borra las sesiones de esa persona
+  con `laboratorio_id` de ese laboratorio (no las de otros) y escribe la bitácora, en la misma transacción (A5; C-5);
+  aviso a la persona sin nombrar sus otros laboratorios, con el freno de D-ACC-24 (un aviso cada 5 minutos). **Prueba:** la sesión en
+  B sigue y el token viejo de A no parece una reutilización (no cierra B).
+- **T16. Mandar el enlace de recuperación de otra persona** (ACC-041; GEN-040). Comprobante `mandar_recuperacion`; el
+  enlace va al correo de la persona por la bandeja; freno de GEN-033 (uno cada 5 minutos por cuenta) y el tope diario
+  por laboratorio de D-ACC-20; un enlace nuevo invalida los anteriores. Ninguna ruta recibe la contraseña de otro
+  (ACC-040).
+- **T17. Levantamiento de la suspensión de ACC-034** (D-P6-7): la función de base que lo inserta, con reconfirmación de
+  otro titular de ese laboratorio.
+
+## 10. Migraciones (números al crearlas; cada una aditiva y sola en su tema)
+
+| Parte | Qué agrega | Notas de seguridad de BD |
+|---|---|---|
+| P6-0 (si D-P6-10 elige la base) | Columna de persona en la bandeja de avisos, índice único parcial y reemplazo de `anotar_reutilizacion()` | `search_path` fijo y los mismos EXECUTE (C-10) |
+| P6a | GRANT mínimos de `retos_webauthn`, `codigos_respaldo` y `concesiones_alta` a `labden_auth`, **y los de `labden_funciones`** (INSERT y DELETE en `sesiones` para crear la `pasado` y cerrar las demás, consumir concesiones, borrar códigos; C-4); función de confirmar con dos modos (F-3); tipo de correo `alta_factor` en `correos_de_cuenta` **con columna `cadena_id`**, su permiso y un `CHECK` por tipo, porque `enlaces` exige la cadena en `primera_alta` y `acc033` (`0002:41`; C-3) | `SECURITY DEFINER` con `search_path` fijo y `REVOKE EXECUTE … FROM PUBLIC`; evidencia por los dos caminos |
+| P6b | Tabla de comprobantes con RLS y FORCE y políticas por rol (A3; C-6), funciones de emitir y consumir, función de obligación, operaciones críticas nuevas (`reiniciar_factor`, `cerrar_sesiones`, `mandar_recuperacion`, `cerrar_mis_sesiones`, `levantar_suspension`), tipos de correo de avisos (reemplazo del `CHECK` de `0015:21`) y sus `tipos_accion` de bitácora | Cada GRANT, política y tipo reservado, listado con su justificación (C-4) |
+| P6c | Funciones de aplicar el reinicio, cerrar sesiones en un laboratorio, mandar recuperación y levantar la suspensión (con política de INSERT en `levantamientos_suspension`, que tiene FORCE; C-4); freno de pedir y cancelar; dónde se cuenta el tope diario de ACC-041 por laboratorio (C-8) | Bloqueo `FOR UPDATE` literal de la cuenta primero (T14 del plan de P3; B1) |
+| P6d | Lo que pida el acompañamiento | — |
+
+**Orden de candados (C-12):** cuenta → fila de la bandeja → enlaces, como en P5. Consumir un comprobante: leerlo sin
+bloquear → bloquear la cuenta del destino → bloquear el comprobante con `FOR UPDATE` y revalidar. Las tablas nuevas
+(comprobantes, retos, concesiones, códigos) van después de la cuenta y entran en `TOCA_A_LA_PERSONA` de
+`pruebas/con-base/auth/candados.prueba.ts`, con pruebas de dos conexiones. La revisión experta
+(`docs/planes/revision-experta-postgres.md` §11) suma P6.
+
+## 11. Pruebas (prueba primero; `sb` sin base, `cb` con base)
+
+| # | Garantiza | Fuente | Tipo |
+|---|---|---|---|
+| P6-1 | TOTP con los vectores del RFC 6238; el mismo código no pasa dos veces, tampoco en paralelo | ADR-0008 §1; ACC-031 | sb, cb |
+| P6-2 | Un secreto copiado a otra cuenta o con una versión retirada no descifra; el arranque falla sin llavero | ADR-0008 §1; D-0008-9 | sb |
+| P6-3 | Pasar el factor crea otra fila `pasado` con otro token y la `pendiente` deja de servir | ADR-0008 §2.4; ASVS 7.2.4 | cb |
+| P6-4 | Cada código de respaldo sirve una sola vez, también en paralelo; generar nuevos invalida los anteriores | ACC-031, ACC-036 | cb |
+| P6-5 | Un reto de llave sirve una vez, vence a los 5 minutos y no sirve para otra sesión ni otro propósito; un contador que baja se rechaza y queda en la bitácora de la cuenta | ADR-0008 §1 | cb |
+| P6-6 | El contador de la fila y el freno del factor cortan a los 10 intentos sin revelar nada; el tope de 10 filas `pendiente` por hora responde igual que un frenado | ADR-0008 §2.4 y §3 | cb |
+| P6-7 | **Carrera:** pasar el factor y un reinicio a la vez no dejan una sesión `pasado` posterior al reinicio | ADR-0008 §2.1 | cb, dos transacciones |
+| P6-8 | Primera alta: sin enlace no hay alta; con enlace, la confirmación cierra las demás sesiones de la persona (también la de un tercero que solo tenía la contraseña) | ACC-036; D-0008-8 | cb |
+| P6-9 | Quitar el último factor borra los códigos, renueva como `sin_factor` y cierra las demás; dar otro de alta exige el enlace | ADR-0008 §2.5; D-0008-12 | cb |
+| P6-10 | **ACC-030 por la ruta real:** dar un permiso de dinero a alguien con sesión abierta sin factor; la acción se rechaza hasta que lo pasa | ACC-030; A8 | cb |
+| P6-11 | El operador sin factor no usa nada de GEN-038 (prueba 13 de P5) | GEN-038 | cb |
+| P6-12 | `labden_app` no puede escribir un sello; una acción crítica sin sello se rechaza; un sello usado no sirve para otra acción; dos acciones en paralelo no comparten un sello | GEN-039; ADR-0008 §7 | cb |
+| P6-13 | Un comprobante vencido, usado, de otra persona, de otra operación, de otro laboratorio o pedido desde acompañamiento se rechaza; operación y destino salen del comprobante aunque el cuerpo diga otra cosa | A4, A5; GEN-122 | cb |
+| P6-14 | La función de obligación responde solo «obligada» o «no», sin decir qué permiso ni dónde | GEN-038; ADR-0002 ronda 3 | cb |
+| P6-15 | La lista de sesiones no muestra tokens ni direcciones; cerrar una exige reconfirmar y no cierra otras | GEN-041; D-0008-1 | cb |
+| P6-16 | Bucle de pedir y cancelar el reinicio: al llegar al tope no crecen solicitudes, bitácora ni avisos, también llamando al servicio directo | Requisito de David, 2026-12-12 | cb |
+| P6-17 | **Reinicio de punta a punta:** en A, con comprobante; borra factores; la persona entra `sin_factor`; sus sesiones de B quedan degradadas; ACC-034 suspende el protegido en todos sus laboratorios y un levantamiento viejo no vale para un reinicio nuevo | ADR-0008 §2.8; ACC-032 a ACC-034 | cb |
+| P6-18 | `cerrar_sesiones` en A cierra las sesiones en A y no en B; el token viejo de A no cierra B como reutilización (la baja es de P8) | GEN-014; A1; ACC-057 | cb |
+| P6-19 | Mandar el enlace de recuperación de otro: freno de 5 minutos, tope diario por laboratorio y un enlace nuevo invalida los anteriores; ninguna ruta recibe la contraseña de otro | ACC-040, ACC-041 | cb |
+| P6-20 | Una ruta interna nueva sin identidad, o pedida por el reenvío del navegador, se rechaza; el rechazo deja su línea sin datos | Plan general P6; T0.2 | sb, cb |
+| P6-21 | Cada tabla y función nueva entra en la matriz de permisos y en la evidencia de BD; las migraciones aplican desde cero por los dos caminos | `AGENTS.md` §4 | cb |
+| P6-22 | Ningún registro técnico lleva secretos TOTP, códigos, retos, tokens ni correos | `AGENTS.md` §4 | cb |
+
+Cada fila de ASVS que la tabla de ADR-0008 §9 asigna a P6 cita su ID en su prueba.
+
+## 12. Números (todos propuesta del agente salvo que se diga)
+
+| Número | Valor propuesto | Fuente |
+|---|---|---|
+| Intentos de factor por fila `pendiente` | 10 | ADR-0008 §2.4 (propuesta) |
+| Filas `pendiente` nuevas por cuenta y hora | 10 | ADR-0008 §2.4 (propuesta) |
+| Vencimiento de la `pendiente` | 10 minutos | Ya en la base (`0003:518`) |
+| Reto de llave | 5 minutos | ADR-0008 §1 (propuesta) |
+| Alta sin confirmar | 10 minutos | ADR-0008 §1 (propuesta) |
+| Ventana de TOTP | ±1 paso de 30 s | ADR-0008 §1 |
+| Códigos de respaldo | 10 de 120 bits | ADR-0008 §1 |
+| Vencimiento del sello | **5 minutos** | D-P6-2 (ADR-0004: la ventana la confirma David) |
+| Vencimiento del comprobante | 2 minutos | Propuesta |
+| Enlace de alta (ACC-033, ACC-036) | 15 minutos; uno cada 5 minutos | GEN-036; ACC-033 (SPEC) |
+
+## 13. Decisiones para David
+
+| ID | Pregunta | Propuesta |
+|---|---|---|
+| D-P6-1 | ¿Se parte P6 en P6-0, P6a, P6b, P6c y P6d (sección 5)? | Sí |
+| D-P6-2 | ¿Cuánto vale un sello de reconfirmación? ADR-0004 dice «una sola acción» y que la ventana exacta la confirma David | 5 minutos y una sola acción |
+| D-P6-3 | ¿Un código de respaldo sirve para reconfirmar? Sirve para pasar el factor (ACC-031), pero reconfirmar con él lo gasta | No: reconfirma con TOTP, llave o, sin factor, la contraseña. Quien solo tiene códigos primero pasa uno al entrar |
+| D-P6-4 | Las acciones de la propia cuenta de quien **no** tiene factor (cerrar una de sus sesiones, GEN-041) no pueden usar `consumir_sello()`, que exige `pasado` | Un sello aparte, solo para operaciones de la propia cuenta, con la contraseña y en la sesión `sin_factor`; nunca para acciones sobre otra persona |
+| D-P6-5 | Nombre y formato del llavero del secreto TOTP | `LABDEN_LLAVES_TOTP`: lista de `versión:llave en base64` de 32 bytes, la última es la vigente; fila en `docs/LISTA-ARRANQUE.md` |
+| D-P6-6 | `rpID` y orígenes de WebAuthn: ¿de una variable nueva o del origen único ya configurado? | Del origen único del servidor (`LABDEN_ORIGEN`), nunca de cabeceras; en local, `localhost` |
+| D-P6-7 | El levantamiento de ACC-034 (la sección 1 lo saca de P6 «como ruta de ACC» hasta que se decida): ¿la función en P6c y la ruta en P8, o todo en P6c? (el plan general dice «P6 o P8, lo fija el plan») | Función y ruta en P6c, junto al reinicio que pone la marca: así nunca hay una marca sin forma de levantarla |
+| D-P6-8 | El modo acompañamiento (GEN-110, GEN-111): ¿en P6d o en un paso propio después de P8? P5 dejó para él la prueba 60 y el caso (a) del interbloqueo | P6d, solo entrar, renovar y salir con reconfirmación, bitácora y aviso; la bitácora de **cada consulta** se mide antes de prometerla |
+| D-P6-9 | El aviso «tu contraseña cambió» y los del factor (P-PAN-38) **no tienen requisito en la SPEC** y tienen cuatro preguntas abiertas en los pendientes de los carriles (¿la primera contraseña?, ¿al operador?, ¿freno?, ¿el reinicio hecho por otro?). ¿Se construyen en P6b una vez escrito el requisito, o se apartan? | Se escriben primero en el PR de pendientes de los carriles; P6b los construye si llegan a tiempo, si no, P6c |
+| D-P6-10 | Tope de avisos de reutilización por persona (T0.3; `docs/AMENAZAS.md`, fila del 2026-12-18). Por cadena no basta: una persona con muchas cadenas sigue llenando la bandeja. Por persona exige columna nueva y reemplazar `anotar_reutilizacion()` en una migración | Uno pendiente por **persona**, en la base, porque la reutilización ya cierra todo lo de la persona |
+| D-P6-11 | Los correos de alta de factor (ACC-033, ACC-036): ¿con los mismos 3 intentos (2 reintentos) que el de recuperación? Choca con D-NOT-11 («no se reintenta solo»), igual que el de recuperación (hallazgo del 2026-12-18) | Sí, iguales que el de recuperación, con la SPEC de NOT enmendada en el PR de pendientes |
+| D-P6-12 | ACC-035: el operador que pierde su factor no tiene camino. ¿Sigue así en la ola 1a? | Sigue pendiente; antes de staging hace falta una respuesta (pendiente de los carriles, parte B 6) |
+| D-P6-13 | ¿La lista de las propias sesiones muestra el agente de usuario resumido (ADR-0008 §9, 7.5.2), o D-AUD-9 («no guardar ni mostrar el dispositivo», AUD-041) también la alcanza? | Mostrar solo el tipo de navegador y de sistema, resumidos, porque la persona necesita reconocer su sesión para cerrarla; si D-AUD-9 la alcanza, solo las horas |
+| D-P6-14 | Reconfirmar con TOTP en el mismo paso de 30 s en que se entró se rechaza como reutilización. ¿Cuenta en el freno? (`auditor-fable`) | No cuenta; la respuesta pide esperar al siguiente código |
+| D-P6-15 | A6 pide comprobante, borrado de sesiones y baja en la misma transacción, y no es posible: son dos conexiones (`auditor-fable`). ¿Se acepta para P8 el orden emitir y confirmar → llamada interna → marcar la baja? | Sí; una sesión abierta en esa ventana queda como fila muerta sin daño (`0003:256-258`) |
+
+## 14. Riesgos y cómo se deshace
+
+- **Dos bibliotecas de un solo mantenedor** (ADR-0008 §10): versión fija, lockfile, `--ignore-scripts`, un módulo que
+  las envuelve, vectores de prueba y `revisor-seguridad` en cada subida de versión. Si una cae, se cambia el módulo
+  envoltorio.
+- **Una persona se queda fuera** si el alta o el reinicio fallan a la mitad: todo va en una transacción; la salida de la
+  persona es recuperar la contraseña, que no quita el factor (ASVS 6.4.3), o el reinicio por un titular.
+- **Llavero TOTP perdido:** los secretos no descifran y nadie pasa el TOTP; quedan las llaves y los códigos. El llavero
+  vive en Secret Manager (D8) con sus versiones; rotarlo es parte de la guía de staging.
+- **Sello o comprobante mal atados:** la prueba P6-13 recorre cada eje (persona, operación, laboratorio, sesión, modo,
+  vencimiento, uso).
+- **Cómo se deshace:** cada parte se revierte con un PR; las migraciones son aditivas y se corrigen con una nueva. Una
+  vez dados de alta factores reales, revertir P6a deja filas de `factores_totp` sin uso: inocuo, porque nadie puede
+  pasar de `pendiente` sin el código; las personas con factor quedarían en `pendiente` sin salida, así que **no se
+  revierte P6a con usuarios reales sin el OK de David**.
+
+## 15. Lo que no se pudo verificar al escribir el plan
+
+- La documentación de `otpauth` 9.6.0 y `@simplewebauthn/server` 14.2.0: se lee al instalarlas (T1), no se leyó hoy.
+- El tamaño de los mensajes de WebAuthn frente al tope de 16 KiB (T7).
+- Si la bitácora de «cada consulta» del acompañamiento cabe sin costo (D-P6-8).
+- ~~Si `tiene_permiso()` ya rechaza los permisos de GEN-038 sin factor~~: resuelto por las auditorías, `mis_permisos()`
+  ya lo exige (`0005:178`); P6-10 lo comprueba por la ruta.
+
+## 16. Nivel de riesgo y revisión
+
+Alto en todas las partes. Cada PR pasa por `revisor-spec`, `revisor-seguridad` (con SQL e índices) y `verificador`, y el
+código por `auditor-fable` como en P5. Tope de 3 rondas. OK de David por acción (push, PR y fusión).
+
+## 17. Registro de cambios de este plan
+
+- 2026-12-18: versión inicial, para `auditor-de-plan` y `auditor-fable`.
+- 2026-12-18: ronda 1 de `auditor-de-plan` (12 condiciones) y `auditor-fable` (8 condiciones; «Modelo: Fable 5.2
+  (claude-fable-5-2)»): **APROBADO CON CONDICIONES** los dos. Correcciones en T0.1, T0.2, T0.3, T3, T5, T8, T9, T11,
+  T15, las secciones 10 y 11 y D-P6-7 y D-P6-10; el resto, en la sección 18.
+
+## 18. Condiciones de las auditorías (ronda 1, 2026-12-18)
+
+`C-n` son de `auditor-de-plan`; `F-n`, de `auditor-fable`. Ninguna pide rediseñar. Las que coinciden se juntan.
+
+| Condición | Qué pide | Dónde queda | Cuándo |
+|---|---|---|---|
+| C-1, F-8 | Cada tarea con su prueba, su rojo esperado y su archivo en `test-results/rojos/`; pruebas de T12 y T17 | Tabla tarea → prueba → rojo esperado → archivo, que se escribe **antes de empezar cada parte** y entra en su PR | Antes de cada parte |
+| C-2, F-2 | Freno de la reconfirmación solo por sesión (ADR-0008 §3) | T8 (corregido) | P6b |
+| C-3 | La bandeja de correos lleva la cadena para los enlaces de alta | Sección 10, P6a (corregido); P6-8 prueba que el enlace pedido por el dueño no sirve en la sesión de un tercero | P6a |
+| F-3 | Confirmar un factor agregado desde `pasado` sin dar `UPDATE (confirmado_en)` a `labden_auth`: una función con dos modos, `confirmado_en = transaction_timestamp()`, prueba en la matriz y prueba de carrera de dos confirmaciones con la misma concesión | T5 y sección 10 (corregidos) | P6a |
+| C-4 | Listar cada GRANT, política y `tipos_accion` de `labden_funciones` | Sección 10 (corregida); el detalle por objeto va en cada PR con la evidencia de BD | Cada parte |
+| C-5 | Acción y bitácora en una sola función y transacción (A5) | T9 y T15 (corregidos); T16 igual | P6c |
+| C-6 | Comprobante con RLS y FORCE (A3) | T9 y sección 10 (corregidos) | P6b |
+| C-7, F-1 | El reinicio exige solicitud abierta al emitir y al consumir (ACC-032, D-ACC-19) | T9 (corregido). **Pruebas nuevas:** sin solicitud, vencida, cancelada, atendida, superada (la persona pasó su factor) y de otro laboratorio responden 404; cancelada o superada entre emitir y consumir no se aplica | P6b y P6c |
+| C-8, F-5, F-7 | Pruebas de la SPEC que faltan: 403 sin permiso y 404 desde otro laboratorio por cada operación; D-ACC-24 (un aviso cada 5 minutos, también crear, cancelar y volver a crear); ACC-034 responde igual sea o no titular en B y la bitácora de B no nombra a A; ACC-041 responde igual se mande o no el correo; ACC-036 rechaza alta y códigos nuevos desde una sesión que solo pasó la contraseña; dónde se cuenta el tope diario de ACC-041 | Se agregan a la tabla de la sección 11 al empezar P6b y P6c | P6b y P6c |
+| C-9 | T0.1 conserva el descarte por huella y acota las anotaciones simultáneas | T0.1 (corregido) | P6-0 |
+| C-10, F-4 | T0.3 por persona, con la migración real | T0.3, sección 10 y D-P6-10 (corregidos) | Antes de que David decida D-P6-10 |
+| C-11, F-6 | El identificador de la lista de sesiones y la prueba de otra persona | T11 (corregido) | P6b |
+| C-12 | Orden de candados con las tablas nuevas | Sección 10 (corregida) | Cada parte |
+
+**Recomendaciones que se adoptan** (no bloquean):
+- la acción del freno se llama `segundo_factor` (T3);
+- el primer código tras el alta (`ultimo_paso` nulo) tiene su prueba (T3);
+- la autoría de la entrada de ACC-034 en la bitácora de B es la propia persona, nunca el titular de A (GEN-006);
+- la función de obligación (T10) toma a la persona de la sesión, sin argumento, y lee `permisos.exige_segundo_factor` y
+  el permiso protegido, no una lista fija;
+- el reinicio borra las filas `pendiente` vivas de la persona y la emisión exige que la persona tenga factor;
+- al atender un reinicio, `apps/auth` vuelve a cero el contador `segundo_factor` de la cuenta (ADR-0008 §3);
+- la codificación del destino del sello se fija por operación en un solo lugar;
+- P6-10 da el permiso con el arnés, porque en P6 no hay ruta que dé permisos, y lo dice;
+- cada parte lista sus archivos en su PR.
+
+**Para decidir aparte** (van a David):
+- **A6 al pie de la letra no es posible** (D-P6-15): el comprobante que emite la API no lo ve `labden_auth`
+  hasta que se confirma, y son dos conexiones. El orden real para P8 sería: emitir y confirmar → llamada interna →
+  marcar la baja; una sesión abierta en esa ventana queda como fila muerta sin daño (`0003:256-258`). Queda como
+  decisión abierta para P8.
+- **TOTP al reconfirmar en el mismo paso de 30 s** (D-P6-14).
+
+**Riesgos del diseño ya aceptado que P6 vuelve reales** (`auditor-fable`; no son defectos del plan):
+- un titular de A que además tenga la contraseña de X puede crear la solicitud y atenderla, y con la contraseña sola
+  llegar a lo que X ve en B sin permisos de GEN-038; el control es el aviso al crear la solicitud (D-0008-13);
+- un único titular que pide su reinicio deja a su laboratorio sin permiso protegido utilizable hasta el rescate de la
+  ola 1b (ACC-034).
+
+**Segunda revisión recomendada por las dos auditorías:** una persona con experiencia en Postgres y en autenticación web
+revisa el SQL de P6b y P6c (orden de candados, permisos de `labden_funciones`) antes de staging, además de la revisión
+experta de D-0008-11.
