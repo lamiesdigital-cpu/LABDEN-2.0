@@ -4,7 +4,7 @@
   incorporadas en la sección 18. **David contestó D-P6-1 a D-P6-15 el 2026-12-18** (sección 13) y tomó cuatro
   decisiones nuevas que tocan P6 (sección 19). Lo que sigue marcado «propuesta» no está aceptado.
 - **Fecha:** 2026-12-18. **Hecho con:** skill `plan-por-pasos`.
-- **Base:** `origin/dev` en `0bdbaa6`, con P5 terminado (#75) y las migraciones 0001 a 0016 fusionadas. La siguiente
+- **Base:** `origin/dev` en `d8cd5da`, con P5 terminado (#75, #76) y las migraciones 0001 a 0016 fusionadas (comprobado el 2026-12-18). La siguiente
   libre es la **0017**.
 - **Nivel de riesgo:** alto. Toca autenticación, segundo factor, sesiones, permisos, aislamiento, migraciones,
   `package.json` y `package-lock.json` (dos bibliotecas con OK de David) y rutas internas.
@@ -55,7 +55,6 @@ de sesión.
 **No entra en P6:**
 - las rutas de ACC de personal, roles, invitaciones, suspensión y baja (P8). P6 deja las funciones y el comprobante que
   esas rutas usarán; la baja en sí, con su orden de A6, la construye P8.
-- el levantamiento de la suspensión de ACC-034 **como ruta de ACC**: ver D-P6-7.
 - la bitácora de **cada consulta** del modo acompañamiento: P6d la mide primero (D-P6-8); el modo no se usa con
   laboratorios reales hasta tenerla (fila de `docs/LISTA-ARRANQUE.md`, David, 2026-12-18).
 - el borrado de los datos de un paciente (GEN-131, regla provisional de David del 2026-12-18): necesita órdenes y
@@ -76,7 +75,7 @@ de sesión.
 - **P6-0 suma dos pruebas** (David, 2026-12-18): la del último intento del correo de recuperación comprueba además el
   evento `contrasena_recuperada` en el registro de la cuenta (`pruebas/con-base/auth/bandeja-de-correos.prueba.ts`,
   el `it.each` del canje), y la de una llamada interna a una ruta pública que podría inventar el origen ante el freno
-  (fila «abierta» de `docs/AMENAZAS.md`). Ver T0.4 y T0.5.
+  (fila «abierta» que entra en `docs/AMENAZAS.md` con el PR de pendientes de los carriles). Ver T0.4 y T0.5.
 - Estilo (`docs/reglas/estilo.md`): módulos por dominio con un archivo por papel; un módulo propio envuelve cada
   biblioteca (`totp.logica.ts`, `llaves.logica.ts`), para poder cambiarla sin tocar el resto (ADR-0008 §10).
 - `AGENTS.md` §3: lo que las fuentes callan no se inventa. Los números sin fuente son **propuesta** (sección 12) y los
@@ -129,7 +128,7 @@ suspensión; la que cierra sesiones ajenas en un laboratorio; el comprobante; la
 críticas de P6; los tipos de correo nuevos; las acciones del freno para el factor y el reinicio. **En el código no hay
 nada de factor, reconfirmación ni comprobante.**
 
-## 5. Partir P6 en cinco PR (propuesta del agente, decide David: D-P6-1)
+## 5. Partir P6 en cinco PR (aceptado por David el 2026-12-18: D-P6-1)
 
 Como P5, un solo PR mezclaría dos bibliotecas nuevas, criptografía, cuatro migraciones y operaciones sobre otra
 persona. Cada parte con su rama, su PR, sus revisores, su prueba de punta a punta, y reversible sola.
@@ -172,12 +171,14 @@ siguiente número libre **al crearla** (`AGENTS.md` §4).
 - **T0.4. Evento del último intento.** La prueba del canje tras cada intento de la bandeja (`it.each`) comprueba hoy
   el 200; se le suma que el canje deja `contrasena_recuperada` en el registro de la cuenta. **Rojo esperado:** con una
   mutación que no escribe el evento en ese camino, la prueba nueva falla (hoy solo lo detecta
-  `recuperacion.prueba.ts:260`). No cambia código de producción.
+  `recuperacion.prueba.ts:260`). No cambia código de producción: no hay código que escribir después de la prueba, así
+  que el rojo se demuestra con la mutación. **Se le dice a David** por si lo considera un desvío de «prueba primero».
 - **T0.5. Llamada interna que inventa el origen ante el freno.** Una llamada del servidor a una ruta pública (de la API
   a `apps/auth`, por ejemplo) no puede traer un origen elegido por quien llama para escapar del freno por origen. La
   prueba fija qué origen cuenta en ese caso. **Rojo esperado:** se escribe al empezar P6-0, después de leer cómo sale
-  hoy el origen del freno; si la prueba pasa en verde de entrada (el hueco no existe), se dice y la fila de
-  `docs/AMENAZAS.md` se cierra con esa evidencia.
+  hoy el origen del freno. Si el hueco existe, la prueba se ve en rojo antes de tocar código. Si pasa en verde de
+  entrada (el hueco no existe), no se escribe código, se demuestra con una mutación que la prueba lo detectaría, y la
+  fila de `docs/AMENAZAS.md` se cierra con esa evidencia y con el OK de David.
 
 ## 7. P6a: el propio factor
 
@@ -230,8 +231,9 @@ siguiente número libre **al crearla** (`AGENTS.md` §4).
 ## 8. P6b: reconfirmación, comprobante y obligación
 
 - **T8. Sello de reconfirmación** (GEN-039; ADR-0008 §7). Ruta `POST /auth/reconfirmar` con la operación y, si la
-  operación lo pide, el destino que la persona vio. `labden_auth` verifica a la persona **dentro de la cola de
-  cálculo** (contraseña) o con su factor (TOTP o llave; ver D-P6-3 sobre los códigos de respaldo) y escribe el sello
+  operación lo pide, el destino que la persona vio. `labden_auth` verifica a la persona con su factor si lo
+  tiene (TOTP o llave; ADR-0008 §7; ver D-P6-3) y, **solo si no tiene factor**, con la contraseña dentro de la cola de
+  cálculo y escribe el sello
   con el hash del destino y vencimiento corto (**D-P6-2**). No renueva el identificador (desviación 7.2.4 aceptada).
   Freno **solo por sesión**, no por cuenta (ADR-0008 §3; C-2, F-2): un tercero con la contraseña no puede frenar las
   reconfirmaciones del dueño desde su propia sesión.
@@ -242,7 +244,10 @@ siguiente número libre **al crearla** (`AGENTS.md` §4).
     solo para una **lista cerrada de operaciones de la propia cuenta** (en la base, como `operaciones_criticas`, con
     una columna que la marca; la lista inicial: `cerrar_mis_sesiones`). Ese sello **nunca** abre una acción sobre otra
     persona **ni emite un comprobante**: la emisión exige el sello de `consumir_sello()` y estado efectivo `pasado`.
-    Prueba P6-24.
+    **La base lo impone** (revisor-seguridad, ronda 1): el sello guarda con qué se reconfirmó; el disparador de
+    `INSERT` acepta un sello de contraseña solo si la operación está en la lista cerrada **y** la persona no tiene
+    factor (`tiene_factor()`); una función aparte lo consume en la sesión `sin_factor`, y `consumir_sello()` no lo
+    acepta. Prueba P6-24.
 - **T9. Comprobante** (A4, A5; plan general P6). Tabla nueva con la operación, la persona que actúa, la persona destino,
   el laboratorio, el hash del token de la sesión que lo pidió, vencimiento corto y `usado_en`. Lo emite una función de
   `labden_funciones` que llama la API con la sesión de quien actúa: exige modo normal, **consume** un sello vigente de
@@ -269,6 +274,9 @@ siguiente número libre **al crearla** (`AGENTS.md` §4).
   **D-P6-13 (David, 2026-12-18):** la lista muestra el navegador y el sistema **resumidos**, solo a la propia persona.
   Se guarda la **etiqueta resumida** (por ejemplo, «Firefox en Windows»), calculada al crear la sesión; **nunca el
   agente de usuario completo**, y la etiqueta no va a ninguna bitácora (D-AUD-9 sigue para el registro de la cuenta).
+  La etiqueta sale de una **tabla cerrada** (familia de navegador por sistema, más «Otro») y la base la valida con un
+  `CHECK` sobre `sesiones.agente_usuario` (hoy `text` libre, `0003:87`; la renovación la copia). La lista ayuda a
+  reconocer una sesión, no la autentica: quien tiene la contraseña puede imitar la etiqueta (nota para P10).
   Prueba P6-26.
 - **T12. Avisos de la cuenta por correo** (P-PAN-38; D-0008-13). Por la bandeja de P5c, sin enlace y sin datos de
   dispositivo (propuesta del guion 7). **D-P6-9 (David, 2026-12-18):** el requisito se escribe primero en el PR de
@@ -300,7 +308,11 @@ que decidan esas auditorías se agrega aquí antes de escribir las pruebas de P6
   por la bandeja. La prueba de P3 que simula el reinicio con el administrador del arnés se repite con la función real.
   - **Después del reinicio** (David, 2026-12-18; sección 19, punto 1): hasta dar de alta un factor nuevo con el enlace
     de ACC-033, la sesión de esa cuenta **solo sirve para pedir el enlace y dar de alta el factor**: ningún permiso,
-    en ningún laboratorio. Quien nunca tuvo factor no cambia. Prueba P6-27.
+    en ningún laboratorio. Quien nunca tuvo factor no cambia. Lectura del agente, la fija la enmienda auditada: la
+    marca la pone solo el reinicio de T14 y se levanta con el alta; quitar uno mismo su último factor (T5) no la pone.
+    La base la impone (reemplazo de `sesion_vigente()`, `mis_permisos()` y `tiene_permiso()`, listados en la sección
+    10). **Choque a resolver en la enmienda:** D-P6-4 deja a una sesión `sin_factor` cerrar sus sesiones con
+    contraseña; 19.1 dice «solo sirve para pedir el enlace y dar de alta el factor». Prueba P6-27.
   - **P-PAN-33** (David, 2026-12-18): un titular que pide el reinicio en su propio laboratorio, donde hay otro titular,
     se reinicia y su permiso protegido queda suspendido hasta que el otro titular lo levante (ADR-0008 §2.8). Entra en
     P6-17.
@@ -313,6 +325,8 @@ que decidan esas auditorías se agrega aquí antes de escribir las pruebas de P6
   enlace va al correo de la persona por la bandeja; freno de GEN-033 (uno cada 5 minutos por cuenta) y el tope diario
   por laboratorio de D-ACC-20; un enlace nuevo invalida los anteriores. Ninguna ruta recibe la contraseña de otro
   (ACC-040).
+- **Defensas nuevas en `docs/AMENAZAS.md`:** cada parte (P6-0 a P6d) agrega en su PR las filas de las fronteras que
+  cambia (rutas internas con efecto destructivo, sello, comprobante, acompañamiento).
 - **T17. Levantamiento de la suspensión de ACC-034** (D-P6-7, David, 2026-12-18: **función y ruta en P6c**): la
   función de base que lo inserta y su ruta, con reconfirmación y comprobante de otro titular de ese laboratorio.
 
@@ -322,11 +336,18 @@ que decidan esas auditorías se agrega aquí antes de escribir las pruebas de P6
   tener factor; vence a los 15 minutos; bitácora de inicio, renovación y fin; aviso de GEN-111 al laboratorio.
 - **T19. Qué lee el operador** (David, 2026-12-18; cierra el hueco provisional de P4): **todo lo que lee un
   administrador de ese laboratorio, por las mismas rutas de lectura, sin poder cambiar nada**, con cada consulta en la
-  bitácora y el aviso de GEN-111. El texto se escribe en la SPEC general (PR de pendientes de los carriles) y esta
+  bitácora (cuando T20 la confirme) y el aviso de GEN-111. **Pregunta a David antes de las auditorías de P6d**
+  (revisor-seguridad, ronda 1): los roles los edita cada laboratorio (GEN-012), así que «lo que lee un administrador»
+  se fija como una **lista cerrada de permisos de lectura del catálogo**, y David ve si incluye dinero (GEN-038) y
+  datos de pacientes y de personal. El texto se escribe en la SPEC general (PR de pendientes de los carriles) y esta
   sección pasa por `auditor-de-plan` y `auditor-fable` **antes de construir P6d**.
 - **T20. Bitácora de cada consulta:** se mide su costo con el criterio de la sección 2 antes de prometerla; el modo no
   se usa con laboratorios reales hasta tenerla (fila de `docs/LISTA-ARRANQUE.md`).
 - P5 dejó aquí la prueba 60 («en acompañamiento») y el caso (a) del interbloqueo de la purga.
+- **Pruebas de P6d** (se numeran al empezar P6d, P6-29 en adelante): cada escritura intentada por cada ruta y función
+  se rechaza en la base (políticas con `modo = 'normal'`); sin sello ni comprobante; sin cambio de laboratorio; el
+  vencimiento de 15 minutos se comprueba en cada consulta; la consulta se niega si la bitácora no la guarda (GEN-110);
+  ninguna lectura tiene efectos secundarios.
 
 ## 10. Migraciones (números al crearlas; cada una aditiva y sola en su tema)
 
@@ -338,11 +359,20 @@ que decidan esas auditorías se agrega aquí antes de escribir las pruebas de P6
 | P6c | Funciones de aplicar el reinicio, cerrar sesiones en un laboratorio, mandar recuperación y levantar la suspensión (con política de INSERT en `levantamientos_suspension`, que tiene FORCE; C-4); freno de pedir y cancelar; dónde se cuenta el tope diario de ACC-041 por laboratorio (C-8) | Bloqueo `FOR UPDATE` literal de la cuenta primero (T14 del plan de P3; B1) |
 | P6d | Lo que pida el acompañamiento | — |
 
+**Para todas las filas** (`AGENTS.md` §4; revisor-seguridad, ronda 1): toda función nueva fija su `search_path`; si
+es `SECURITY DEFINER`, además `REVOKE EXECUTE … FROM PUBLIC`; toda tabla nueva, `REVOKE ALL … FROM PUBLIC` y `GRANT`
+mínimo; las tablas con laboratorio, `ENABLE` y `FORCE ROW LEVEL SECURITY` con políticas `USING` y `WITH CHECK`, y
+`UPDATE` y `DELETE` con el predicado del laboratorio en el `WHERE`; se revisan los default privileges. Las tablas
+nuevas de vida corta (retos, concesiones, comprobantes, sellos) entran en la purga por lotes con `SKIP LOCKED` y llevan
+índice de vencimiento e índices de sus llaves foráneas, con `EXPLAIN ANALYZE` en el PR. Un solo reto de llave vivo
+por sesión, y pedirlo cuenta en el freno. P6c lista además el reemplazo de `sesion_vigente()`, `mis_permisos()` y
+`tiene_permiso()` que pida la enmienda de la sección 19.
+
 **Orden de candados (C-12):** cuenta → fila de la bandeja → enlaces, como en P5. Consumir un comprobante: leerlo sin
 bloquear → bloquear la cuenta del destino → bloquear el comprobante con `FOR UPDATE` y revalidar. Las tablas nuevas
 (comprobantes, retos, concesiones, códigos) van después de la cuenta y entran en `TOCA_A_LA_PERSONA` de
 `pruebas/con-base/auth/candados.prueba.ts`, con pruebas de dos conexiones. La revisión experta
-(`docs/planes/revision-experta-postgres.md` §11) suma P6.
+(`docs/planes/revision-experta-postgres.md` §12) suma P6b y P6c.
 
 ## 11. Pruebas (prueba primero; `sb` sin base, `cb` con base)
 
@@ -364,17 +394,17 @@ bloquear → bloquear la cuenta del destino → bloquear el comprobante con `FOR
 | P6-14 | La función de obligación responde solo «obligada» o «no», sin decir qué permiso ni dónde | GEN-038; ADR-0002 ronda 3 | cb |
 | P6-15 | La lista de sesiones no muestra tokens ni direcciones; cerrar una exige reconfirmar y no cierra otras | GEN-041; D-0008-1 | cb |
 | P6-16 | Bucle de pedir y cancelar el reinicio: al llegar al tope no crecen solicitudes, bitácora ni avisos, también llamando al servicio directo | Requisito de David, 2026-12-12 | cb |
-| P6-17 | **Reinicio de punta a punta:** en A, con comprobante; borra factores; la persona entra `sin_factor`; sus sesiones de B quedan degradadas; ACC-034 suspende el protegido en todos sus laboratorios y un levantamiento viejo no vale para un reinicio nuevo | ADR-0008 §2.8; ACC-032 a ACC-034 | cb |
+| P6-17 | **Reinicio de punta a punta:** en A, con comprobante; borra factores; la persona entra `sin_factor`; sus sesiones de B quedan degradadas; ACC-034 suspende el protegido en todos sus laboratorios y un levantamiento viejo no vale para un reinicio nuevo; **P-PAN-33:** un titular que pide el reinicio en su laboratorio, donde hay otro titular, queda reiniciado y con el protegido suspendido hasta que el otro lo levante | ADR-0008 §2.8; ACC-032 a ACC-034 | cb |
 | P6-18 | `cerrar_sesiones` en A cierra las sesiones en A y no en B; el token viejo de A no cierra B como reutilización (la baja es de P8) | GEN-014; A1; ACC-057 | cb |
 | P6-19 | Mandar el enlace de recuperación de otro: freno de 5 minutos, tope diario por laboratorio y un enlace nuevo invalida los anteriores; ninguna ruta recibe la contraseña de otro | ACC-040, ACC-041 | cb |
 | P6-20 | Una ruta interna nueva sin identidad, o pedida por el reenvío del navegador, se rechaza; el rechazo deja su línea sin datos | Plan general P6; T0.2 | sb, cb |
 | P6-21 | Cada tabla y función nueva entra en la matriz de permisos y en la evidencia de BD; las migraciones aplican desde cero por los dos caminos | `AGENTS.md` §4 | cb |
 | P6-22 | Ningún registro técnico lleva secretos TOTP, códigos, retos, tokens ni correos | `AGENTS.md` §4 | cb |
 | P6-23 | Quien entró con un código de respaldo puede dar de alta un factor nuevo; el código no sirve para reconfirmar | D-P6-3 (David, 2026-12-18) | cb |
-| P6-24 | El sello sin factor solo vale para la lista cerrada de operaciones de la propia cuenta; nunca abre una acción sobre otra persona ni emite un comprobante | D-P6-4 (David, 2026-12-18) | cb |
-| P6-25 | Reconfirmar con el código exacto del paso ya usado se rechaza sin contar en el freno; cualquier otro código fallido cuenta | D-P6-14 (David, 2026-12-18) | cb |
-| P6-26 | La lista guarda y muestra solo la etiqueta resumida, a la propia persona; el agente de usuario completo no se guarda y la etiqueta no está en ninguna bitácora | D-P6-13 (David, 2026-12-18); D-AUD-9 | cb |
-| P6-27 | Tras un reinicio hecho por otra persona, la sesión de esa cuenta solo pide el enlace y da de alta el factor: ningún permiso en ningún laboratorio hasta el alta; quien nunca tuvo factor no cambia | Enmienda de ACC-033 y ADR-0008 (David, 2026-12-18; sección 19) | cb |
+| P6-24 | El sello sin factor solo vale para la lista cerrada de operaciones de la propia cuenta; nunca abre una acción sobre otra persona ni emite un comprobante; un `INSERT` directo de `labden_auth` de ese sello para una persona con factor se rechaza; `consumir_sello()` no lo acepta en una sesión `pasado`; no sirve para una operación fuera de la lista | D-P6-4 (David, 2026-12-18) | cb |
+| P6-25 | Reconfirmar con el código exacto del paso ya usado se rechaza sin contar en el freno; cualquier otro código fallido cuenta, también los de los pasos vecinos; los intentos que no cuentan siguen contando en el tope por origen y en la cola | D-P6-14 (David, 2026-12-18) | cb |
+| P6-26 | La lista guarda y muestra solo la etiqueta resumida, a la propia persona; el agente de usuario completo no se guarda y la etiqueta no está en ninguna bitácora; un agente hostil (largo, con HTML o caracteres de control) termina en «Otro» | D-P6-13 (David, 2026-12-18); D-AUD-9 | cb |
+| P6-27 | Tras un reinicio hecho por otra persona, la sesión de esa cuenta solo pide el enlace y da de alta el factor: ningún permiso en ningún laboratorio hasta el alta, comprobado sobre **todas las rutas registradas** (denegar por defecto, también elegir laboratorio, leer datos propios y cambiar la contraseña, según fije la enmienda); quien nunca tuvo factor no cambia | Enmienda de ACC-033 y ADR-0008 (David, 2026-12-18; sección 19) | cb |
 | P6-28 | Los avisos de la cuenta: la primera contraseña no avisa; el operador solo por su cuenta; uno cada 5 minutos por cuenta y tipo; el reinicio hecho por otra persona avisa | D-P6-9, P-PAN-38 (David, 2026-12-18) | cb |
 
 Cada fila de ASVS que la tabla de ADR-0008 §9 asigna a P6 cita su ID en su prueba.
@@ -455,6 +485,12 @@ código por `auditor-fable` como en P5. Tope de 3 rondas. OK de David por acció
   estado, el alcance, la sección 5 (orden), T0.3, T5, T8, T11, T12, P6c (enmienda previa, T14 y T17), la sección 9b
   nueva (P6d), la sección 12 y las pruebas P6-23 a P6-28. P6-0 suma T0.4 y T0.5. La sección 9b pasa por las
   auditorías antes de construir P6d.
+- 2026-12-18: ronda 1 de `revisor-spec` (5 🟡) y `revisor-seguridad` (5 🟡), sin importantes. Corregidos: base
+  `d8cd5da`, la viñeta vieja de ACC-034 en «No entra», el título de la sección 5, T0.4 y T0.5 (cómo se ve su rojo),
+  T8 (contraseña solo sin factor), el sello sin factor impuesto en la base, la etiqueta de tabla cerrada, el criterio y
+  el choque de la sesión tras un reinicio, la lista cerrada de lectura del operador (pregunta a David), las pruebas de
+  P6d, los criterios de `AGENTS.md` §4 y la purga en la sección 10, la tarea de AMENAZAS, P-PAN-33 en P6-17 y la
+  referencia al §12 de la revisión experta.
 
 ## 18. Condiciones de las auditorías (ronda 1, 2026-12-18)
 
