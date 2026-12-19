@@ -15,7 +15,11 @@ import {
 import { cargarConfiguracionApi, crearAplicacionApi } from '../../../apps/api/src/aplicacion.ts';
 import { crearGrupo } from '../../../apps/api/src/datos/grupo.ts';
 import { ejecutorDe } from '../../../apps/api/src/datos/ejecutor-de-peticion.ts';
-import type { AvisoDeReutilizacion } from '../../../apps/api/src/sesion/aviso-de-reutilizacion.ts';
+import type {
+  AvisoDeReutilizacion,
+  Despachador,
+  OpcionesDespachador,
+} from '../../../apps/api/src/sesion/aviso-de-reutilizacion.ts';
 import { NOMBRE_COOKIE_SESION } from '../../../apps/api/src/sesion/cookie.ts';
 import type { BaseDePrueba } from './base.ts';
 import { urlDeCuenta } from './entorno.ts';
@@ -42,11 +46,19 @@ export interface OpcionesApi {
   enElManejador?: (pid: number) => Promise<void>;
   /** URL del grupo; por omisión, `labden_app` sobre la base de la prueba. */
   url?: string;
+  /** El camino rápido real (o `null`, solo bandeja) en lugar del puerto falso (pruebas 45 a 48). */
+  aviso?: AvisoDeReutilizacion | null;
+  /** Tiempos y reintentos del despachador (pruebas 46 y 47). */
+  despachador?: Omit<OpcionesDespachador, 'anotar'>;
 }
 
 export interface ApiDePrueba {
   grupo: pg.Pool;
+  /** El puerto falso; con `o.aviso` no se usa. */
   aviso: AvisoFalso;
+  despachador: Despachador;
+  /** Para servirla por HTTP (pruebas 45 y 46). */
+  fetch: (peticion: Request) => Response | Promise<Response>;
   lineas: string[];
   /** Veces que corrió el manejador de cada ruta de prueba. */
   corridas: Record<string, number>;
@@ -60,7 +72,11 @@ export interface ApiDePrueba {
 }
 
 export function levantarApi(base: BaseDePrueba, o: OpcionesApi = {}): ApiDePrueba {
-  const url = o.url ?? urlDeCuenta(base.entorno, 'labden_app', base.nombre);
+  return levantarApiEn(o.url ?? urlDeCuenta(base.entorno, 'labden_app', base.nombre), o);
+}
+
+/** Lo mismo sin la base de la prueba: solo con la URL del grupo (el proceso hijo de la prueba 46). */
+export function levantarApiEn(url: string, o: OpcionesApi = {}): ApiDePrueba {
   const secreto = randomBytes(32).toString('base64url');
   const config = cargarConfiguracionApi({
     LABDEN_ORIGEN: ORIGEN,
@@ -171,9 +187,10 @@ export function levantarApi(base: BaseDePrueba, o: OpcionesApi = {}): ApiDePrueb
     });
   };
 
-  const { app } = crearAplicacionApi(config, {
+  const { app, despachador } = crearAplicacionApi(config, {
     grupo,
-    aviso,
+    aviso: o.aviso === undefined ? aviso : o.aviso,
+    ...(o.despachador ? { despachador: o.despachador } : {}),
     salidaRegistro: { info: guardar, warn: guardar, error: guardar },
     rutasDePrueba,
     ...(o.entrePasos ? { entrePasos: o.entrePasos } : {}),
@@ -182,6 +199,8 @@ export function levantarApi(base: BaseDePrueba, o: OpcionesApi = {}): ApiDePrueb
   return {
     grupo,
     aviso,
+    despachador,
+    fetch: (peticion) => app.fetch(peticion),
     lineas,
     corridas,
     erroresTardios,

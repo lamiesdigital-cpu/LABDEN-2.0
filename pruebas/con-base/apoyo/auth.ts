@@ -13,6 +13,7 @@ import {
 } from '../../../apps/auth/src/aplicacion.ts';
 import { hashearContrasena, verificarContrasena } from '../../../apps/auth/src/contrasenas/contrasenas.logica.ts';
 import type { ResultadoFiltradas } from '../../../apps/auth/src/contrasenas/filtradas.ts';
+import { crearBandejaDeCorreos, type BandejaDeCorreos } from '../../../apps/auth/src/correo/correo.servicio.ts';
 import { crearGrupoAuth } from '../../../apps/auth/src/datos/grupo.ts';
 import type { Ejecutor } from '../../../apps/auth/src/datos/transaccion.ts';
 import { hashDeToken } from '../../../apps/auth/src/sesion/sesion.logica.ts';
@@ -34,6 +35,8 @@ export interface OpcionesAuth {
   antesDeVerificar?: (origen: string) => Promise<void>;
   secretoAntifalsificacion?: string;
   secretoFreno?: string;
+  /** Clave compartida de la ruta interna (solo local; ADR-0008 §3.1). Por omisión, una al azar. */
+  claveInterna?: string;
   /** Guarda el trabajo de fuera de la respuesta sin correrlo hasta `esperarTrabajoPendiente` (prueba 25, D-P5-10). */
   retenerTrabajo?: boolean;
   /** El puerto de correo; por omisión un buzón en memoria (`auth.buzon`). */
@@ -60,6 +63,10 @@ export interface PeticionAuth {
 
 export interface AuthDePrueba {
   grupo: pg.Pool;
+  /** Para servirlo por HTTP (pruebas 45 y 46). */
+  fetch: (peticion: Request) => Response | Promise<Response>;
+  /** La bandeja de correos de cuenta de esta instancia (pruebas 66 a 71). */
+  bandeja: BandejaDeCorreos;
   lineas: string[];
   /** Sentencias enviadas a la base desde que se levantó (o desde el último `reiniciarCuentas`). */
   consultas: { n: number; textos: string[] };
@@ -72,7 +79,10 @@ export interface AuthDePrueba {
   buzon: CorreoFalsoLocal;
   secretoAntifalsificacion: string;
   secretoFreno: string;
+  claveInterna: string;
   pedir(ruta: string, p?: PeticionAuth): Promise<Response>;
+  /** POST a una ruta interna como lo manda la API: sin Origin ni antifalsificación, con la clave dada (o ninguna). */
+  pedirInterno(ruta: string, cuerpo: unknown, clave?: string | null): Promise<Response>;
   /** Corre trabajo pendiente de fuera de la respuesta (registro del fallo, cierre por reutilización). */
   esperarTrabajoPendiente(): Promise<void>;
   reiniciarCuentas(): void;
@@ -95,6 +105,7 @@ export function cookieDeSesion(r: Response): string | undefined {
 export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePrueba {
   const secretoAntifalsificacion = o.secretoAntifalsificacion ?? randomBytes(32).toString('base64url');
   const secretoFreno = o.secretoFreno ?? randomBytes(32).toString('base64url');
+  const claveInterna = o.claveInterna ?? randomBytes(32).toString('base64url');
   const buzon = new CorreoFalsoLocal();
   const hashes = { n: 0 };
   const abiertasAlHashear: number[] = [];
@@ -105,6 +116,7 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
     LABDEN_SECRETO_FRENO: secretoFreno,
     LABDEN_BD_AUTH_URL: urlDeCuenta(base.entorno, 'labden_auth', base.nombre),
     LABDEN_SALTOS_CONFIABLES: '1',
+    LABDEN_INTERNO_CLAVE: claveInterna,
   };
   if (o.freno) {
     entorno['LABDEN_FRENO_INTERVALO_MS'] = String(o.freno.intervaloMs);
@@ -141,10 +153,16 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
   const correrRetenidos = () => {
     for (const t of retenidos.splice(0)) pendientes.push(t());
   };
+  const bandeja = crearBandejaDeCorreos({
+    grupo,
+    correo: o.correo ?? buzon,
+    origenPublico: ORIGEN_AUTH,
+    registro: crearRegistro('AUTH', salidaRegistro),
+  });
   const dependencias: DependenciasAuth = {
     grupo,
     salidaRegistro,
-    correo: o.correo ?? buzon,
+    bandeja,
     filtradas: o.filtradas ?? (() => Promise.resolve('limpia')),
     contrasenas: {
       async hashear(texto) {
@@ -211,6 +229,8 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
 
   return {
     grupo,
+    fetch: (peticion) => app.fetch(peticion),
+    bandeja,
     lineas,
     consultas,
     argon2,
@@ -219,7 +239,14 @@ export function levantarAuth(base: BaseDePrueba, o: OpcionesAuth = {}): AuthDePr
     buzon,
     secretoAntifalsificacion,
     secretoFreno,
+    claveInterna,
     pedir,
+    pedirInterno: async (ruta, cuerpo, clave = claveInterna) =>
+      app.request(ruta, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(clave ? { authorization: `Bearer ${clave}` } : {}) },
+        body: JSON.stringify(cuerpo),
+      }),
     async esperarTrabajoPendiente() {
       correrRetenidos();
       while (pendientes.length > 0) await Promise.allSettled(pendientes.splice(0));

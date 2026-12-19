@@ -27,6 +27,22 @@ export const codigoDe = (e: unknown) => {
   return typeof codigo === 'string' ? codigo : undefined;
 };
 
+/**
+ * GEN-042, en una transacción ya abierta: si el hash es de un identificador retirado **fuera** de la gracia, bloquea la
+ * cuenta de esa persona (B1), borra todas sus sesiones y deja `cierre_por_reutilizacion`. Vuelve a mirar después del
+ * bloqueo: si otra transacción ya cerró todo, no hace nada y no repite el evento (idempotente). Lo usan las rutas con
+ * cookie, la ruta interna y el vaciado de la bandeja (plan de P5, sección 6).
+ */
+export async function cerrarSiReutilizada(e: Ejecutor, tokenHash: Buffer): Promise<boolean> {
+  const persona = await personaDeRetiradaFueraDeGracia(e, tokenHash);
+  if (!persona) return false;
+  await bloquearCuenta(e, persona);
+  if ((await personaDeRetiradaFueraDeGracia(e, tokenHash)) !== persona) return false;
+  await borrarSesionesDePersona(e, persona);
+  await registrarEvento(e, persona, 'cierre_por_reutilizacion');
+  return true;
+}
+
 export type Presentada<T> =
   { tipo: 'ok'; valor: T } | { tipo: 'sin_sesion'; reutilizada: boolean } | { tipo: 'no_encontrado' };
 
@@ -61,15 +77,9 @@ export function crearApoyoDeSesion(d: {
 
   /** GEN-042 en las rutas con cookie: cierra todo lo de la persona y deja el evento, fuera de la respuesta. */
   const cerrarPorReutilizacion = (tokenHash: Buffer) => {
-    fuera('cierre por reutilización', () =>
-      enTransaccion(d.grupo, async (e) => {
-        const persona = await personaDeRetiradaFueraDeGracia(e, tokenHash);
-        if (!persona) return;
-        await bloquearCuenta(e, persona);
-        await borrarSesionesDePersona(e, persona);
-        await registrarEvento(e, persona, 'cierre_por_reutilizacion');
-      }),
-    );
+    fuera('cierre por reutilización', async () => {
+      await enTransaccion(d.grupo, (e) => cerrarSiReutilizada(e, tokenHash));
+    });
   };
 
   /**

@@ -140,6 +140,9 @@ describe('31 pedir recuperación (GEN-032, GEN-033 b, GEN-036; F3 y P4)', () => 
     expect([r1.status, r2.status]).toEqual([202, 202]);
     expect(await r1.text()).toBe(await r2.text());
     await auth.esperarTrabajoPendiente();
+    // Los dos trabajos retenidos corren a la vez: si el segundo tiene tomada la cuenta, el camino rápido del primero se
+    // la salta (24.1) y lo manda el vaciado en la vuelta siguiente, que aquí se corre a mano.
+    await auth.bandeja.vaciar();
     expect(auth.buzon.enviados().length - antes).toBe(1);
     expect(await eventos(ID.ana, 'recuperacion_pedida')).toBeGreaterThanOrEqual(1);
   });
@@ -399,20 +402,29 @@ describe('39 la página del enlace (ADR-0008 §4)', () => {
   });
 });
 
+// Prueba 40, cambiada a propósito en P5c (plan de P5, 24.5): con «guardar primero» el intento fallido sí escribe su
+// enlace, pero lo deja sin servir al cerrar; la garantía para la persona es la misma: si el correo no sale, no queda
+// enlace que sirva ni evento. Los reintentos están en `bandeja-de-correos.prueba.ts` (68).
+const enlacesQueSirven = (persona: string) =>
+  contar(
+    base.admin,
+    `SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1 AND tipo = 'recuperacion' AND usado_en IS NULL
+        AND vence > clock_timestamp()`,
+    [persona],
+  );
+
 describe('40 el correo nunca registra su contenido ni su destinatario (D7)', () => {
   it('ni al enviar ni cuando el envío falla', async () => {
     const roto: PuertoCorreo = { enviar: () => Promise.reject(new Error('el proveedor no respondió')) };
     const fallido = levantarAuth(base, { correo: roto });
     try {
       await envejecerEnlaces(ID.beto, 6);
-      const enlacesAntes = await contar(base.admin, 'SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1', [ID.beto]);
+      await base.admin.query('DELETE FROM labden.correos_de_cuenta WHERE cuenta_id = $1', [ID.beto]);
       const pedidasAntes = await eventos(ID.beto, 'recuperacion_pedida');
       expect((await fallido.pedir('/auth/recuperar', { cuerpo: { correo: 'beto@ejemplo.test' } })).status).toBe(202);
       await fallido.esperarTrabajoPendiente();
-      // NOT-011: tras un envío fallido no queda enlace ni evento (se deshace con la transacción).
-      expect(await contar(base.admin, 'SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1', [ID.beto])).toBe(
-        enlacesAntes,
-      );
+      // Tras un envío fallido no queda enlace que sirva ni evento.
+      expect(await enlacesQueSirven(ID.beto)).toBe(0);
       expect(await eventos(ID.beto, 'recuperacion_pedida')).toBe(pedidasAntes);
       const texto = fallido.lineas.join('\n');
       expect(texto).toMatch(/correo de recuperación/);
@@ -425,21 +437,19 @@ describe('40 el correo nunca registra su contenido ni su destinatario (D7)', () 
   });
 
   it(
-    'un correo que no responde en 8 s se da por fallido y tampoco deja enlace ni evento',
+    'un correo que no responde en 8 s se da por fallido y tampoco deja enlace que sirva ni evento',
     { timeout: 30_000 },
     async () => {
       const mudo: PuertoCorreo = { enviar: () => new Promise<void>(() => undefined) };
       const callado = levantarAuth(base, { correo: mudo });
       try {
         await envejecerEnlaces(ID.beto, 6);
-        const enlacesAntes = await contar(base.admin, 'SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1', [ID.beto]);
+        await base.admin.query('DELETE FROM labden.correos_de_cuenta WHERE cuenta_id = $1', [ID.beto]);
         const inicio = performance.now();
         expect((await callado.pedir('/auth/recuperar', { cuerpo: { correo: 'beto@ejemplo.test' } })).status).toBe(202);
         await callado.esperarTrabajoPendiente();
         expect(performance.now() - inicio).toBeGreaterThanOrEqual(7900);
-        expect(await contar(base.admin, 'SELECT 1 FROM labden.enlaces WHERE cuenta_id = $1', [ID.beto])).toBe(
-          enlacesAntes,
-        );
+        expect(await enlacesQueSirven(ID.beto)).toBe(0);
         expect(callado.lineas.join('\n')).toMatch(/correo de recuperación/);
       } finally {
         await callado.cerrar();

@@ -11,6 +11,10 @@
 // - correo (P5b, NOT-017): en local va a un archivo propio (`LABDEN_CORREO_ARCHIVO`, por omisión
 //   `~/.labden/correo-local/correos.jsonl`, el mismo de la instalación); fuera de local, mientras no haya proveedor
 //   (D7, plan de despliegue), no sale ningún correo y cada intento se registra como fallido, sin datos.
+// - identidad de la ruta interna (P5c; ADR-0008 §3.1, §5 y §6): `LABDEN_INTERNO_CLAVE` (clave compartida) solo en
+//   local, y fuera de local el servicio no arranca con ella; fuera de local son obligatorias la audiencia
+//   (`LABDEN_INTERNO_AUDIENCIA`, la URL de este servicio) y la lista cerrada de cuentas de servicio
+//   (`LABDEN_INTERNO_CUENTAS`, correos separados por comas) que pueden llamar.
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { bodyLimit } from 'hono/body-limit';
@@ -24,6 +28,7 @@ import {
   VARIABLES_DE_LABDEN_APP,
 } from '@labden/config';
 import { CorreoEnArchivoLocal, type PuertoCorreo } from '@labden/correo';
+import { crearBandejaDeCorreos, type BandejaDeCorreos } from './correo/correo.servicio.ts';
 import { crearAplicacion, type SalidaRegistro } from '@labden/servidor';
 import {
   crearColaDeCalculo,
@@ -37,6 +42,9 @@ import { crearRevisionDeFiltradas, type RevisionDeFiltradas } from './contrasena
 import { rutasDeCuenta } from './cuenta/cuenta.rutas.ts';
 import { crearServicioDeCuenta } from './cuenta/cuenta.servicio.ts';
 import { crearFrenoDeOrigen } from './freno/freno.servicio.ts';
+import { crearVerificadorDeIdentidad } from './interno/identidad.ts';
+import { rutasInternas } from './interno/interno.rutas.ts';
+import { crearServicioDeReutilizacion } from './interno/reutilizacion.servicio.ts';
 import { rutasDeInvitacion } from './invitacion/invitacion.rutas.ts';
 import { crearServicioDeInvitacion } from './invitacion/invitacion.servicio.ts';
 import { rutasDePaginas } from './paginas/paginas.rutas.ts';
@@ -73,10 +81,26 @@ export const esquemaConfiguracionAuth = z.object({
   LABDEN_FRENO_INTERVALO_MS: entero(1).optional(),
   LABDEN_FRENO_RETRASO_MAXIMO_MS: entero(1).optional(),
   LABDEN_CORREO_ARCHIVO: z.string().min(1).optional(),
+  LABDEN_INTERNO_CLAVE: secretoFuerte().optional(),
+  LABDEN_INTERNO_AUDIENCIA: z.url({ protocol: /^https$/ }).optional(),
+  LABDEN_INTERNO_CUENTAS: z
+    .string()
+    .transform((x) => x.split(',').map((c) => c.trim()))
+    .pipe(z.array(z.email()).min(1))
+    .optional(),
 });
 type Variables = z.infer<typeof esquemaConfiguracionAuth>;
-export type ConfiguracionAuth = Omit<Variables, 'LABDEN_FRENO_INTERVALO_MS' | 'LABDEN_FRENO_RETRASO_MAXIMO_MS'> & {
+export type ConfiguracionAuth = Omit<
+  Variables,
+  | 'LABDEN_FRENO_INTERVALO_MS'
+  | 'LABDEN_FRENO_RETRASO_MAXIMO_MS'
+  | 'LABDEN_INTERNO_CLAVE'
+  | 'LABDEN_INTERNO_AUDIENCIA'
+  | 'LABDEN_INTERNO_CUENTAS'
+> & {
   local: boolean;
+  /** Identidad de quien llama a la ruta interna (identidad.ts). */
+  interno: { claveLocal?: string; audiencia: string; cuentas: string[] };
   freno: { intervaloMs: number; retrasoMaximoMs: number };
   cola: { tamano: number; esperaMaximaMs: number; cupoPorOrigen: number };
 };
@@ -105,16 +129,37 @@ export function cargarConfiguracionAuth(entorno: Record<string, string | undefin
     intervaloMs: v.LABDEN_FRENO_INTERVALO_MS ?? INTERVALO_DEL_TURNO_MS,
     retrasoMaximoMs: v.LABDEN_FRENO_RETRASO_MAXIMO_MS ?? RETRASO_MAXIMO_DEL_TURNO_MS,
   };
+  if (!local && v.LABDEN_INTERNO_CLAVE !== undefined) {
+    problemas.push('LABDEN_INTERNO_CLAVE: la clave compartida solo se acepta con LABDEN_ENTORNO=local');
+  }
+  if (!local && v.LABDEN_INTERNO_AUDIENCIA === undefined) {
+    problemas.push('LABDEN_INTERNO_AUDIENCIA: fuera de local hace falta la audiencia de la ruta interna');
+  }
+  if (!local && v.LABDEN_INTERNO_CUENTAS === undefined) {
+    problemas.push('LABDEN_INTERNO_CUENTAS: fuera de local hace falta la lista de cuentas de servicio');
+  }
   if (freno.intervaloMs > freno.retrasoMaximoMs) {
     problemas.push('LABDEN_FRENO_INTERVALO_MS: no puede ser mayor que LABDEN_FRENO_RETRASO_MAXIMO_MS');
   }
   if (problemas.length > 0) {
     throw new ErrorDeConfiguracion(`Configuración inválida, la aplicación no arranca. ${problemas.join('; ')}`);
   }
-  const { LABDEN_FRENO_INTERVALO_MS: _i, LABDEN_FRENO_RETRASO_MAXIMO_MS: _r, ...resto } = v;
+  const {
+    LABDEN_FRENO_INTERVALO_MS: _i,
+    LABDEN_FRENO_RETRASO_MAXIMO_MS: _r,
+    LABDEN_INTERNO_CLAVE: claveLocal,
+    LABDEN_INTERNO_AUDIENCIA: audiencia,
+    LABDEN_INTERNO_CUENTAS: cuentas,
+    ...resto
+  } = v;
   return {
     ...resto,
     local,
+    interno: {
+      ...(local && claveLocal ? { claveLocal } : {}),
+      audiencia: audiencia ?? '',
+      cuentas: cuentas ?? [],
+    },
     freno,
     cola: { tamano: v.LABDEN_COLA_CALCULOS, esperaMaximaMs: ESPERA_MAXIMA_EN_COLA_MS, cupoPorOrigen: CUPO_POR_ORIGEN },
   };
@@ -137,12 +182,21 @@ export interface DependenciasAuth {
   espera?: { porDireccion?: number; global?: number };
   /** Puerto de correo; por omisión, el archivo local en local y ninguno fuera (NOT-017). */
   correo?: PuertoCorreo;
+  /**
+   * La bandeja de correos de cuenta (P5c, 24.1). El arranque la crea para correr también su vaciado periódico; si
+   * falta, se crea con el puerto de correo.
+   */
+  bandeja?: BandejaDeCorreos;
   /** Revisión de filtradas; por omisión la real (T13). Las pruebas la cambian para no salir a la red. */
   filtradas?: RevisionDeFiltradas;
 }
 
-/** Fuera de local, mientras no haya proveedor (D7), ningún correo sale: el intento falla y se registra sin datos. */
+/**
+ * Fuera de local, mientras no haya proveedor (D7), ningún correo sale: el puerto se declara no disponible y el pedido
+ * no escribe nada (plan de P5, 24.1, punto 7); si aun así se le pide, falla.
+ */
 export const correoSinProveedor: PuertoCorreo = {
+  disponible: false,
   enviar: () => Promise.reject(new Error('no hay proveedor de correo fuera de local (D7)')),
 };
 
@@ -160,12 +214,24 @@ const contrasenasReales: PuertoContrasenas = {
 };
 
 export function crearAplicacionAuth(config: ConfiguracionAuth, dependencias: DependenciasAuth = {}) {
+  let alRechazar: (codigo: string) => void = () => undefined;
+  const identidad = crearVerificadorDeIdentidad({
+    local: config.local,
+    ...config.interno,
+    alRechazar: (codigo) => {
+      alRechazar(codigo);
+    },
+  });
   const { app, ruta, intermedio, registro } = crearAplicacion({
     modulo: 'AUTH',
     origenPermitido: config.LABDEN_ORIGEN,
     secretoAntifalsificacion: config.LABDEN_SECRETO_ANTIFALSIFICACION,
+    identidadInterna: (c) => identidad(c.req.header('authorization')),
     ...(dependencias.salidaRegistro ? { salidaRegistro: dependencias.salidaRegistro } : {}),
   });
+  alRechazar = (codigo) => {
+    registro.warn('identidad interna rechazada', { codigo });
+  };
   // Ningún cuerpo de más de 16 KiB llega a memoria (ronda 1 de revisión): 413 por el manejador central.
   app.use(
     intermedio(
@@ -218,13 +284,20 @@ export function crearAplicacionAuth(config: ConfiguracionAuth, dependencias: Dep
       cola,
       contrasenas,
       filtradas,
-      correo: dependencias.correo ?? correoPorOmision(config),
-      origenPublico: config.LABDEN_ORIGEN,
+      bandeja:
+        dependencias.bandeja ??
+        crearBandejaDeCorreos({
+          grupo,
+          correo: dependencias.correo ?? correoPorOmision(config),
+          origenPublico: config.LABDEN_ORIGEN,
+          registro,
+        }),
       apoyo,
     });
     rutasDeCuenta(ruta, { servicio: cuenta, ...comunes });
     const invitacion = crearServicioDeInvitacion({ grupo, freno, cola, contrasenas, filtradas, apoyo });
     rutasDeInvitacion(ruta, { servicio: invitacion, ...comunes });
+    rutasInternas(ruta, { servicio: crearServicioDeReutilizacion({ grupo }) });
   }
   return app;
 }

@@ -372,3 +372,24 @@ quién revisa y cuándo: plan de P5, registro del 2026-12-15 (B1) y sección 24.
 | Decisión | Qué se le pregunta |
 |---|---|
 | **Orden único de candados** (arreglo de B1 en P5b; código: `bloquearCuenta` y `bloquearCuentaDelToken` en `apps/auth/src/sesion/sesion.repositorio.ts`). Toda transacción que crea, renueva o borra sesiones, o que cambia la credencial de una persona que ya existe, bloquea primero la fila de esa persona en `labden.cuentas` (`FOR UPDATE`); el disparador de 0003 toma el mismo candado al insertar una sesión. Corre en READ COMMITTED con `lock_timeout` de 5 s para `labden_auth`. La purga lo respeta con `SKIP LOCKED` si la prueba 74 confirma el interbloqueo | ¿El orden cubre todas las transacciones que tocan sesiones o credenciales, también las de la API y las funciones `SECURITY DEFINER`? ¿Quedan órdenes inversos escondidos en disparadores o llaves foráneas (la bitácora del fin de acompañamiento, `renovada_de … ON DELETE SET NULL`, el `FOR KEY SHARE` de las llaves foráneas frente al `FOR UPDATE`)? ¿Basta con READ COMMITTED y este candado frente a una renovación simultánea, o hace falta otro nivel de aislamiento? ¿El `lock_timeout` de 5 s y el 500 que hoy sale de `40P01` y `55P03` son razonables? ¿Saltarse con `SKIP LOCKED` las cuentas ocupadas puede dejar sin purgar filas para siempre? |
+
+**Añadido en P5c (2026-12-16; plan de P5, 24.3, 24.6 y 24.8).** Lo que P5c construyó y quien revise el orden único de
+candados debe ver también:
+
+- **La prueba 74 confirmó el interbloqueo** de la purga con los borrados de sesiones (`40P01` en los casos a, b y d,
+  con la versión de P5b). El arreglo: el lote elige con `JOIN` a `cuentas … FOR NO KEY UPDATE OF c SKIP LOCKED` y
+  borra en la misma sentencia (un CTE), solo las filas elegidas y con su predicado de vencimiento
+  (`apps/auth/src/purga/purga.repositorio.ts`, `borrarLoteDeSesiones`). `hastaVaciar` cuenta las elegidas.
+- **Lotes nuevos de la purga** (0016): enlaces vencidos hace más de 24 h y filas terminadas de la bandeja de correos,
+  con `FOR UPDATE SKIP LOCKED` en la subconsulta y sin tomar la cuenta. El caso (c) depende de que cada transacción de
+  `apps/auth` toque una sola fila de `enlaces` o las de una sola persona con su cuenta tomada; si P6 marca varias, se
+  revisa.
+- **La bandeja de correos de cuenta** (0015; `apps/auth/src/correo/`): tomar bloquea la cuenta con `FOR UPDATE SKIP
+  LOCKED` y después la fila; mandar va sin transacción; cerrar bloquea la cuenta con espera y solo actúa sobre su
+  propia toma (`intentos` igual al que tomó). ¿Puede un cierre tardío, una toma vencida o dos instancias del vaciado
+  mandar el mismo intento dos veces o dejar un enlace que sirva sin correo? ¿El plazo de 30 s de la toma cubre el tope
+  de 8 s del correo más el `lock_timeout` del cierre?
+- **Cambiar la contraseña revisa la sesión antes de la cola** (excepción a ADR-0008 §3, punto 4, David 2026-12-16):
+  la reserva del contador por sesión se devuelve en una transacción aparte si la cola responde 503
+  (`devolverReservaDeSesion`, en `apps/auth/src/freno/freno.repositorio.ts`). ¿La devolución relativa (resta uno y
+  quita la espera solo si es la que puso esa reserva) es correcta con dos cambios simultáneos de la misma sesión?

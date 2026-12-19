@@ -1,6 +1,6 @@
 // Capa de datos de la API contra Postgres real (plan de P4, sección 6): la API levantada en el mismo proceso, conectada
 // como `labden_app` (sin BYPASSRLS), con las rutas de prueba de T10. Pruebas 1 a 8, 10, 12, 14, 15 y 19 a 25.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { levantarApi, nuevoToken, type ApiDePrueba } from '../apoyo/api.ts';
 import { crearBase, type BaseDePrueba } from '../apoyo/base.ts';
 import { contar, valor } from '../apoyo/comprobar.ts';
@@ -299,6 +299,11 @@ describe('prueba 12: identificador retirado (GEN-042, D-P4-1)', () => {
     await retirarHace(retirada, '1 minute');
     const antes = api.aviso.llamadas.length;
     const r = await api.pedir('/prueba/laboratorios', { token: retirada });
+    // P5c: el despachador anota la bandeja antes de llamar; se espera la llamada antes de la siguiente petición para
+    // que el conteo de conexiones no incluya la de esa otra petición.
+    await vi.waitFor(() => {
+      expect(api.aviso.llamadas.length).toBeGreaterThan(antes);
+    });
     const inventado = await api.pedir('/prueba/laboratorios', { token: nuevoToken() });
     expect(r.status).toBe(401);
     expect(await r.text()).toBe(await inventado.text());

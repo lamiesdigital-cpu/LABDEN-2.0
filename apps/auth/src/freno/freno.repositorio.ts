@@ -29,7 +29,12 @@ const ms = (n: number) => MS.replace('%', String(n));
 
 export type ReservaDeOrigen =
   { tipo: 'reservada'; fallos: number; esperaMs: number } | { tipo: 'sin_turno'; segundos: number };
-export type ReservaDeCuenta = { tipo: 'reservada'; fallos: number } | { tipo: 'en_espera'; segundos: number };
+/**
+ * `esperaHasta`: la espera que fijó esta reserva (texto de la base, para compararla exacta), o `null` si no fijó
+ * ninguna. Sirve para devolverla sin pisar una que haya fijado otra petición (24.4).
+ */
+export type ReservaDeCuenta =
+  { tipo: 'reservada'; fallos: number; esperaHasta: string | null } | { tipo: 'en_espera'; segundos: number };
 
 export async function reservarOrigen(
   e: Ejecutor,
@@ -68,7 +73,7 @@ export async function reservarCuenta(
   const nuevos = 'CASE WHEN i.vence <= clock_timestamp() THEN 1 ELSE i.fallos + 1 END';
   const hastaCuando = `CASE WHEN ${nuevos} >= $3 THEN clock_timestamp()
       + least(interval '15 minutes', interval '15 seconds' * power(2, least(${nuevos} - $3, 6))) END`;
-  const [fila] = await e.consultar<{ fallos: number }>(
+  const [fila] = await e.consultar<{ fallos: number; espera_hasta: string | null }>(
     `INSERT INTO labden.intentos AS i (accion, tipo_clave, clave_hash, fallos, espera_hasta, vence)
      VALUES ($1, $4, $2, 1, NULL, clock_timestamp() + interval '${VIGENCIA_POR_CUENTA}')
      ON CONFLICT (accion, tipo_clave, clave_hash) DO UPDATE SET
@@ -76,10 +81,10 @@ export async function reservarCuenta(
        espera_hasta = ${hastaCuando},
        vence = coalesce(${hastaCuando}, clock_timestamp()) + interval '${VIGENCIA_POR_CUENTA}'
      WHERE i.vence <= clock_timestamp() OR i.espera_hasta IS NULL OR i.espera_hasta <= clock_timestamp()
-     RETURNING i.fallos`,
+     RETURNING i.fallos, i.espera_hasta::text AS espera_hasta`,
     [accion, clave, TOPE_POR_CUENTA, tipo],
   );
-  if (fila) return { tipo: 'reservada', fallos: fila.fallos };
+  if (fila) return { tipo: 'reservada', fallos: fila.fallos, esperaHasta: fila.espera_hasta };
   const [espera] = await e.consultar<{ segundos: number }>(
     `SELECT greatest(1, ceil(extract(epoch FROM espera_hasta - clock_timestamp())))::int AS segundos
        FROM labden.intentos WHERE accion = $1 AND tipo_clave = $3 AND clave_hash = $2`,
@@ -133,5 +138,25 @@ export async function devolverOrigen(e: Ejecutor, accion: AccionDelFreno, origen
     `UPDATE labden.intentos SET fallos = greatest(0, fallos - $3)
       WHERE accion = $1 AND tipo_clave = 'origen' AND clave_hash = $2`,
     [accion, origen, cuanto],
+  );
+}
+
+/**
+ * Devuelve la reserva de la sesión al cambiar la contraseña cuando no hubo lugar en la cola (503; plan de P5, 24.4;
+ * excepción a ADR-0008 §3, punto 4, de David, 2026-12-16). Relativa y atómica sobre la fila: el contador baja en 1
+ * (restaurar el valor leído al reservar borraría los fallos de una petición paralela; revisor-seguridad 1) y la espera
+ * vuelve a nulo solo si es exactamente la que fijó esta reserva. Antes de una reserva que pasa, la espera era nula o
+ * ya había vencido, así que nulo equivale a lo que había.
+ */
+export async function devolverReservaDeSesion(
+  e: Ejecutor,
+  clave: Buffer,
+  reserva: { esperaHasta: string | null },
+): Promise<void> {
+  await e.consultar(
+    `UPDATE labden.intentos SET fallos = greatest(0, fallos - 1),
+       espera_hasta = CASE WHEN espera_hasta = $2::timestamptz THEN NULL ELSE espera_hasta END
+      WHERE accion = 'cambiar_contrasena' AND tipo_clave = 'sesion' AND clave_hash = $1`,
+    [clave, reserva.esperaHasta],
   );
 }

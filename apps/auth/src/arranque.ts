@@ -6,10 +6,12 @@ import os from 'node:os';
 import { serve } from '@hono/node-server';
 import { ErrorDeConfiguracion } from '@labden/config';
 import { crearRegistro } from '@labden/servidor';
-import { cargarConfiguracionAuth, crearAplicacionAuth } from './aplicacion.ts';
+import { cargarConfiguracionAuth, correoPorOmision, crearAplicacionAuth } from './aplicacion.ts';
 import { motivosDeHilosYMemoria } from './contrasenas/cola-de-calculo.ts';
 import { argon2Disponible, prepararHashDeRelleno } from './contrasenas/contrasenas.logica.ts';
+import { crearBandejaDeCorreos, INTERVALO_DE_LOS_CORREOS_MS } from './correo/correo.servicio.ts';
 import { comprobarConexionAuth, crearGrupoAuth } from './datos/grupo.ts';
+import { INTERVALO_DE_LA_BANDEJA_MS, vaciarBandejaDeAvisos } from './interno/reutilizacion.servicio.ts';
 import { INTERVALO_DE_PURGA_MS, purgarVencidos } from './purga/purga.servicio.ts';
 
 /** Memoria que puede usar el proceso: el límite del contenedor o, si no hay (0), la del equipo (lectura del agente). */
@@ -33,7 +35,13 @@ try {
   );
   await comprobarConexionAuth(grupo, config.local);
   await prepararHashDeRelleno();
-  serve({ fetch: crearAplicacionAuth(config, { grupo }).fetch, port: config.LABDEN_PUERTO }, (info) => {
+  const bandeja = crearBandejaDeCorreos({
+    grupo,
+    correo: correoPorOmision(config),
+    origenPublico: config.LABDEN_ORIGEN,
+    registro,
+  });
+  serve({ fetch: crearAplicacionAuth(config, { grupo, bandeja }).fetch, port: config.LABDEN_PUERTO }, (info) => {
     console.info(`[AUTH] escuchando en el puerto ${String(info.port)}`);
   });
   // T9: la purga corre en el servicio; con escala a cero no corre (sección 12 del plan de P5).
@@ -42,6 +50,20 @@ try {
       registro.error('la purga falló', { tipo: e instanceof Error ? e.name : 'desconocido' });
     });
   }, INTERVALO_DE_PURGA_MS).unref();
+  // GEN-042 (D-P5-1): vacía la bandeja de avisos que anotó la API; con escala a cero tampoco corre (sección 6).
+  setInterval(() => {
+    vaciarBandejaDeAvisos(grupo).catch((e: unknown) => {
+      registro.error('el vaciado de la bandeja de avisos falló', { tipo: e instanceof Error ? e.name : 'desconocido' });
+    });
+  }, INTERVALO_DE_LA_BANDEJA_MS).unref();
+  // P5c (24.1): reintenta los correos de cuenta pendientes; con escala a cero tampoco corre (24.1, punto 9).
+  setInterval(() => {
+    bandeja.vaciar().catch((e: unknown) => {
+      registro.error('el vaciado de la bandeja de correos falló', {
+        tipo: e instanceof Error ? e.name : 'desconocido',
+      });
+    });
+  }, INTERVALO_DE_LOS_CORREOS_MS).unref();
 } catch (e) {
   if (e instanceof ErrorDeConfiguracion) {
     console.error(`[AUTH] ${e.message}`);

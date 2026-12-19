@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ErrorDeConfiguracion } from '@labden/config';
-import { cargarConfiguracionApi, crearAplicacionApi } from './aplicacion.ts';
+import { avisoPorConfiguracion, cargarConfiguracionApi, crearAplicacionApi } from './aplicacion.ts';
 import type { GrupoDeConexiones } from './datos/con-sesion.ts';
 import { avisoNoConfigurado } from './sesion/aviso-de-reutilizacion.ts';
 
@@ -128,5 +128,32 @@ describe('prueba 9 (sin base): la API se niega a arrancar con una URL de base qu
     expect(o.ssl).toEqual({ rejectUnauthorized: true, ca: 'PEM', servername: '10.1.2.3' });
     expect(o).not.toHaveProperty('connectionString');
     expect(opcionesDelGrupo({ url: local(''), local: true }).ssl).toBe(false);
+  });
+});
+
+// Prueba 43 en la API (plan de P5; ADR-0008 §3.1): la clave compartida del aviso solo vale en local, y sin URL o sin
+// clave no hay camino rápido (los avisos van solo por la bandeja).
+describe('prueba 43: la clave compartida del aviso solo en local', () => {
+  const INTERNA = randomBytes(32).toString('base64url');
+  const FUERA = {
+    LABDEN_ORIGEN: 'https://labden.test',
+    LABDEN_SECRETO_ANTIFALSIFICACION: randomBytes(32).toString('base64url'),
+    LABDEN_BD_APP_URL: `postgres://labden_app:${CLAVE}@bd.labden.test:5432/labden`,
+    LABDEN_BD_CA: '-----BEGIN CERTIFICATE-----',
+    LABDEN_AUTH_INTERNO_URL: 'https://auth.interno.labden.test',
+  };
+
+  it('fuera de local no arranca con la clave compartida', () => {
+    expect(() => cargarConfiguracionApi({ ...FUERA, LABDEN_INTERNO_CLAVE: INTERNA })).toThrow(/LABDEN_INTERNO_CLAVE/);
+  });
+
+  it('en local con URL y clave hay camino rápido; sin alguna de las dos, o fuera de local, no', () => {
+    const conTodo = { ...ENTORNO, LABDEN_AUTH_INTERNO_URL: 'http://127.0.0.1:4100', LABDEN_INTERNO_CLAVE: INTERNA };
+    expect(avisoPorConfiguracion(cargarConfiguracionApi(conTodo))).not.toBeNull();
+    const { LABDEN_INTERNO_CLAVE: _c, ...sinClave } = conTodo;
+    expect(avisoPorConfiguracion(cargarConfiguracionApi(sinClave))).toBeNull();
+    const { LABDEN_AUTH_INTERNO_URL: _u, ...sinUrl } = conTodo;
+    expect(avisoPorConfiguracion(cargarConfiguracionApi(sinUrl))).toBeNull();
+    expect(avisoPorConfiguracion(cargarConfiguracionApi(FUERA))).toBeNull();
   });
 });
