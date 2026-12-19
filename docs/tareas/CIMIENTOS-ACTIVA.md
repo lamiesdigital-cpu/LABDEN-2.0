@@ -198,8 +198,10 @@
   - no partir el PR;
   - tres recomendaciones van a P6 (en `docs/AMENAZAS.md` como «pendiente, P6»): el tope de avisos antes de la
     bandeja, el registro de la identidad rechazada y el tope por persona;
-  - el token de Google y el correo de la cuenta de servicio, y `pgaudit` con la clase de escritura, quedan como
-    obligatorios antes de abrir staging (plan de staging, sección 7).
+  - en el plan de staging (sección 7) hay dos obligatorios con plazos distintos:
+    - `pgaudit` con la clase de escritura: antes de abrir staging (O1);
+    - el token de Google verificado contra Google, con el correo de la cuenta de servicio: antes de recibir
+      tráfico (O2).
 - **Encontrado al cerrar:**
   - la prueba que citaba NOT-011 cambió con «guardar primero» y la cita se fue (NOT baja de 2 a 1 en `docs/AVANCE.md`);
   - D-NOT-11 («un correo con enlace que no se entregó no se reintenta solo») choca con los 3 intentos que decidió
