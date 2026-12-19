@@ -181,3 +181,35 @@
 - **Siguiente:** la lista de pendientes de los carriles en lenguaje llano para David (incluye #53 y #66); la enmienda
   del plan para P5c con lo que se suma, auditada por `auditor-de-plan` y `auditor-fable`, antes de construir.
 - **Relevo:** en curso por la sesión principal.
+
+### P5c fusionado · 2026-12-18
+- **Hecho:** P5c fusionado en `dev` como 0bdbaa6 (#75), con el OK de David por acción. Migraciones 0014 a 0016; la
+  siguiente libre es la 0017. CI barato de la corrida 50430997156 en verde y leído completo: lint, tipos, build,
+  308 pruebas y gitleaks sin fugas en 283 commits. El pre-push corrió 605 pruebas con base, ninguna omitida. El árbol
+  fusionado es idéntico al del commit 27a714e, que se probó. Revisión en 3 rondas por revisor, sin importantes
+  abiertos. `auditor-fable` dio APROBADO CON CONDICIONES, que se cumplieron con las decisiones de David.
+- **Decisiones de David (2026-12-18):**
+  - la excepción de cambiar se queda: las cifras «no cambian»;
+  - la próxima medición compara el p50 y la mediana de al menos 5 pares alternos;
+  - el último intento sin cierre prevalece sobre 24.1, y la prueba 68 queda como está;
+  - 3 intentos (2 reintentos);
+  - la ventana de 24 h, OK;
+  - desvío de prueba primero solo para P5c (pruebas 45 a 48); en P6 no hay excepción;
+  - no partir el PR;
+  - tres recomendaciones van a P6 (en `docs/AMENAZAS.md` como «pendiente, P6»): el tope de avisos antes de la
+    bandeja, el registro de la identidad rechazada y el tope por persona;
+  - en el plan de staging (sección 7) hay dos obligatorios con plazos distintos:
+    - `pgaudit` con la clase de escritura: antes de abrir staging (O1);
+    - el token de Google verificado contra Google, con el correo de la cuenta de servicio: antes de recibir
+      tráfico (O2).
+- **Encontrado al cerrar:**
+  - la prueba que citaba NOT-011 cambió con «guardar primero» y la cita se fue (NOT baja de 2 a 1 en `docs/AVANCE.md`);
+  - D-NOT-11 («un correo con enlace que no se entregó no se reintenta solo») choca con los 3 intentos que decidió
+    David el 2026-12-16;
+  - la prueba de la retoma final mira el canje (200) pero no el evento `contrasena_recuperada`, que se comprueba en
+    `recuperacion.prueba.ts`.
+
+  Las tres cosas van a David.
+- **Siguiente:** el plan de P6 (segundo factor, reconfirmación y comprobantes), con los pendientes de arriba, auditado
+  por `auditor-de-plan` y `auditor-fable` antes de construir.
+- **Relevo:** en curso por la sesión principal.
