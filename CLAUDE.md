@@ -22,6 +22,10 @@ Las reglas del repositorio son las de `AGENTS.md`, comunes a Claude y Codex; se 
   `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` en este repo para que valga el modelo de cada archivo (David, 2026-12-10).
 - **Procesos externos** (`claude -p`, scripts o CI que lancen a Claude): siempre con `--model` explícito, `sonnet` por
   defecto y Fable solo para `auditor-fable`. El modelo de las sesiones interactivas lo elige David (David, 2026-12-10).
+- **Quien lanza `auditor-fable` pasa siempre el modelo explícito** (`fable` en la herramienta de subagentes; `--model`
+  en un proceso externo). El subagente solo se da por Fable si su ambiente trae el identificador exacto
+  `claude-fable-5-2`; si no, responde «NO EJECUTADO» y dice qué identificador vio (David, 2026-12-19). La regla
+  vale para toda skill o sesión que lo lance, la nombre o no.
 - La auditoría del plan (`AGENTS.md` §2) se lanza con el subagente `auditor-de-plan`, en contexto limpio; nunca la hace
   la misma sesión que escribió el plan.
 - Los ganchos de `.claude/settings.json` (verificar al terminar, vigilar mapas, bloquear secretos y hechos antes de editar)
