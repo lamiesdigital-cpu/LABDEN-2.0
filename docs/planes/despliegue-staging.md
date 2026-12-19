@@ -1253,6 +1253,15 @@ S5. El token de identidad de la API es código de P5c. Las mediciones 13 a 18 so
 | S10 | El simulacro recupera la instancia borrada; se anotan pérdida y duración | No aplica |
 | S11 | El primer operador de un ambiente real recibe su enlace por el camino que decida David, sin que el enlace quede en un archivo ni en un registro; en local todo sigue igual | La que fije su plan, según la respuesta a P-STG-5 |
 
+### Obligatorio antes de abrir staging (David, 2026-12-18)
+
+Ninguna de estas filas se da por cumplida con decirla: cada una se comprueba en S6 y su evidencia va en el PR de S7.
+
+| # | Qué | Cuándo | Por qué |
+|---|---|---|---|
+| O1 | `pgaudit` encendido con la clase de escritura (`pgaudit.log` con `write`, además de `ddl` y `role`; sección 4.3), comprobado con `SHOW` y `pg_db_role_setting` | Al crear la instancia, antes de abrir staging | Desde la migración 0016 los enlaces vencidos se borran a las 24 h: un enlace insertado a mano por `labden_dueno` solo se detecta en esos registros (`docs/AMENAZAS.md`, filas del 2026-12-11 y del 2026-12-16) |
+| O2 | El token de identidad de Google de `/interno/*` se verifica contra Google (firma con sus llaves públicas, emisor, audiencia y vencimiento), no solo contra las llaves de prueba; y la lista cerrada lleva el correo de la cuenta de servicio de la API (sección 4.7) | **Antes de recibir tráfico** | En P5c las pruebas firman con llaves propias: la verificación contra Google no se ha probado. Sin el correo correcto, todo aviso de reutilización (GEN-042) se rechaza |
+
 ### Resumen de contexto por paso (para una sesión nueva)
 
 **S1 — ADR de conexión y cuentas.** La fila 6 de `docs/LISTA-ARRANQUE.md` dejó juntas dos decisiones: cómo se conecta
@@ -1626,6 +1635,7 @@ Cloud Run, tareas programadas e identidad:
 
 | Fecha | Qué cambió | Por qué |
 |---|---|---|
+| 2026-12-18 | Tabla «Obligatorio antes de abrir staging» en la sección 7: `pgaudit` con la clase de escritura (O1) y el token de Google verificado contra Google con el correo de la cuenta de servicio (O2) | Decisiones de David del 2026-12-18 al cerrar P5c |
 | 2026-12-15 | D-STG-15 (staging) y P-STG-11 decididas: despertador en Estados Unidos. D-STG-3 (regional) y P-STG-14 (solo desde el navegador) confirmadas | Respuestas de David del 2026-12-15 |
 | 2026-12-15 | Sección 3.1: respuestas de David a las D-STG y P-STG; la parte de staging de D-STG-15 y P-STG-11 siguen abiertas por chocar entre sí. Correcciones de `revisor-spec` y `revisor-seguridad`, ronda 1 | Respuestas de David del 2026-12-15 |
 | 2026-12-14 | Secciones 4.12 (almacén de archivos de órdenes y formas de subir 80 MiB) y 4.13 (trabajo después de responder, memoria del inicio de sesión, token de identidad de la API y saltos de confianza); decisiones D-STG-12 a D-STG-16; preguntas P-STG-10 a P-STG-14; mediciones 13 a 18 | Encargo de David del 2026-12-14; SPEC de ARC aprobada y plan de P5 |

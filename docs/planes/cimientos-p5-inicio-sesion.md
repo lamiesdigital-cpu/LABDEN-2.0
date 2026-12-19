@@ -959,6 +959,9 @@ además de PostgreSQL. P5-0 pasa también por `revisor-seguridad` (riesgo alto, 
 - 2026-12-16: decisiones de David (sección 24): D-P5-15 opción A; excepción a ADR-0008 §3, punto 4, solo para
   cambiar, con nota fechada en el ADR y la condición de tiempos; retención de 24 h para enlaces; números de 24.1
   aceptados para medir. OK para push, PR y fusión de la enmienda.
+- 2026-12-18: decisiones de David sobre el código de P5c: la excepción de 24.4 se queda (nota en 24.4, con el criterio
+  de la próxima medición); el último intento sin cierre prevalece sobre 24.1 (nota en 24.5); «3 intentos
+  (2 reintentos)» en 24.1; desvío de prueba primero aceptado solo para P5c (pruebas 45 a 48).
 
 ## 22. Condiciones de las auditorías (ronda 1)
 
@@ -1166,7 +1169,7 @@ de David» de esta sección lo usan:
   le llevan las cifras.
 - D-P5-15: **opción A**. La base guarda solo el pedido y el enlace se crea al mandar.
 - 24.2: los enlaces vencidos hace más de 24 h se borran, igual que las sesiones.
-- Números de 24.1 (3 reintentos cada 5 min, 5 envíos a la vez, vaciado cada 5 s, tope de 10.000 pedidos, plazo de
+- Números de 24.1 (3 intentos (2 reintentos) cada 5 min; redacción corregida por David el 2026-12-18, 5 envíos a la vez, vaciado cada 5 s, tope de 10.000 pedidos, plazo de
   30 s por envío): **propuesta del agente aceptada para medir**, no valores finales.
 - OK para push, PR y fusión de esta enmienda, con el CI en verde y leído.
 
@@ -1224,7 +1227,8 @@ se escribe primero, un camino rápido que la atiende enseguida y un vaciado peri
      bloqueada. El camino rápido y dos instancias del vaciado no mandan el mismo intento dos veces.
   5. **Un correo cada 5 minutos por cuenta, como hoy.** Un índice único parcial deja **una sola fila viva**
      (`pendiente` o `tomada`) por cuenta y tipo, y el pedido sigue comprobando `recuperacionReciente`. Los reintentos
-     van espaciados **5 minutos**, así que caben 3 intentos dentro de los 15 minutos de vigencia (números de partida).
+     van espaciados **5 minutos**, así que caben 3 intentos (2 reintentos) dentro de los 15 minutos de vigencia (números de partida; redacción
+     confirmada por David el 2026-12-18).
      Pasados los 15 minutos desde el pedido, la fila queda `fallida` sin intentarlo más: un enlace nuevo ya no sirve
      para ese pedido.
   6. **Envíos en vuelo acotados.** Como máximo 5 a la vez por instancia; el resto espera la siguiente vuelta. El
@@ -1387,7 +1391,20 @@ van en el PR.
 **Si los tiempos cambian, no se corrige: se para y se le dice a David** con las cifras. La cookie inventada sí se
 espera que salga más rápida, porque ya no pasa por la cola; eso también se le reporta.
 
+**Nota de David, 2026-12-18 (resultado de la medición de P5c).** La excepción se queda aplicada: David lee las cifras
+como «no cambian» (p50 igual, mismo número de sentencias, y los tres pares alternos dan −0,15, −3,23 y +4,86 ms en el
+p95). La corrida con p95 de 160 ms es ruido: su p50 no se movió. Todas las cifras van en el PR de P5c. La cookie
+inventada no salió más rápida, y la distancia entre la retirada fuera de la gracia y la inventada se achicó con el
+cambio (no creció). **Lección para la próxima medición:** con 200 casos, el p95 resultó del tamaño del ruido entre
+corridas; se comparan el p50 y la mediana de al menos 5 pares alternos (viejo, nuevo, viejo, nuevo…).
+
 ### 24.5 Pruebas nuevas (prueba primero)
+
+**Nota de David, 2026-12-18 (último intento sin cierre).** Prevalece la lectura del agente sobre 24.1 y la prueba 68
+queda como está hoy: si el último intento (o el de un pedido de más de 15 minutos) salió y su cierre nunca llegó, la
+fila termina `fallida` sin invalidar el enlace entregado, que sigue sirviendo hasta sus 15 minutos, sin el evento
+`recuperacion_pedida` (`docs/AMENAZAS.md`, fila del 2026-12-16). **Desvío aceptado solo para P5c:** las pruebas 45 a 48
+se escribieron después del código, con cuatro mutaciones en rojo como respaldo. En P6 no hay excepción.
 
 | # | Qué garantiza | Requisito | Dónde |
 |---|---|---|---|
